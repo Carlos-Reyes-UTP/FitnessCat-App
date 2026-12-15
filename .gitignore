@@ -1,0 +1,32 @@
+# Variables de entorno y secretos (protege backend y frontend)
+**/.env
+**/.env.*
+!**/.env.example
+**/auth.json
+
+# Dependencias
+**/vendor/
+**/node_modules/
+
+# Laravel: llaves, logs, cachés y archivos generados
+Backend-FitnessCat-Laravel/storage/*.key
+Backend-FitnessCat-Laravel/storage/logs/*.log
+Backend-FitnessCat-Laravel/storage/framework/cache/data/*
+Backend-FitnessCat-Laravel/storage/framework/sessions/*
+Backend-FitnessCat-Laravel/storage/framework/views/*
+Backend-FitnessCat-Laravel/bootstrap/cache/*.php
+Backend-FitnessCat-Laravel/public/storage
+Backend-FitnessCat-Laravel/public/hot
+Backend-FitnessCat-Laravel/public/build
+Backend-FitnessCat-Laravel/database/*.sqlite
+
+# Tests, agentes, IDEs y sistema operativo
+**/.phpunit.result.cache
+**/.phpunit.cache/
+**/.codex/
+**/.cursor/
+**/.vscode/
+**/.idea/
+**/*.log
+.DS_Store
+Thumbs.db

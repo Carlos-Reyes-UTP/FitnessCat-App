@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class RegistroAcceso extends Model
+{
+    protected $table = 'registros_acceso';
+
+    public $timestamps = false;
+
+    public const RESULTADOS = ['permitido', 'rechazado'];
+
+    protected $fillable = [
+        'organizacion_id',
+        'sede_id',
+        'personal_id',
+        'socio_id',
+        'membresia_id',
+        'ocurrido_en',
+        'clave_solicitud',
+        'resultado',
+        'motivo',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'ocurrido_en' => 'datetime',
+        ];
+    }
+
+    public function sede(): BelongsTo
+    {
+        return $this->belongsTo(Sede::class, 'sede_id');
+    }
+
+    public function personal(): BelongsTo
+    {
+        return $this->belongsTo(Personal::class, 'personal_id');
+    }
+
+    public function socio(): BelongsTo
+    {
+        return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    public function membresia(): BelongsTo
+    {
+        return $this->belongsTo(Membresia::class, 'membresia_id');
+    }
+}
