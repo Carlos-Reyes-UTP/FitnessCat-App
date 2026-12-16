@@ -107,8 +107,6 @@ class SuscripcionController extends Controller
             'fecha_inicio' => ['required', 'date'],
             'fin_exclusivo' => ['required', 'date', 'after:fecha_inicio'],
             'dia_facturacion' => ['required', 'integer', 'between:1,31'],
-            'alta_centimos' => ['nullable', 'integer', 'min:0'],
-            'cuota_centimos' => ['nullable', 'integer', 'min:1'],
             'comprobante' => ['required', 'string', 'max:120', 'unique:periodos_servicio,comprobante'],
         ]);
 
@@ -117,6 +115,7 @@ class SuscripcionController extends Controller
             return response()->json(['message' => 'La oferta no corresponde a la modalidad del contrato.'], 422);
         }
 
+        // Los importes de suscripción se toman exclusivamente de la oferta oficial en servidor.
         $periodo = PeriodoServicio::create([
             'contrato_id' => $contrato->id,
             'modalidad' => $contrato->modalidad,
@@ -124,8 +123,8 @@ class SuscripcionController extends Controller
             'fecha_inicio' => $data['fecha_inicio'],
             'fin_exclusivo' => $data['fin_exclusivo'],
             'dia_facturacion' => $data['dia_facturacion'],
-            'alta_centimos' => $data['alta_centimos'] ?? $oferta->alta_centimos,
-            'cuota_centimos' => $data['cuota_centimos'] ?? $oferta->mensualidad_centimos,
+            'alta_centimos' => $oferta->alta_centimos,
+            'cuota_centimos' => $oferta->mensualidad_centimos,
             'moneda' => $oferta->moneda,
             'comprobante' => trim($data['comprobante']),
             'registrado_por' => $request->user()->id,

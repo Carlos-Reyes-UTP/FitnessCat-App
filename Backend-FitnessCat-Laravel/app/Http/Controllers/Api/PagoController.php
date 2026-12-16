@@ -11,6 +11,7 @@ use App\Models\TurnoCaja;
 use App\Models\Venta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -76,41 +77,77 @@ class PagoController extends Controller
             return response()->json(['message' => 'El turno de caja está cerrado.'], 422);
         }
 
-        // Integridad cruzada: la venta o membresía pagada debe pertenecer a la misma sede del pago y del turno.
-        if (! empty($data['venta_id'])) {
-            $ventaEnSede = Venta::where('organizacion_id', $organizacionId)
-                ->where('sede_id', $data['sede_id'])
-                ->whereKey($data['venta_id'])
-                ->exists();
+        $pago = DB::transaction(function () use ($data, $organizacionId, $personalActual, $turno, $claveSolicitud): Pago {
+            // Integridad cruzada y pago único exacto (sin cuotas ni pagos duplicados/sobre documentos anulados).
+            if (! empty($data['venta_id'])) {
+                $venta = Venta::where('organizacion_id', $organizacionId)
+                    ->where('sede_id', $data['sede_id'])
+                    ->lockForUpdate()
+                    ->find($data['venta_id']);
 
-            if (! $ventaEnSede) {
-                return response()->json(['message' => 'La venta seleccionada no pertenece a la sede indicada.'], 422);
+                if (! $venta) {
+                    abort(422, 'La venta seleccionada no pertenece a la sede indicada.');
+                }
+
+                if ($venta->anulado_en !== null) {
+                    abort(422, 'No se puede registrar un pago para una venta anulada.');
+                }
+
+                $yaPagada = Pago::where('organizacion_id', $organizacionId)
+                    ->where('venta_id', $venta->id)
+                    ->whereDoesntHave('devolucion')
+                    ->exists();
+
+                if ($yaPagada) {
+                    abort(422, 'Esta venta ya cuenta con un pago registrado.');
+                }
+
+                if ((int) $data['importe_centimos'] !== (int) $venta->total_centimos) {
+                    abort(422, 'El importe del pago debe coincidir exactamente con el total de la venta.');
+                }
             }
-        }
 
-        if (! empty($data['membresia_id'])) {
-            $membresiaEnSede = Membresia::where('organizacion_id', $organizacionId)
-                ->where('sede_id', $data['sede_id'])
-                ->whereKey($data['membresia_id'])
-                ->exists();
+            if (! empty($data['membresia_id'])) {
+                $membresia = Membresia::where('organizacion_id', $organizacionId)
+                    ->where('sede_id', $data['sede_id'])
+                    ->lockForUpdate()
+                    ->find($data['membresia_id']);
 
-            if (! $membresiaEnSede) {
-                return response()->json(['message' => 'La membresía seleccionada no pertenece a la sede indicada.'], 422);
+                if (! $membresia) {
+                    abort(422, 'La membresía seleccionada no pertenece a la sede indicada.');
+                }
+
+                if ($membresia->cancelado_en !== null) {
+                    abort(422, 'No se puede registrar un pago para una membresía cancelada.');
+                }
+
+                $yaPagada = Pago::where('organizacion_id', $organizacionId)
+                    ->where('membresia_id', $membresia->id)
+                    ->whereDoesntHave('devolucion')
+                    ->exists();
+
+                if ($yaPagada) {
+                    abort(422, 'Esta membresía ya cuenta con un pago registrado.');
+                }
+
+                if ((int) $data['importe_centimos'] !== (int) $membresia->precio_centimos) {
+                    abort(422, 'El importe del pago debe coincidir exactamente con el precio de la membresía.');
+                }
             }
-        }
 
-        $pago = Pago::create([
-            'organizacion_id' => $organizacionId,
-            'sede_id' => $data['sede_id'],
-            'personal_id' => $personalActual->id,
-            'turno_caja_id' => $turno->id,
-            'venta_id' => $data['venta_id'] ?? null,
-            'membresia_id' => $data['membresia_id'] ?? null,
-            'importe_centimos' => $data['importe_centimos'],
-            'metodo' => $data['metodo'],
-            'pagado_en' => now(),
-            'clave_solicitud' => $claveSolicitud,
-        ]);
+            return Pago::create([
+                'organizacion_id' => $organizacionId,
+                'sede_id' => $data['sede_id'],
+                'personal_id' => $personalActual->id,
+                'turno_caja_id' => $turno->id,
+                'venta_id' => $data['venta_id'] ?? null,
+                'membresia_id' => $data['membresia_id'] ?? null,
+                'importe_centimos' => $data['importe_centimos'],
+                'metodo' => $data['metodo'],
+                'pagado_en' => now(),
+                'clave_solicitud' => $claveSolicitud,
+            ]);
+        });
 
         return response()->json($pago, 201);
     }

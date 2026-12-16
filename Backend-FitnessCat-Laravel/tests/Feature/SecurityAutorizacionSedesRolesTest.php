@@ -2,9 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Personal;
-use App\Models\PersonalSede;
-use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -12,10 +9,10 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_jerarquia_saas_administrador_gestiona_propietario_y_propietario_no_escala(): void
+    public function test_jerarquia_gimnasio_propietario_gestiona_todos_y_administrador_solo_operadores(): void
     {
         $registro = $this->postJson('/api/auth/register-organizacion', [
-            'nombre' => 'Owner Gym',
+            'nombre' => 'Dueño Gym',
             'correo' => 'owner.roles@fitnesscat.local',
             'contrasena' => 'Secreto123!',
             'organizacion_nombre' => 'Gym Roles',
@@ -23,87 +20,122 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
         ])->assertCreated();
 
         $tokenPropietario = $registro->json('token');
-        $organizacionId = $registro->json('organizaciones.0.organizacion.id');
-        $sedeId = $registro->json('organizaciones.0.sedes.0.id');
+        $sedeCentralId = $registro->json('organizaciones.0.sedes.0.id');
         $propietarioPersonalId = $registro->json('organizaciones.0.personal_id');
 
-        // Crear un administrador SaaS directamente en BD para la organización
-        $adminUsuario = Usuario::create([
-            'nombre' => 'Admin SaaS',
-            'correo' => 'admin.saas@fitnesscat.local',
-            'contrasena' => 'AdminSaaS123!',
-        ]);
-        $adminPersonal = Personal::create([
-            'organizacion_id' => $organizacionId,
-            'usuario_id' => $adminUsuario->id,
-            'rol' => 'administrador',
-        ]);
-        PersonalSede::create([
-            'organizacion_id' => $organizacionId,
-            'sede_id' => $sedeId,
-            'personal_id' => $adminPersonal->id,
-        ]);
-
-        // Propietario NO puede crear administrador ni otro propietario
-        $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Falso Admin',
-            'correo' => 'falso.admin@fitnesscat.local',
-            'contrasena' => 'Clave1234!',
-            'rol' => 'administrador',
-            'sede_ids' => [$sedeId],
-        ])->assertStatus(403);
-
-        $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Otro Propietario',
-            'correo' => 'otro.prop@fitnesscat.local',
-            'contrasena' => 'Clave1234!',
-            'rol' => 'propietario',
-            'sede_ids' => [$sedeId],
-        ])->assertStatus(403);
-
-        // Propietario SÍ puede crear un operador, pero NO puede promoverlo a administrador/propietario
-        $operadorId = $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Op Uno',
-            'correo' => 'op.roles@fitnesscat.local',
-            'contrasena' => 'Clave1234!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeId],
+        $sedeNorteId = $this->withToken($tokenPropietario)->postJson('/api/sedes', [
+            'codigo' => 'NOR',
+            'nombre' => 'Sede Norte',
+            'zona_horaria' => 'America/Lima',
         ])->assertCreated()->json('id');
 
-        $this->withToken($tokenPropietario)->putJson("/api/personal/{$operadorId}", [
+        // 1. Propietario puede crear administrador (asignado a Sede Central), co-propietario (sin sede_ids) y operador
+        $adminPersonalId = $this->withToken($tokenPropietario)->postJson('/api/personal', [
+            'nombre' => 'Admin Central',
+            'correo' => 'admin.gym@fitnesscat.local',
+            'contrasena' => 'AdminGym123!',
             'rol' => 'administrador',
-        ])->assertStatus(403);
+            'sede_ids' => [$sedeCentralId],
+        ])->assertCreated()->assertJsonPath('rol', 'administrador')->json('id');
 
-        // Propietario NO puede modificar ni desactivar a un administrador SaaS
-        $this->withToken($tokenPropietario)->putJson("/api/personal/{$adminPersonal->id}", [
-            'rol' => 'operador',
-        ])->assertStatus(403);
+        $coPropId = $this->withToken($tokenPropietario)->postJson('/api/personal', [
+            'nombre' => 'Co Propietario',
+            'correo' => 'coprop.gym@fitnesscat.local',
+            'contrasena' => 'Clave1234!',
+            'rol' => 'propietario',
+        ])->assertCreated()->assertJsonPath('rol', 'propietario')->json('id');
 
-        $this->withToken($tokenPropietario)->patchJson("/api/personal/{$adminPersonal->id}/estado", [
-            'activo' => false,
-        ])->assertStatus(403);
+        // Administrador sin sede_ids debe fallar (422)
+        $this->withToken($tokenPropietario)->postJson('/api/personal', [
+            'nombre' => 'Admin Sin Sede',
+            'correo' => 'admin.sinsede@fitnesscat.local',
+            'contrasena' => 'AdminGym123!',
+            'rol' => 'administrador',
+        ])->assertStatus(422);
 
-        // Administrador SaaS SÍ puede crear, modificar y desactivar propietarios
         $tokenAdmin = $this->postJson('/api/auth/login', [
-            'correo' => 'admin.saas@fitnesscat.local',
-            'contrasena' => 'AdminSaaS123!',
+            'correo' => 'admin.gym@fitnesscat.local',
+            'contrasena' => 'AdminGym123!',
         ])->assertOk()->json('token');
 
         $this->app['auth']->forgetGuards();
 
-        $nuevoPropId = $this->withToken($tokenAdmin)->postJson('/api/personal', [
-            'nombre' => 'Nuevo Propietario',
-            'correo' => 'nuevo.prop@fitnesscat.local',
+        // 2. Administrador NO puede acceder a acciones exclusivas del propietario
+        $this->withToken($tokenAdmin)->putJson('/api/organizacion', ['nombre' => 'Hackeado'])->assertStatus(403);
+        $this->withToken($tokenAdmin)->postJson('/api/sedes', [
+            'codigo' => 'SUR',
+            'nombre' => 'Sede Sur',
+            'zona_horaria' => 'America/Lima',
+        ])->assertStatus(403);
+        $this->withToken($tokenAdmin)->getJson('/api/suscripcion/contratos')->assertStatus(403);
+
+        // 3. Administrador NO puede crear propietarios ni otros administradores
+        $this->withToken($tokenAdmin)->postJson('/api/personal', [
+            'nombre' => 'Falso Propietario',
+            'correo' => 'falso.prop@fitnesscat.local',
             'contrasena' => 'Clave1234!',
             'rol' => 'propietario',
-            'sede_ids' => [$sedeId],
+            'sede_ids' => [$sedeCentralId],
+        ])->assertStatus(403);
+
+        $this->withToken($tokenAdmin)->postJson('/api/personal', [
+            'nombre' => 'Otro Admin',
+            'correo' => 'otro.admin@fitnesscat.local',
+            'contrasena' => 'Clave1234!',
+            'rol' => 'administrador',
+            'sede_ids' => [$sedeCentralId],
+        ])->assertStatus(403);
+
+        // 4. Administrador NO puede modificar ni desactivar al propietario ni crear operador en una sede no asignada
+        $this->withToken($tokenAdmin)->putJson("/api/personal/{$propietarioPersonalId}", [
+            'rol' => 'operador',
+        ])->assertStatus(403);
+
+        $this->withToken($tokenAdmin)->patchJson("/api/personal/{$propietarioPersonalId}/estado", [
+            'activo' => false,
+        ])->assertStatus(403);
+
+        $this->withToken($tokenAdmin)->postJson('/api/personal', [
+            'nombre' => 'Op Norte',
+            'correo' => 'op.norte@fitnesscat.local',
+            'contrasena' => 'Clave1234!',
+            'rol' => 'operador',
+            'sede_ids' => [$sedeNorteId],
+        ])->assertStatus(403);
+
+        // 5. Administrador SÍ puede crear, editar sede asignada y desactivar operadores en su sede asignada (Central)
+        $operadorId = $this->withToken($tokenAdmin)->postJson('/api/personal', [
+            'nombre' => 'Op Central',
+            'correo' => 'op.roles@fitnesscat.local',
+            'contrasena' => 'Clave1234!',
+            'rol' => 'operador',
+            'sede_ids' => [$sedeCentralId],
         ])->assertCreated()->json('id');
 
-        $this->withToken($tokenAdmin)->patchJson("/api/personal/{$nuevoPropId}/estado", [
+        // Pero NO puede promover ese operador a administrador o propietario
+        $this->withToken($tokenAdmin)->putJson("/api/personal/{$operadorId}", [
+            'rol' => 'administrador',
+        ])->assertStatus(403);
+
+        $this->withToken($tokenAdmin)->putJson("/api/sedes/{$sedeCentralId}", [
+            'nombre' => 'Sede Central Renovada',
+        ])->assertOk();
+
+        $this->withToken($tokenAdmin)->putJson("/api/sedes/{$sedeNorteId}", [
+            'nombre' => 'Sede Norte Intrusa',
+        ])->assertStatus(403);
+
+        $this->withToken($tokenAdmin)->patchJson("/api/personal/{$operadorId}/estado", [
             'activo' => false,
         ])->assertOk();
 
-        $this->withToken($tokenAdmin)->patchJson("/api/personal/{$propietarioPersonalId}/estado", [
+        // 6. Propietario SÍ puede desactivar tanto al administrador como al co-propietario
+        $this->app['auth']->forgetGuards();
+        $this->withToken($tokenPropietario)->patchJson("/api/personal/{$adminPersonalId}/estado", [
+            'activo' => false,
+        ])->assertOk();
+
+        $this->withToken($tokenPropietario)->patchJson("/api/personal/{$coPropId}/estado", [
             'activo' => false,
         ])->assertOk();
     }

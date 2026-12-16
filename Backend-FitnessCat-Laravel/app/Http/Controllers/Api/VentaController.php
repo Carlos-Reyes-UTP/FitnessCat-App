@@ -113,6 +113,10 @@ class VentaController extends Controller
             foreach ($data['items'] as $item) {
                 $producto = Producto::where('organizacion_id', $organizacionId)->findOrFail($item['producto_id']);
 
+                if ($producto->retirado_en !== null) {
+                    abort(422, 'El producto seleccionado está retirado.');
+                }
+
                 // Integridad cruzada: el lote indicado debe pertenecer al producto y organización.
                 $loteValido = Lote::where('organizacion_id', $organizacionId)
                     ->where('producto_id', $producto->id)
@@ -185,6 +189,11 @@ class VentaController extends Controller
             }
 
             if (! empty($data['pago'])) {
+                // El gimnasio solo acepta pago único y exacto por el total calculado en el servidor (sin cuotas).
+                if ((int) $data['pago']['importe_centimos'] !== $totalCentimos) {
+                    abort(422, 'El importe del pago debe coincidir exactamente con el total de la venta.');
+                }
+
                 Pago::create([
                     'organizacion_id' => $organizacionId,
                     'sede_id' => $data['sede_id'],
@@ -192,7 +201,7 @@ class VentaController extends Controller
                     'turno_caja_id' => $data['turno_caja_id'],
                     'venta_id' => $venta->id,
                     'membresia_id' => null,
-                    'importe_centimos' => $data['pago']['importe_centimos'],
+                    'importe_centimos' => $totalCentimos,
                     'metodo' => $data['pago']['metodo'],
                     'pagado_en' => $ahora,
                     'clave_solicitud' => trim((string) ($data['pago']['clave_solicitud'] ?? $claveSolicitud.'-PAGO')),

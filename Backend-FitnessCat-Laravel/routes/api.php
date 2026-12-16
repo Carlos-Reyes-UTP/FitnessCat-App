@@ -85,10 +85,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard/resumen', [DashboardReporteController::class, 'resumen']);
     });
 
-    Route::middleware('organizacion:propietario,administrador')->group(function () {
+    // Acciones exclusivas del propietario del gimnasio (identidad, expansión de sedes y suscripción)
+    Route::middleware('organizacion:propietario')->group(function () {
         Route::put('/organizacion', [OrganizacionController::class, 'update']);
 
         Route::post('/sedes', [SedeController::class, 'store']);
+
+        // Suscripción y Licencias SaaS
+        Route::get('/suscripcion/contratos', [SuscripcionController::class, 'contratos']);
+        Route::post('/suscripcion/contratos', [SuscripcionController::class, 'crearContrato']);
+        Route::post('/suscripcion/contratos/{id}/periodos', [SuscripcionController::class, 'registrarPeriodo']);
+        Route::post('/suscripcion/contratos/{id}/licencia-local', [SuscripcionController::class, 'emitirLicenciaLocal']);
+    });
+
+    // Gestión gerencial (propietario sobre todo el gimnasio; administrador sobre sus sedes y operadores)
+    Route::middleware('organizacion:propietario,administrador')->group(function () {
         Route::put('/sedes/{id}', [SedeController::class, 'update']);
 
         Route::get('/personal', [PersonalController::class, 'index']);
@@ -107,11 +118,5 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Reportes gerenciales
         Route::get('/reportes/ventas', [DashboardReporteController::class, 'reporteVentas']);
-
-        // Suscripción y Licencias SaaS
-        Route::get('/suscripcion/contratos', [SuscripcionController::class, 'contratos']);
-        Route::post('/suscripcion/contratos', [SuscripcionController::class, 'crearContrato']);
-        Route::post('/suscripcion/contratos/{id}/periodos', [SuscripcionController::class, 'registrarPeriodo']);
-        Route::post('/suscripcion/contratos/{id}/licencia-local', [SuscripcionController::class, 'emitirLicenciaLocal']);
     });
 });

@@ -51,9 +51,10 @@ class Personal extends Model
 
     public function tieneAccesoATodasLasSedes(): bool
     {
-        // En el modelo SaaS, `administrador` (plataforma) y `propietario` (dueño del gimnasio)
-        // tienen acceso a todas las sedes de la organización; `operador` solo a sus sedes asignadas.
-        return in_array($this->rol, ['administrador', 'propietario'], true);
+        // En la jerarquía del gimnasio (propietario > administrador > operador),
+        // solo el propietario tiene acceso automático a todas las sedes de su organización;
+        // administrador y operador operan exclusivamente sobre sus sedes asignadas.
+        return $this->rol === 'propietario';
     }
 
     /**

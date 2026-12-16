@@ -45,7 +45,7 @@ class PersonalController extends Controller
             'correo' => ['required', 'email', 'max:255'],
             'contrasena' => ['nullable', 'string', 'max:128', Password::defaults()],
             'rol' => ['required', Rule::in(Personal::ROLES)],
-            'sede_ids' => ['required_if:rol,operador', 'nullable', 'array'],
+            'sede_ids' => ['required_unless:rol,propietario', 'nullable', 'array'],
             'sede_ids.*' => [
                 'integer',
                 Rule::exists('sedes', 'id')->where('organizacion_id', $organizacionId),
@@ -59,9 +59,9 @@ class PersonalController extends Controller
         }
 
         $sedeIds = $data['sede_ids'] ?? [];
-        if ($data['rol'] === 'operador' && $sedeIds === []) {
+        if ($data['rol'] !== 'propietario' && $sedeIds === []) {
             return response()->json([
-                'message' => 'Debes asignar al menos una sede para el operador.',
+                'message' => 'Debes asignar al menos una sede para este rol.',
             ], 422);
         }
 
@@ -141,9 +141,9 @@ class PersonalController extends Controller
         $rolFinal = $data['rol'] ?? $personal->rol;
         if (array_key_exists('sede_ids', $data)) {
             $sedesNuevas = $data['sede_ids'] ?? [];
-            if ($rolFinal === 'operador' && $sedesNuevas === []) {
+            if ($rolFinal !== 'propietario' && $sedesNuevas === []) {
                 return response()->json([
-                    'message' => 'Debes asignar al menos una sede para el operador.',
+                    'message' => 'Debes asignar al menos una sede para este rol.',
                 ], 422);
             }
 
@@ -211,13 +211,13 @@ class PersonalController extends Controller
 
     private function puedeGestionarRol(Personal $actor, string $rolObjetivo): bool
     {
-        // En el modelo SaaS, `administrador` es el dueño de la plataforma (gestiona cualquier rol);
-        // `propietario` es dueño del gimnasio y solo puede gestionar operadores.
-        if ($actor->rol === 'administrador') {
+        // Jerarquía del gimnasio: propietario > administrador > operador.
+        // El propietario gestiona cualquier rol; el administrador solo gestiona operadores.
+        if ($actor->rol === 'propietario') {
             return true;
         }
 
-        return $rolObjetivo === 'operador';
+        return $actor->rol === 'administrador' && $rolObjetivo === 'operador';
     }
 
     private function puedeGestionarSedesDePersonal(Personal $actor, Personal $objetivo): bool
