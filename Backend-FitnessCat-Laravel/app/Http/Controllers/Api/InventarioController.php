@@ -22,9 +22,7 @@ class InventarioController extends Controller
         $query = Existencia::with(['sede', 'producto', 'lote'])
             ->where('organizacion_id', $organizacionId);
 
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->filled('producto_id')) {
             $query->where('producto_id', $request->integer('producto_id'));
@@ -34,7 +32,7 @@ class InventarioController extends Controller
             $query->whereColumn('cantidad', '<=', 'minimo');
         }
 
-        return response()->json($query->orderBy('id')->get());
+        return response()->json($query->orderBy('id')->paginate($this->limitePorPagina($request)));
     }
 
     public function movimientos(Request $request): JsonResponse
@@ -44,9 +42,7 @@ class InventarioController extends Controller
         $query = MovimientoInventario::with(['sede', 'producto', 'lote'])
             ->where('organizacion_id', $organizacionId);
 
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->filled('producto_id')) {
             $query->where('producto_id', $request->integer('producto_id'));
@@ -56,7 +52,7 @@ class InventarioController extends Controller
             $query->where('tipo', $request->string('tipo'));
         }
 
-        return response()->json($query->orderByDesc('ocurrido_en')->get());
+        return response()->json($query->orderByDesc('ocurrido_en')->paginate($this->limitePorPagina($request)));
     }
 
     public function registrarMovimiento(Request $request): JsonResponse
@@ -75,6 +71,8 @@ class InventarioController extends Controller
             'nota' => ['nullable', 'string', 'max:500'],
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);
+
+        $this->autorizarSede($request, (int) $data['sede_id']);
 
         // Validar que el lote pertenezca al producto
         Lote::where('organizacion_id', $organizacionId)
@@ -101,6 +99,8 @@ class InventarioController extends Controller
             ->first();
 
         if ($existente) {
+            $this->autorizarSede($request, (int) $existente->sede_id);
+
             return response()->json($existente);
         }
 

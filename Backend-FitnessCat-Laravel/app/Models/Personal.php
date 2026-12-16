@@ -48,4 +48,28 @@ class Personal extends Model
     {
         return $this->desactivado_en === null;
     }
+
+    public function tieneAccesoATodasLasSedes(): bool
+    {
+        // En el modelo SaaS, `administrador` (plataforma) y `propietario` (dueño del gimnasio)
+        // tienen acceso a todas las sedes de la organización; `operador` solo a sus sedes asignadas.
+        return in_array($this->rol, ['administrador', 'propietario'], true);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function sedeIdsPermitidas(): array
+    {
+        return $this->sedes->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all();
+    }
+
+    public function tieneAccesoASede(int $sedeId): bool
+    {
+        if ($this->tieneAccesoATodasLasSedes()) {
+            return true;
+        }
+
+        return in_array($sedeId, $this->sedeIdsPermitidas(), true);
+    }
 }

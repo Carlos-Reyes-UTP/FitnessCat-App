@@ -7,6 +7,7 @@ use App\Models\ContratoServicio;
 use App\Models\LicenciaLocal;
 use App\Models\OfertaComercial;
 use App\Models\PeriodoServicio;
+use App\Models\Personal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,11 +28,21 @@ class SuscripcionController extends Controller
     public function contratos(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        /** @var Personal $personalActual */
+        $personalActual = $request->attributes->get('personal_actual');
 
-        $contratos = ContratoServicio::with(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal'])
-            ->where('organizacion_id', $organizacionId)
-            ->orderByDesc('id')
-            ->get();
+        $query = ContratoServicio::with(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal'])
+            ->where('organizacion_id', $organizacionId);
+
+        if (! $personalActual->tieneAccesoATodasLasSedes()) {
+            $sedesPermitidas = $personalActual->sedeIdsPermitidas();
+            $query->where(static function ($q) use ($sedesPermitidas): void {
+                $q->whereNull('sede_id')
+                    ->orWhereIn('sede_id', $sedesPermitidas);
+            });
+        }
+
+        $contratos = $query->orderByDesc('id')->paginate($this->limitePorPagina($request));
 
         return response()->json($contratos);
     }
@@ -55,6 +66,10 @@ class SuscripcionController extends Controller
 
         if ($data['modalidad'] === 'nube' && ! empty($data['sede_id'])) {
             return response()->json(['message' => 'La modalidad nube no debe incluir sede_id.'], 422);
+        }
+
+        if (! empty($data['sede_id'])) {
+            $this->autorizarSede($request, (int) $data['sede_id']);
         }
 
         $oferta = OfertaComercial::findOrFail($data['oferta_inicial_id']);
@@ -83,6 +98,9 @@ class SuscripcionController extends Controller
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
+        if ($contrato->sede_id !== null) {
+            $this->autorizarSede($request, (int) $contrato->sede_id);
+        }
 
         $data = $request->validate([
             'oferta_id' => ['required', 'integer', 'exists:ofertas_comerciales,id'],
@@ -121,6 +139,9 @@ class SuscripcionController extends Controller
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
+        if ($contrato->sede_id !== null) {
+            $this->autorizarSede($request, (int) $contrato->sede_id);
+        }
 
         if ($contrato->modalidad !== 'local') {
             return response()->json(['message' => 'Solo los contratos locales emiten licencia local.'], 422);

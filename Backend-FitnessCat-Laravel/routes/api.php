@@ -20,14 +20,17 @@ use Illuminate\Support\Facades\Route;
 Route::get('/ofertas-comerciales', [SuscripcionController::class, 'ofertas']);
 
 Route::prefix('auth')->group(function () {
-    Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/register-organizacion', [AuthController::class, 'registerOrganizacion']);
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:auth-login');
+    Route::post('/register-organizacion', [AuthController::class, 'registerOrganizacion'])
+        ->middleware('throttle:auth-register');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/perfil', [AuthController::class, 'actualizarPerfil']);
-        Route::post('/perfil/cambiar-contrasena', [AuthController::class, 'cambiarContrasena']);
+        Route::post('/perfil/cambiar-contrasena', [AuthController::class, 'cambiarContrasena'])
+            ->middleware('throttle:auth-password');
     });
 });
 

@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -20,7 +22,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'correo' => ['required', 'email'],
-            'contrasena' => ['required', 'string'],
+            'contrasena' => ['required', 'string', 'max:128'],
         ]);
 
         $usuario = Usuario::where('correo', $data['correo'])->first();
@@ -29,7 +31,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'Credenciales inválidas.'], 401);
         }
 
-        $todosPersonal = $usuario->personal()->with(['organizacion', 'sedes'])->get();
+        $todosPersonal = $usuario->personal()->with(['organizacion.sedes', 'sedes'])->get();
         $personalActivo = $todosPersonal->whereNull('desactivado_en')->values();
 
         if ($todosPersonal->isNotEmpty() && $personalActivo->isEmpty()) {
@@ -53,7 +55,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'nombre' => ['required', 'string', 'max:255'],
             'correo' => ['required', 'email', 'max:255', 'unique:usuarios,correo'],
-            'contrasena' => ['required', 'string', 'min:8'],
+            'contrasena' => ['required', 'string', 'max:128', Password::defaults()],
             'organizacion_nombre' => ['required', 'string', 'max:255'],
             'organizacion_identificador' => ['required', 'string', 'max:100', 'alpha_dash', 'unique:organizaciones,identificador'],
             'moneda' => ['sometimes', 'string', 'size:3'],
@@ -94,7 +96,7 @@ class AuthController extends Controller
                 'personal_id' => $personal->id,
             ]);
 
-            return [$usuario, $personal->load(['organizacion', 'sedes'])];
+            return [$usuario, $personal->load(['organizacion.sedes', 'sedes'])];
         });
 
         /** @var Usuario $usuario */
@@ -119,7 +121,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $usuario = $request->user();
-        $membresias = $usuario->personalActivo()->with(['organizacion', 'sedes'])->get();
+        $membresias = $usuario->personalActivo()->with(['organizacion.sedes', 'sedes'])->get();
 
         return response()->json([
             'usuario' => $this->formatearUsuario($usuario),
@@ -149,17 +151,28 @@ class AuthController extends Controller
         $usuario = $request->user();
 
         $data = $request->validate([
-            'contrasena_actual' => ['required', 'string'],
-            'contrasena_nueva' => ['required', 'string', 'min:8', 'confirmed'],
+            'contrasena_actual' => ['required', 'string', 'max:128'],
+            'contrasena_nueva' => ['required', 'string', 'max:128', Password::defaults(), 'confirmed'],
         ]);
 
         if (! Hash::check($data['contrasena_actual'], $usuario->contrasena)) {
             return response()->json(['message' => 'La contraseña actual es incorrecta.'], 422);
         }
 
-        $usuario->update([
-            'contrasena' => $data['contrasena_nueva'],
-        ]);
+        $tokenActual = $usuario->currentAccessToken();
+
+        DB::transaction(function () use ($usuario, $data, $tokenActual): void {
+            $usuario->update([
+                'contrasena' => $data['contrasena_nueva'],
+            ]);
+
+            // Revoca el resto de tokens activos para invalidar sesiones previas tras el cambio de clave.
+            $tokens = $usuario->tokens();
+            if ($tokenActual instanceof PersonalAccessToken) {
+                $tokens->whereKeyNot($tokenActual->getKey());
+            }
+            $tokens->delete();
+        });
 
         return response()->json(['message' => 'Contraseña actualizada correctamente.']);
     }
@@ -187,12 +200,13 @@ class AuthController extends Controller
                 'moneda' => $p->organizacion->moneda,
                 'ruta_logo' => $p->organizacion->ruta_logo,
             ],
-            'sedes' => $p->sedes->map(fn (Sede $s) => [
-                'id' => $s->id,
-                'codigo' => $s->codigo,
-                'nombre' => $s->nombre,
-                'zona_horaria' => $s->zona_horaria,
-            ])->values(),
+            'sedes' => ($p->tieneAccesoATodasLasSedes() ? $p->organizacion->sedes : $p->sedes)
+                ->map(fn (Sede $s) => [
+                    'id' => $s->id,
+                    'codigo' => $s->codigo,
+                    'nombre' => $s->nombre,
+                    'zona_horaria' => $s->zona_horaria,
+                ])->values(),
         ])->values()->all();
     }
 }
