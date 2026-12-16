@@ -22,9 +22,7 @@ class AccesoController extends Controller
         $query = RegistroAcceso::with(['socio', 'sede', 'membresia.plan'])
             ->where('organizacion_id', $organizacionId);
 
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->filled('socio_id')) {
             $query->where('socio_id', $request->integer('socio_id'));
@@ -38,7 +36,7 @@ class AccesoController extends Controller
             $query->whereDate('ocurrido_en', $request->string('fecha'));
         }
 
-        return response()->json($query->orderByDesc('ocurrido_en')->get());
+        return response()->json($query->orderByDesc('ocurrido_en')->paginate($this->limitePorPagina($request)));
     }
 
     public function registrar(Request $request): JsonResponse
@@ -53,6 +51,8 @@ class AccesoController extends Controller
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);
 
+        $this->autorizarSede($request, (int) $data['sede_id']);
+
         $claveSolicitud = trim((string) ($data['clave_solicitud'] ?? Str::uuid()->toString()));
 
         $existente = RegistroAcceso::with(['socio', 'sede', 'membresia'])
@@ -61,6 +61,8 @@ class AccesoController extends Controller
             ->first();
 
         if ($existente) {
+            $this->autorizarSede($request, (int) $existente->sede_id);
+
             return response()->json($existente);
         }
 

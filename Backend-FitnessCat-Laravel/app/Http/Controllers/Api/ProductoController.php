@@ -33,7 +33,7 @@ class ProductoController extends Controller
             });
         }
 
-        return response()->json($query->orderBy('nombre')->get());
+        return response()->json($query->orderBy('nombre')->paginate($this->limitePorPagina($request)));
     }
 
     public function store(Request $request): JsonResponse

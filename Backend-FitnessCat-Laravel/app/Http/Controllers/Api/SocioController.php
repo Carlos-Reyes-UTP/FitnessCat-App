@@ -34,7 +34,7 @@ class SocioController extends Controller
                 : $query->whereNotNull('desactivado_en');
         }
 
-        return response()->json($query->orderBy('id', 'desc')->get());
+        return response()->json($query->orderBy('id', 'desc')->paginate($this->limitePorPagina($request)));
     }
 
     public function store(Request $request): JsonResponse

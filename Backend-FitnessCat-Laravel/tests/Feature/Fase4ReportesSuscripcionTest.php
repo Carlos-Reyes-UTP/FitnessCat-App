@@ -85,6 +85,6 @@ class Fase4ReportesSuscripcionTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/suscripcion/contratos')
             ->assertOk()
-            ->assertJsonPath('0.licencia_local.identificador_instalacion', 'PC-FASE4-01');
+            ->assertJsonPath('data.0.licencia_local.identificador_instalacion', 'PC-FASE4-01');
     }
 }

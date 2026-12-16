@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\DetalleVenta;
 use App\Models\Existencia;
+use App\Models\Lote;
 use App\Models\MovimientoInventario;
 use App\Models\Pago;
 use App\Models\Personal;
@@ -26,15 +27,13 @@ class VentaController extends Controller
         $query = Venta::with(['sede', 'socio', 'detalles.producto', 'pagos'])
             ->where('organizacion_id', $organizacionId);
 
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->filled('turno_caja_id')) {
             $query->where('turno_caja_id', $request->integer('turno_caja_id'));
         }
 
-        return response()->json($query->orderByDesc('vendido_en')->get());
+        return response()->json($query->orderByDesc('vendido_en')->paginate($this->limitePorPagina($request)));
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -44,6 +43,8 @@ class VentaController extends Controller
         $venta = Venta::with(['sede', 'socio', 'personal.usuario', 'detalles.producto', 'detalles.lote', 'pagos.devolucion'])
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
+
+        $this->autorizarSede($request, (int) $venta->sede_id);
 
         return response()->json($venta);
     }
@@ -70,6 +71,19 @@ class VentaController extends Controller
             'pago.clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);
 
+        $this->autorizarSede($request, (int) $data['sede_id']);
+
+        // Solo el propietario del gimnasio puede sobrescribir el precio unitario de catálogo.
+        $intentaSobrescribirPrecio = collect($data['items'])->contains(
+            static fn (array $item): bool => isset($item['precio_unitario_centimos'])
+        );
+
+        if ($intentaSobrescribirPrecio && $personalActual->rol !== 'propietario') {
+            return response()->json([
+                'message' => 'Solo el propietario puede sobrescribir precios en las ventas.',
+            ], 403);
+        }
+
         $claveSolicitud = trim((string) ($data['clave_solicitud'] ?? Str::uuid()->toString()));
 
         $existente = Venta::with(['detalles.producto', 'pagos'])
@@ -78,6 +92,8 @@ class VentaController extends Controller
             ->first();
 
         if ($existente) {
+            $this->autorizarSede($request, (int) $existente->sede_id);
+
             return response()->json($existente);
         }
 
@@ -96,6 +112,21 @@ class VentaController extends Controller
 
             foreach ($data['items'] as $item) {
                 $producto = Producto::where('organizacion_id', $organizacionId)->findOrFail($item['producto_id']);
+
+                if ($producto->retirado_en !== null) {
+                    abort(422, 'El producto seleccionado está retirado.');
+                }
+
+                // Integridad cruzada: el lote indicado debe pertenecer al producto y organización.
+                $loteValido = Lote::where('organizacion_id', $organizacionId)
+                    ->where('producto_id', $producto->id)
+                    ->whereKey($item['lote_id'])
+                    ->exists();
+
+                if (! $loteValido) {
+                    abort(422, 'El lote seleccionado no corresponde al producto indicado.');
+                }
+
                 $precioUnitario = $item['precio_unitario_centimos'] ?? $producto->precio_centimos;
                 $subtotal = $precioUnitario * $item['cantidad'];
                 $totalCentimos += $subtotal;
@@ -158,6 +189,11 @@ class VentaController extends Controller
             }
 
             if (! empty($data['pago'])) {
+                // El gimnasio solo acepta pago único y exacto por el total calculado en el servidor (sin cuotas).
+                if ((int) $data['pago']['importe_centimos'] !== $totalCentimos) {
+                    abort(422, 'El importe del pago debe coincidir exactamente con el total de la venta.');
+                }
+
                 Pago::create([
                     'organizacion_id' => $organizacionId,
                     'sede_id' => $data['sede_id'],
@@ -165,7 +201,7 @@ class VentaController extends Controller
                     'turno_caja_id' => $data['turno_caja_id'],
                     'venta_id' => $venta->id,
                     'membresia_id' => null,
-                    'importe_centimos' => $data['pago']['importe_centimos'],
+                    'importe_centimos' => $totalCentimos,
                     'metodo' => $data['pago']['metodo'],
                     'pagado_en' => $ahora,
                     'clave_solicitud' => trim((string) ($data['pago']['clave_solicitud'] ?? $claveSolicitud.'-PAGO')),
@@ -187,6 +223,8 @@ class VentaController extends Controller
         $venta = Venta::with('detalles')
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
+
+        $this->autorizarSede($request, (int) $venta->sede_id);
 
         if ($venta->anulado_en !== null) {
             return response()->json(['message' => 'La venta ya fue anulada.'], 422);

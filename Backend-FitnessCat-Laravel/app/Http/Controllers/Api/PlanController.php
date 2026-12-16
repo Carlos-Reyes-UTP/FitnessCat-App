@@ -20,7 +20,7 @@ class PlanController extends Controller
             $query->whereNull('retirado_en');
         }
 
-        return response()->json($query->orderBy('id')->get());
+        return response()->json($query->orderBy('id')->paginate($this->limitePorPagina($request)));
     }
 
     public function store(Request $request): JsonResponse

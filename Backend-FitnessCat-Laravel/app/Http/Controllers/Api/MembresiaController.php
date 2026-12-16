@@ -27,9 +27,7 @@ class MembresiaController extends Controller
             $query->where('socio_id', $request->integer('socio_id'));
         }
 
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->boolean('activas', false)) {
             $hoy = now()->toDateString();
@@ -38,7 +36,7 @@ class MembresiaController extends Controller
                 ->where('fin_exclusivo', '>', $hoy);
         }
 
-        return response()->json($query->orderByDesc('id')->get());
+        return response()->json($query->orderByDesc('id')->paginate($this->limitePorPagina($request)));
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -48,6 +46,8 @@ class MembresiaController extends Controller
         $membresia = Membresia::with(['socio', 'plan', 'sede', 'sedesPermitidas'])
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
+
+        $this->autorizarSede($request, (int) $membresia->sede_id);
 
         return response()->json($membresia);
     }
@@ -69,6 +69,19 @@ class MembresiaController extends Controller
             'sede_ids.*' => ['integer', Rule::exists('sedes', 'id')->where('organizacion_id', $organizacionId)],
         ]);
 
+        $this->autorizarSede($request, (int) $data['sede_id']);
+
+        foreach ($data['sede_ids'] ?? [] as $sedePermitidaId) {
+            $this->autorizarSede($request, (int) $sedePermitidaId);
+        }
+
+        // Solo el propietario del gimnasio puede sobrescribir el precio oficial del plan.
+        if (isset($data['precio_centimos']) && $personalActual->rol !== 'propietario') {
+            return response()->json([
+                'message' => 'Solo el propietario puede sobrescribir el precio de la membresía.',
+            ], 403);
+        }
+
         $claveSolicitud = trim((string) ($data['clave_solicitud'] ?? Str::uuid()->toString()));
 
         $existente = Membresia::with(['socio', 'plan', 'sede', 'sedesPermitidas'])
@@ -77,6 +90,8 @@ class MembresiaController extends Controller
             ->first();
 
         if ($existente) {
+            $this->autorizarSede($request, (int) $existente->sede_id);
+
             return response()->json($existente);
         }
 
@@ -124,6 +139,7 @@ class MembresiaController extends Controller
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         $membresia = Membresia::where('organizacion_id', $organizacionId)->findOrFail($id);
+        $this->autorizarSede($request, (int) $membresia->sede_id);
 
         if ($membresia->cancelado_en !== null) {
             return response()->json(['message' => 'La membresía ya fue cancelada.'], 422);

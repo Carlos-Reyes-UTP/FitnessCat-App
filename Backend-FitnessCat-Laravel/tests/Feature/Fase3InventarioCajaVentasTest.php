@@ -93,7 +93,7 @@ class Fase3InventarioCajaVentasTest extends TestCase
         $this->withToken($token)
             ->getJson("/api/inventario/existencias?sede_id={$sedeId}&producto_id={$productoId}")
             ->assertOk()
-            ->assertJsonPath('0.cantidad', 8);
+            ->assertJsonPath('data.0.cantidad', 8);
 
         // 6. Anular venta (revierte stock a 10) y registrar devolución del pago
         $this->withToken($token)
@@ -103,7 +103,7 @@ class Fase3InventarioCajaVentasTest extends TestCase
         $this->withToken($token)
             ->getJson("/api/inventario/existencias?sede_id={$sedeId}&producto_id={$productoId}")
             ->assertOk()
-            ->assertJsonPath('0.cantidad', 10);
+            ->assertJsonPath('data.0.cantidad', 10);
 
         $this->withToken($token)
             ->postJson('/api/devoluciones', [

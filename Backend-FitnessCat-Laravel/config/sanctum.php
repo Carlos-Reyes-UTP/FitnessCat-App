@@ -50,7 +50,11 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Expira los tokens Bearer tras 24h por defecto (configurable vía SANCTUM_TOKEN_EXPIRATION)
+    // para limitar la ventana de exposición ante un token comprometido.
+    'expiration' => is_numeric(env('SANCTUM_TOKEN_EXPIRATION'))
+        ? max(1, (int) env('SANCTUM_TOKEN_EXPIRATION'))
+        : 1440,
 
     /*
     |--------------------------------------------------------------------------

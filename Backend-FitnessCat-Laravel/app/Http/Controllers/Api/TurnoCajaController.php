@@ -18,15 +18,13 @@ class TurnoCajaController extends Controller
         $query = TurnoCaja::with(['sede', 'personal.usuario'])
             ->where('organizacion_id', $organizacionId);
 
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->boolean('abiertos', false)) {
             $query->whereNull('cerrado_en');
         }
 
-        return response()->json($query->orderByDesc('abierto_en')->get());
+        return response()->json($query->orderByDesc('abierto_en')->paginate($this->limitePorPagina($request)));
     }
 
     public function abrir(Request $request): JsonResponse
@@ -39,6 +37,8 @@ class TurnoCajaController extends Controller
             'sede_id' => ['required', 'integer', Rule::exists('sedes', 'id')->where('organizacion_id', $organizacionId)],
             'apertura_centimos' => ['required', 'integer', 'min:0'],
         ]);
+
+        $this->autorizarSede($request, (int) $data['sede_id']);
 
         $turnoAbierto = TurnoCaja::where('organizacion_id', $organizacionId)
             ->where('sede_id', $data['sede_id'])
@@ -67,6 +67,7 @@ class TurnoCajaController extends Controller
         $personalActual = $request->attributes->get('personal_actual');
 
         $turno = TurnoCaja::where('organizacion_id', $organizacionId)->findOrFail($id);
+        $this->autorizarSede($request, (int) $turno->sede_id);
 
         if ($turno->cerrado_en !== null) {
             return response()->json(['message' => 'Este turno de caja ya fue cerrado.'], 422);
