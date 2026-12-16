@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Organizacion;
+use App\Services\PlanComercialService;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,18 +12,24 @@ use Illuminate\Validation\Rule;
 
 class OrganizacionController extends Controller
 {
+    public function __construct(private readonly PlanComercialService $planComercial) {}
+
     public function show(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
 
-        $organizacion = Organizacion::with('sedes')->findOrFail($organizacionId);
+        $organizacion = Organizacion::with(['sedes.areas', 'sedes.almacenes', 'sedes.puntosVenta'])->findOrFail($organizacionId);
 
-        return response()->json($organizacion);
+        return response()->json([
+            ...$organizacion->toArray(),
+            'plan' => $this->planComercial->resumen((int) $organizacionId),
+        ]);
     }
 
     public function update(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'roles.gestionar');
         $organizacion = Organizacion::findOrFail($organizacionId);
 
         $data = $request->validate([

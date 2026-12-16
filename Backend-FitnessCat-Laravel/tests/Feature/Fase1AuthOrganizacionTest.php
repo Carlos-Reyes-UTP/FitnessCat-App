@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\OfertaComercial;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -11,7 +12,9 @@ class Fase1AuthOrganizacionTest extends TestCase
 
     public function test_flujo_completo_registro_login_organizacion_sede_y_personal(): void
     {
-        // 1. Registro inicial de organización + propietario + sede
+        $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
+
+        // 1. Registro inicial de organización + propietario + sede + roles predeterminados
         $registro = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Carlos Propietario',
             'correo' => 'carlos.test@fitnesscat.local',
@@ -22,6 +25,7 @@ class Fase1AuthOrganizacionTest extends TestCase
             'sede_nombre' => 'Sede Central',
             'sede_codigo' => 'CEN',
             'zona_horaria' => 'America/Lima',
+            'oferta_id' => $ofertaProNube->id,
         ]);
 
         $registro->assertCreated()
@@ -29,7 +33,7 @@ class Fase1AuthOrganizacionTest extends TestCase
                 'token',
                 'token_type',
                 'usuario' => ['id', 'nombre', 'correo'],
-                'organizaciones' => [['personal_id', 'rol', 'organizacion', 'sedes']],
+                'organizaciones' => [['personal_id', 'roles', 'permisos', 'plan', 'organizacion', 'sedes']],
             ]);
 
         $tokenPropietario = $registro->json('token');
@@ -50,7 +54,7 @@ class Fase1AuthOrganizacionTest extends TestCase
         $this->withToken($tokenPropietario)
             ->getJson('/api/auth/me')
             ->assertOk()
-            ->assertJsonPath('organizaciones.0.rol', 'propietario');
+            ->assertJsonPath('organizaciones.0.roles.0.rol', 'Propietario');
 
         $this->withToken($tokenPropietario)
             ->putJson('/api/auth/perfil', ['nombre' => 'Carlos Actualizado'])
@@ -85,17 +89,22 @@ class Fase1AuthOrganizacionTest extends TestCase
 
         $sedeNorteId = $nuevaSede->json('id');
 
-        // 5. Crear personal operador y verificar permisos por rol
+        // 5. Crear personal recepcionista y verificar permisos por rol
+        $roles = collect($this->withToken($tokenPropietario)->getJson('/api/roles')->assertOk()->json('data'));
+        $rolRecepcionista = $roles->firstWhere('nombre', 'Recepcionista');
+        $this->assertNotNull($rolRecepcionista);
+
         $creacionOperador = $this->withToken($tokenPropietario)
             ->postJson('/api/personal', [
-                'nombre' => 'María Operadora',
+                'nombre' => 'María Recepcionista',
                 'correo' => 'maria.operadora@fitnesscat.local',
                 'contrasena' => 'Operador123!',
-                'rol' => 'operador',
-                'sede_ids' => [$sedeId, $sedeNorteId],
+                'asignaciones' => [
+                    ['rol_id' => $rolRecepcionista['id'], 'sede_id' => $sedeId],
+                    ['rol_id' => $rolRecepcionista['id'], 'sede_id' => $sedeNorteId],
+                ],
             ])
-            ->assertCreated()
-            ->assertJsonPath('rol', 'operador');
+            ->assertCreated();
 
         $operadorPersonalId = $creacionOperador->json('id');
 
@@ -108,7 +117,7 @@ class Fase1AuthOrganizacionTest extends TestCase
 
         $this->app['auth']->forgetGuards();
 
-        // Operador puede leer organización/sedes, pero NO puede crear sedes
+        // Recepcionista puede leer sedes asignadas, pero NO puede crear sedes
         $this->withToken($tokenOperador)->getJson('/api/sedes')->assertOk();
         $this->withToken($tokenOperador)->postJson('/api/sedes', [
             'codigo' => 'SUR',
@@ -118,7 +127,7 @@ class Fase1AuthOrganizacionTest extends TestCase
 
         $this->app['auth']->forgetGuards();
 
-        // 6. Desactivar operador y verificar bloqueo de login
+        // 6. Desactivar recepcionista y verificar bloqueo de login
         $this->withToken($tokenPropietario)
             ->patchJson("/api/personal/{$operadorPersonalId}/estado", ['activo' => false])
             ->assertOk();

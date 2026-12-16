@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\OfertaComercial;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -11,6 +12,8 @@ class Fase2SociosMembresiasAccesoTest extends TestCase
 
     public function test_socios_planes_membresias_qr_y_control_de_acceso(): void
     {
+        $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
+
         // 1. Crear organización con sede Central y sede Norte
         $registro = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Ana Admin',
@@ -20,6 +23,7 @@ class Fase2SociosMembresiasAccesoTest extends TestCase
             'organizacion_identificador' => 'gym-fase-2',
             'sede_codigo' => 'CEN',
             'sede_nombre' => 'Sede Central',
+            'oferta_id' => $ofertaProNube->id,
         ])->assertCreated();
 
         $token = $registro->json('token');

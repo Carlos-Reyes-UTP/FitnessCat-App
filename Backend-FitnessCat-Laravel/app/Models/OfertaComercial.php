@@ -13,7 +13,7 @@ class OfertaComercial extends Model
 
     public const MODALIDADES = ['local', 'nube'];
 
-    public const NIVELES = ['basico', 'profesional', 'empresarial'];
+    public const NIVELES = ['basico', 'plus', 'profesional'];
 
     protected $fillable = [
         'modalidad',

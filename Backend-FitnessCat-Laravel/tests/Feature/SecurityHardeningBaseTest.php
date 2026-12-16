@@ -114,13 +114,17 @@ class SecurityHardeningBaseTest extends TestCase
             ])->assertStatus(422)
             ->assertJsonValidationErrors(['contrasena_nueva']);
 
+        $roles = collect($this->withToken($token)->getJson('/api/roles')->assertOk()->json('data'));
+        $rolRecep = $roles->firstWhere('nombre', 'Recepcionista');
+
         $this->withToken($token)
             ->postJson('/api/personal', [
                 'nombre' => 'Operador Debil',
                 'correo' => 'op.debil@fitnesscat.local',
                 'contrasena' => '12345678',
-                'rol' => 'operador',
-                'sede_ids' => [$sedeId],
+                'asignaciones' => [
+                    ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeId],
+                ],
             ])->assertStatus(422)
             ->assertJsonValidationErrors(['contrasena']);
     }

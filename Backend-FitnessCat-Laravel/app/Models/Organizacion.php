@@ -27,4 +27,19 @@ class Organizacion extends Model
     {
         return $this->hasMany(Personal::class, 'organizacion_id');
     }
+
+    public function roles(): HasMany
+    {
+        return $this->hasMany(Rol::class, 'organizacion_id');
+    }
+
+    public function categorias(): HasMany
+    {
+        return $this->hasMany(Categoria::class, 'organizacion_id');
+    }
+
+    public function contratosServicio(): HasMany
+    {
+        return $this->hasMany(ContratoServicio::class, 'organizacion_id');
+    }
 }

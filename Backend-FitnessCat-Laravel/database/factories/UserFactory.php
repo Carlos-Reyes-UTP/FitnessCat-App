@@ -2,16 +2,18 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
+use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends Factory<User>
+ * @extends Factory<Usuario>
  */
 class UserFactory extends Factory
 {
+    protected $model = Usuario::class;
+
     /**
      * The current password being used by the factory.
      */
@@ -25,11 +27,11 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'nombre' => fake()->name(),
+            'correo' => fake()->unique()->safeEmail(),
+            'correo_verificado_en' => now(),
+            'contrasena' => static::$password ??= Hash::make('ClaveSegura9!'),
+            'token_recuerdo' => Str::random(10),
         ];
     }
 
@@ -39,7 +41,7 @@ class UserFactory extends Factory
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+            'correo_verificado_en' => null,
         ]);
     }
 }

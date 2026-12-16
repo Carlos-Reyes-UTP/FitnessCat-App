@@ -20,8 +20,9 @@ class PagoController extends Controller
     public function index(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['membresias.cobrar', 'ventas.cobrar', 'ingresos.ver']);
 
-        $query = Pago::with(['venta', 'membresia.socio', 'devolucion'])
+        $query = Pago::with(['venta.puntoVenta', 'membresia.socio', 'turnoCaja.puntoVenta', 'devolucion'])
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
@@ -49,12 +50,37 @@ class PagoController extends Controller
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $this->autorizarSede($request, (int) $data['sede_id']);
+        $sedeId = (int) $data['sede_id'];
+        $this->autorizarSede($request, $sedeId);
 
         if (empty($data['venta_id']) === empty($data['membresia_id'])) {
             return response()->json([
                 'message' => 'El pago debe asociarse exactamente a una venta_id o a una membresia_id.',
             ], 422);
+        }
+
+        $turno = TurnoCaja::with('puntoVenta')
+            ->where('organizacion_id', $organizacionId)
+            ->where('sede_id', $sedeId)
+            ->findOrFail($data['turno_caja_id']);
+
+        $puntoVenta = $turno->puntoVenta;
+        if (! $puntoVenta || ! $puntoVenta->activo) {
+            return response()->json(['message' => 'El punto de venta del turno está inactivo.'], 422);
+        }
+
+        $areaId = (int) $puntoVenta->area_id;
+
+        if (! empty($data['venta_id'])) {
+            $this->autorizarPermiso($request, 'ventas.cobrar', $sedeId, $areaId);
+            if (! $puntoVenta->vende_productos) {
+                return response()->json(['message' => 'Este punto de venta no está habilitado para cobrar ventas de productos.'], 422);
+            }
+        } else {
+            $this->autorizarPermiso($request, 'membresias.cobrar', $sedeId, $areaId);
+            if (! $puntoVenta->vende_membresias) {
+                return response()->json(['message' => 'Este punto de venta no está habilitado para cobrar membresías.'], 422);
+            }
         }
 
         $claveSolicitud = trim((string) ($data['clave_solicitud'] ?? Str::uuid()->toString()));
@@ -69,19 +95,15 @@ class PagoController extends Controller
             return response()->json($existente);
         }
 
-        $turno = TurnoCaja::where('organizacion_id', $organizacionId)
-            ->where('sede_id', $data['sede_id'])
-            ->findOrFail($data['turno_caja_id']);
-
         if ($turno->cerrado_en !== null) {
             return response()->json(['message' => 'El turno de caja está cerrado.'], 422);
         }
 
-        $pago = DB::transaction(function () use ($data, $organizacionId, $personalActual, $turno, $claveSolicitud): Pago {
+        $pago = DB::transaction(function () use ($data, $organizacionId, $sedeId, $personalActual, $turno, $claveSolicitud): Pago {
             // Integridad cruzada y pago único exacto (sin cuotas ni pagos duplicados/sobre documentos anulados).
             if (! empty($data['venta_id'])) {
                 $venta = Venta::where('organizacion_id', $organizacionId)
-                    ->where('sede_id', $data['sede_id'])
+                    ->where('sede_id', $sedeId)
                     ->lockForUpdate()
                     ->find($data['venta_id']);
 
@@ -109,7 +131,7 @@ class PagoController extends Controller
 
             if (! empty($data['membresia_id'])) {
                 $membresia = Membresia::where('organizacion_id', $organizacionId)
-                    ->where('sede_id', $data['sede_id'])
+                    ->where('sede_id', $sedeId)
                     ->lockForUpdate()
                     ->find($data['membresia_id']);
 
@@ -137,7 +159,7 @@ class PagoController extends Controller
 
             return Pago::create([
                 'organizacion_id' => $organizacionId,
-                'sede_id' => $data['sede_id'],
+                'sede_id' => $sedeId,
                 'personal_id' => $personalActual->id,
                 'turno_caja_id' => $turno->id,
                 'venta_id' => $data['venta_id'] ?? null,
@@ -155,6 +177,7 @@ class PagoController extends Controller
     public function devoluciones(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['ventas.anular', 'ventas.cobrar', 'membresias.cobrar', 'ingresos.ver']);
 
         $query = Devolucion::with('pago')
             ->where('organizacion_id', $organizacionId);
@@ -182,7 +205,14 @@ class PagoController extends Controller
         ]);
 
         $pago = Pago::where('organizacion_id', $organizacionId)->findOrFail($data['pago_id']);
-        $this->autorizarSede($request, (int) $pago->sede_id);
+
+        $turno = TurnoCaja::with('puntoVenta')
+            ->where('organizacion_id', $organizacionId)
+            ->where('sede_id', $pago->sede_id)
+            ->findOrFail($data['turno_caja_id']);
+
+        $areaId = (int) $turno->puntoVenta->area_id;
+        $this->autorizarPermiso($request, 'ventas.anular', (int) $pago->sede_id, $areaId);
 
         $claveSolicitud = trim((string) ($data['clave_solicitud'] ?? Str::uuid()->toString()));
 
@@ -191,7 +221,7 @@ class PagoController extends Controller
             ->first();
 
         if ($existente) {
-            $this->autorizarSede($request, (int) $existente->sede_id);
+            $this->autorizarPermiso($request, 'ventas.anular', (int) $existente->sede_id, $areaId);
 
             return response()->json($existente);
         }
@@ -199,10 +229,6 @@ class PagoController extends Controller
         if (Devolucion::where('pago_id', $pago->id)->exists()) {
             return response()->json(['message' => 'Este pago ya tiene una devolución registrada.'], 422);
         }
-
-        $turno = TurnoCaja::where('organizacion_id', $organizacionId)
-            ->where('sede_id', $pago->sede_id)
-            ->findOrFail($data['turno_caja_id']);
 
         if ($turno->cerrado_en !== null) {
             return response()->json(['message' => 'El turno de caja está cerrado.'], 422);

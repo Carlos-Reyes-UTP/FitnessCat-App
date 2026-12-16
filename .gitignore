@@ -25,6 +25,7 @@ Backend-FitnessCat-Laravel/database/*.sqlite
 **/.phpunit.cache/
 **/.codex/
 **/.cursor/
+**/.jules/
 **/.vscode/
 **/.idea/
 **/*.log

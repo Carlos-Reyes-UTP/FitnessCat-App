@@ -18,6 +18,7 @@ class AccesoController extends Controller
     public function index(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'accesos.registrar');
 
         $query = RegistroAcceso::with(['socio', 'sede', 'membresia.plan'])
             ->where('organizacion_id', $organizacionId);
@@ -51,7 +52,7 @@ class AccesoController extends Controller
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $this->autorizarSede($request, (int) $data['sede_id']);
+        $this->autorizarPermiso($request, 'accesos.registrar', (int) $data['sede_id']);
 
         $claveSolicitud = trim((string) ($data['clave_solicitud'] ?? Str::uuid()->toString()));
 
@@ -67,7 +68,7 @@ class AccesoController extends Controller
         }
 
         $socio = Socio::where('organizacion_id', $organizacionId)->findOrFail($data['socio_id']);
-        $hoy = now()->toDateString();
+        $hoy = $this->hoyLima();
 
         $resultado = 'permitido';
         $motivo = null;

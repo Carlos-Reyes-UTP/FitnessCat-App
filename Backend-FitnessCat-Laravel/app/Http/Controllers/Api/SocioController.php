@@ -16,6 +16,7 @@ class SocioController extends Controller
     public function index(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['socios.registrar', 'socios.asignados']);
 
         $query = Socio::where('organizacion_id', $organizacionId);
 
@@ -40,6 +41,7 @@ class SocioController extends Controller
     public function store(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'socios.registrar');
 
         $data = $request->validate([
             'numero_socio' => [
@@ -60,7 +62,7 @@ class SocioController extends Controller
             'nombre_completo' => $data['nombre_completo'],
             'telefono' => $data['telefono'] ?? null,
             'correo' => $data['correo'] ?? null,
-            'fecha_alta' => $data['fecha_alta'] ?? now()->toDateString(),
+            'fecha_alta' => $data['fecha_alta'] ?? $this->hoyLima(),
         ]);
 
         return response()->json($socio, 201);
@@ -69,6 +71,7 @@ class SocioController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['socios.registrar', 'socios.asignados']);
 
         $socio = Socio::with(['membresias.plan', 'membresias.sedesPermitidas'])
             ->where('organizacion_id', $organizacionId)
@@ -80,6 +83,7 @@ class SocioController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'socios.registrar');
         $socio = Socio::where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $data = $request->validate([
@@ -109,6 +113,7 @@ class SocioController extends Controller
     public function cambiarEstado(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'socios.registrar');
         $socio = Socio::where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $data = $request->validate([
@@ -125,12 +130,13 @@ class SocioController extends Controller
     public function qr(Request $request, int $id): Response
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['socios.registrar', 'socios.asignados']);
         $socio = Socio::where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $contenido = sprintf('FITNESSCAT:SOCIO:%d:%s', $organizacionId, $socio->numero_socio);
 
         $builder = new Builder(
-            writer: new PngWriter(),
+            writer: new PngWriter,
             data: $contenido,
             size: 300,
             margin: 10,

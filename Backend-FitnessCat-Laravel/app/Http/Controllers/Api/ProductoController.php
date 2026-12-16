@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Lote;
 use App\Models\Producto;
+use App\Models\PuntoVenta;
+use App\Models\PuntoVentaProducto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ProductoController extends Controller
@@ -15,14 +17,14 @@ class ProductoController extends Controller
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
 
-        $query = Producto::with('lotes')->where('organizacion_id', $organizacionId);
+        $query = Producto::with('categoria')->where('organizacion_id', $organizacionId);
 
         if (! $request->boolean('incluir_retirados', false)) {
             $query->whereNull('retirado_en');
         }
 
-        if ($request->filled('categoria')) {
-            $query->where('categoria', $request->string('categoria'));
+        if ($request->filled('categoria_id')) {
+            $query->where('categoria_id', $request->integer('categoria_id'));
         }
 
         if ($request->filled('buscar')) {
@@ -39,6 +41,7 @@ class ProductoController extends Controller
     public function store(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['precios.cambiar', 'inventario.ingresar']);
 
         $data = $request->validate([
             'sku' => [
@@ -48,19 +51,42 @@ class ProductoController extends Controller
                 Rule::unique('productos', 'sku')->where('organizacion_id', $organizacionId),
             ],
             'nombre' => ['required', 'string', 'max:255'],
-            'categoria' => ['nullable', 'string', 'max:120'],
+            'categoria_id' => ['nullable', 'integer', Rule::exists('categorias', 'id')->where('organizacion_id', $organizacionId)],
             'precio_centimos' => ['required', 'integer', 'min:0'],
         ]);
 
-        $producto = Producto::create([
-            'organizacion_id' => $organizacionId,
-            'sku' => trim($data['sku']),
-            'nombre' => $data['nombre'],
-            'categoria' => $data['categoria'] ?? null,
-            'precio_centimos' => $data['precio_centimos'],
-        ]);
+        $autoHabilitarEnPosUnico = ! $this->planTieneFuncion($request, 'productos_por_punto_venta');
 
-        return response()->json($producto->load('lotes'), 201);
+        $producto = DB::transaction(function () use ($organizacionId, $data, $autoHabilitarEnPosUnico): Producto {
+            $producto = Producto::create([
+                'organizacion_id' => $organizacionId,
+                'sku' => trim($data['sku']),
+                'nombre' => $data['nombre'],
+                'categoria_id' => $data['categoria_id'] ?? null,
+                'precio_centimos' => $data['precio_centimos'],
+            ]);
+
+            // En plan Básico (sin configuración de productos por POS), se habilita automáticamente en su caja activa.
+            if ($autoHabilitarEnPosUnico) {
+                $puntosVenta = PuntoVenta::where('organizacion_id', $organizacionId)
+                    ->where('activo', true)
+                    ->where('vende_productos', true)
+                    ->get();
+
+                foreach ($puntosVenta as $pv) {
+                    PuntoVentaProducto::firstOrCreate([
+                        'organizacion_id' => $organizacionId,
+                        'sede_id' => $pv->sede_id,
+                        'punto_venta_id' => $pv->id,
+                        'producto_id' => $producto->id,
+                    ]);
+                }
+            }
+
+            return $producto->load('categoria');
+        });
+
+        return response()->json($producto, 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -79,9 +105,15 @@ class ProductoController extends Controller
                     ->ignore($producto->id),
             ],
             'nombre' => ['sometimes', 'required', 'string', 'max:255'],
-            'categoria' => ['nullable', 'string', 'max:120'],
+            'categoria_id' => ['nullable', 'integer', Rule::exists('categorias', 'id')->where('organizacion_id', $organizacionId)],
             'precio_centimos' => ['sometimes', 'required', 'integer', 'min:0'],
         ]);
+
+        if (isset($data['precio_centimos'])) {
+            $this->autorizarPermiso($request, 'precios.cambiar');
+        } else {
+            $this->autorizarAlgunPermiso($request, ['precios.cambiar', 'inventario.ingresar']);
+        }
 
         if (isset($data['sku'])) {
             $data['sku'] = trim($data['sku']);
@@ -89,12 +121,13 @@ class ProductoController extends Controller
 
         $producto->update($data);
 
-        return response()->json($producto->fresh('lotes'));
+        return response()->json($producto->fresh('categoria'));
     }
 
     public function cambiarEstado(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarAlgunPermiso($request, ['precios.cambiar', 'inventario.ingresar']);
         $producto = Producto::where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $data = $request->validate([
@@ -105,33 +138,6 @@ class ProductoController extends Controller
             'retirado_en' => $data['activo'] ? null : now(),
         ]);
 
-        return response()->json($producto->fresh('lotes'));
-    }
-
-    public function crearLote(Request $request, int $id): JsonResponse
-    {
-        $organizacionId = $request->attributes->get('organizacion_actual_id');
-        $producto = Producto::where('organizacion_id', $organizacionId)->findOrFail($id);
-
-        $data = $request->validate([
-            'codigo' => [
-                'required',
-                'string',
-                'max:80',
-                Rule::unique('lotes', 'codigo')
-                    ->where('organizacion_id', $organizacionId)
-                    ->where('producto_id', $producto->id),
-            ],
-            'fecha_vencimiento' => ['nullable', 'date'],
-        ]);
-
-        $lote = Lote::create([
-            'organizacion_id' => $organizacionId,
-            'producto_id' => $producto->id,
-            'codigo' => trim($data['codigo']),
-            'fecha_vencimiento' => $data['fecha_vencimiento'] ?? null,
-        ]);
-
-        return response()->json($lote, 201);
+        return response()->json($producto->fresh('categoria'));
     }
 }

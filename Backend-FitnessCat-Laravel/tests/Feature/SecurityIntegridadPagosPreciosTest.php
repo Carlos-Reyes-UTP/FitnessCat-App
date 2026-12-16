@@ -21,6 +21,8 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
 
         $token = $registro->json('token');
         $sedeId = $registro->json('organizaciones.0.sedes.0.id');
+        $almacenId = $registro->json('organizaciones.0.sedes.0.almacenes.0.id');
+        $puntoVentaId = $registro->json('organizaciones.0.sedes.0.puntos_venta.0.id');
 
         $socioId = $this->withToken($token)->postJson('/api/socios', [
             'numero_socio' => 'SOC-PAG-01',
@@ -40,14 +42,14 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'precio_centimos' => 1000,
         ])->assertCreated()->json('id');
 
-        $loteId = $this->withToken($token)->postJson("/api/productos/{$prodId}/lotes", [
-            'codigo' => 'LOT-PAG-01',
-        ])->assertCreated()->json('id');
+        $this->withToken($token)->putJson("/api/puntos-venta/{$puntoVentaId}/productos", [
+            'producto_ids' => [$prodId],
+        ])->assertOk();
 
         $this->withToken($token)->postJson('/api/inventario/movimientos', [
             'sede_id' => $sedeId,
+            'almacen_id' => $almacenId,
             'producto_id' => $prodId,
-            'lote_id' => $loteId,
             'tipo' => 'apertura',
             'variacion' => 10,
             'clave_solicitud' => 'INV-PAG-01',
@@ -55,6 +57,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
 
         $turnoId = $this->withToken($token)->postJson('/api/caja/turnos/abrir', [
             'sede_id' => $sedeId,
+            'punto_venta_id' => $puntoVentaId,
             'apertura_centimos' => 5000,
         ])->assertCreated()->json('id');
 
@@ -64,7 +67,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-PARCIAL',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 2], // total = 2000
+                ['producto_id' => $prodId, 'cantidad' => 2],
             ],
             'pago' => ['metodo' => 'efectivo', 'importe_centimos' => 500],
         ])->assertStatus(422);
@@ -74,7 +77,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-EXCESO',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 2], // total = 2000
+                ['producto_id' => $prodId, 'cantidad' => 2],
             ],
             'pago' => ['metodo' => 'efectivo', 'importe_centimos' => 2500],
         ])->assertStatus(422);
@@ -85,7 +88,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-SIN-PAGO',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 1], // total = 1000
+                ['producto_id' => $prodId, 'cantidad' => 1],
             ],
         ])->assertCreated()->json('id');
 
@@ -107,7 +110,6 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'clave_solicitud' => 'PAG-VTA-OK',
         ])->assertCreated();
 
-        // Segundo pago sobre la misma venta -> 422 (ya pagada)
         $this->withToken($token)->postJson('/api/pagos', [
             'sede_id' => $sedeId,
             'turno_caja_id' => $turnoId,
@@ -123,7 +125,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-A-ANULAR',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $prodId, 'cantidad' => 1],
             ],
         ])->assertCreated()->json('id');
 
@@ -199,7 +201,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-PROD-RETIRADO',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $prodId, 'cantidad' => 1],
             ],
         ])->assertStatus(422);
     }

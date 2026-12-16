@@ -26,6 +26,7 @@ class PlanController extends Controller
     public function store(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'precios.cambiar');
 
         $data = $request->validate([
             'nombre' => ['required', 'string', 'max:255'],
@@ -48,6 +49,7 @@ class PlanController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'precios.cambiar');
         $plan = Plan::where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $data = $request->validate([
@@ -65,6 +67,7 @@ class PlanController extends Controller
     public function cambiarEstado(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'precios.cambiar');
         $plan = Plan::where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $data = $request->validate([

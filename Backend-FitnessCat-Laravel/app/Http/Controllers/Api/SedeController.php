@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Personal;
-use App\Models\PersonalSede;
 use App\Models\Sede;
+use App\Services\OrganizacionSetupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,13 +13,16 @@ use Illuminate\Validation\Rule;
 
 class SedeController extends Controller
 {
+    public function __construct(private readonly OrganizacionSetupService $setupService) {}
+
     public function index(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
 
-        $query = Sede::where('organizacion_id', $organizacionId);
+        $query = Sede::with(['areas', 'almacenes', 'puntosVenta'])
+            ->where('organizacion_id', $organizacionId);
 
         if (! $personalActual->tieneAccesoATodasLasSedes()) {
             $query->whereIn('id', $personalActual->sedeIdsPermitidas());
@@ -33,8 +36,13 @@ class SedeController extends Controller
     public function store(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
-        /** @var Personal $personalActual */
-        $personalActual = $request->attributes->get('personal_actual');
+        $this->autorizarPermiso($request, 'roles.gestionar');
+
+        // La gestión de múltiples sedes requiere plan Profesional Cloud (`multiples_sedes`).
+        $yaTieneSede = Sede::where('organizacion_id', $organizacionId)->exists();
+        if ($yaTieneSede) {
+            $this->autorizarFuncionPlan($request, 'multiples_sedes', 'Crear múltiples sedes requiere el plan Profesional Cloud.');
+        }
 
         $data = $request->validate([
             'codigo' => [
@@ -47,7 +55,8 @@ class SedeController extends Controller
             'zona_horaria' => ['required', 'string', 'max:64'],
         ]);
 
-        $sede = DB::transaction(function () use ($organizacionId, $personalActual, $data): Sede {
+        $sede = DB::transaction(function () use ($organizacionId, $data): Sede {
+            // El trigger PostgreSQL `sede_principal` crea automáticamente el almacén Principal.
             $sede = Sede::create([
                 'organizacion_id' => $organizacionId,
                 'codigo' => strtoupper($data['codigo']),
@@ -55,16 +64,9 @@ class SedeController extends Controller
                 'zona_horaria' => $data['zona_horaria'],
             ]);
 
-            // Cuando un propietario se expande creando una nueva sede, se le auto-asigna en personal_sedes.
-            if ($personalActual->rol === 'propietario') {
-                PersonalSede::create([
-                    'organizacion_id' => $organizacionId,
-                    'sede_id' => $sede->id,
-                    'personal_id' => $personalActual->id,
-                ]);
-            }
+            $this->setupService->crearEstructuraInicialSede($organizacionId, $sede->id);
 
-            return $sede;
+            return $sede->load(['areas', 'almacenes', 'puntosVenta']);
         });
 
         return response()->json($sede, 201);
@@ -75,7 +77,7 @@ class SedeController extends Controller
         $organizacionId = $request->attributes->get('organizacion_actual_id');
 
         $sede = Sede::where('organizacion_id', $organizacionId)->findOrFail($id);
-        $this->autorizarSede($request, (int) $sede->id);
+        $this->autorizarAlgunPermiso($request, ['personal.gestionar', 'roles.gestionar'], (int) $sede->id);
 
         $data = $request->validate([
             'codigo' => [
@@ -97,6 +99,6 @@ class SedeController extends Controller
 
         $sede->update($data);
 
-        return response()->json($sede->fresh());
+        return response()->json($sede->fresh(['areas', 'almacenes', 'puntosVenta']));
     }
 }

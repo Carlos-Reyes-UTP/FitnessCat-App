@@ -30,6 +30,7 @@ class SuscripcionController extends Controller
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
+        $this->autorizarPermiso($request, 'suscripcion.gestionar');
 
         $query = ContratoServicio::with(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal'])
             ->where('organizacion_id', $organizacionId);
@@ -50,6 +51,7 @@ class SuscripcionController extends Controller
     public function crearContrato(Request $request): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'suscripcion.gestionar');
 
         $data = $request->validate([
             'modalidad' => ['required', Rule::in(OfertaComercial::MODALIDADES)],
@@ -77,8 +79,25 @@ class SuscripcionController extends Controller
             return response()->json(['message' => 'La oferta seleccionada no coincide con la modalidad del contrato.'], 422);
         }
 
+        // Unicidad del diccionario: un contrato en nube por organización y un contrato local por sede.
+        $yaExiste = ContratoServicio::where('organizacion_id', $organizacionId)
+            ->where('modalidad', $data['modalidad'])
+            ->when(
+                $data['modalidad'] === 'local',
+                static fn ($q) => $q->where('sede_id', $data['sede_id'])
+            )
+            ->exists();
+
+        if ($yaExiste) {
+            return response()->json([
+                'message' => $data['modalidad'] === 'nube'
+                    ? 'La organización ya tiene un contrato en la nube.'
+                    : 'La sede ya tiene un contrato local.',
+            ], 422);
+        }
+
         $fundador = ($data['modalidad'] === 'nube' && ! empty($data['fundador'])) ? 1 : 0;
-        $inicioPrueba = Carbon::parse($data['inicio_prueba'] ?? now()->toDateString());
+        $inicioPrueba = Carbon::parse($data['inicio_prueba'] ?? $this->hoyLima());
         $finPruebaExclusivo = $inicioPrueba->copy()->addDays($data['dias_prueba'] ?? 14);
 
         $contrato = ContratoServicio::create([
@@ -97,6 +116,7 @@ class SuscripcionController extends Controller
     public function registrarPeriodo(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'suscripcion.gestionar');
         $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);
@@ -113,6 +133,20 @@ class SuscripcionController extends Controller
         $oferta = OfertaComercial::findOrFail($data['oferta_id']);
         if ($oferta->modalidad !== $contrato->modalidad) {
             return response()->json(['message' => 'La oferta no corresponde a la modalidad del contrato.'], 422);
+        }
+
+        // Los periodos de un mismo contrato no pueden solaparse.
+        $solapado = PeriodoServicio::where('contrato_id', $contrato->id)
+            ->where('fecha_inicio', '<', $data['fin_exclusivo'])
+            ->where('fin_exclusivo', '>', $data['fecha_inicio'])
+            ->exists();
+
+        if ($solapado) {
+            $ultimoFin = PeriodoServicio::where('contrato_id', $contrato->id)->max('fin_exclusivo');
+
+            return response()->json([
+                'message' => 'El periodo se solapa con otro ya registrado. El siguiente periodo libre empieza el '.$ultimoFin.'.',
+            ], 422);
         }
 
         // Los importes de suscripción se toman exclusivamente de la oferta oficial en servidor.
@@ -134,9 +168,35 @@ class SuscripcionController extends Controller
         return response()->json($periodo, 201);
     }
 
+    public function cancelarContrato(Request $request, int $id): JsonResponse
+    {
+        $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
+        if ($contrato->sede_id !== null) {
+            $this->autorizarSede($request, (int) $contrato->sede_id);
+        }
+
+        if ($contrato->fecha_cancelacion !== null) {
+            return response()->json(['message' => 'El contrato ya tiene una cancelación registrada.'], 422);
+        }
+
+        $data = $request->validate([
+            'fecha_cancelacion' => ['nullable', 'date', 'after_or_equal:'.$contrato->inicio_prueba->toDateString()],
+        ]);
+
+        // Solo deja de renovarse: los meses ya pagados (periodos_servicio) se conservan.
+        $contrato->update([
+            'fecha_cancelacion' => $data['fecha_cancelacion'] ?? $this->hoyLima(),
+        ]);
+
+        return response()->json($contrato->fresh(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal']));
+    }
+
     public function emitirLicenciaLocal(Request $request, int $id): JsonResponse
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $this->autorizarPermiso($request, 'suscripcion.gestionar');
         $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);

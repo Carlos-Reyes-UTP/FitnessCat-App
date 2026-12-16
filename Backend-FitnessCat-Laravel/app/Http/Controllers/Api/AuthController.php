@@ -3,13 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AsignacionRol;
+use App\Models\ContratoServicio;
+use App\Models\OfertaComercial;
 use App\Models\Organizacion;
 use App\Models\Personal;
 use App\Models\PersonalSede;
 use App\Models\Sede;
 use App\Models\Usuario;
+use App\Services\OrganizacionSetupService;
+use App\Services\PlanComercialService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -18,6 +24,11 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly OrganizacionSetupService $setupService,
+        private readonly PlanComercialService $planComercial,
+    ) {}
+
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -31,7 +42,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'Credenciales inválidas.'], 401);
         }
 
-        $todosPersonal = $usuario->personal()->with(['organizacion.sedes', 'sedes'])->get();
+        $todosPersonal = $usuario->personal()->with($this->relacionesPersonal())->get();
         $personalActivo = $todosPersonal->whereNull('desactivado_en')->values();
 
         if ($todosPersonal->isNotEmpty() && $personalActivo->isEmpty()) {
@@ -62,9 +73,14 @@ class AuthController extends Controller
             'sede_nombre' => ['sometimes', 'string', 'max:255'],
             'sede_codigo' => ['sometimes', 'string', 'max:20'],
             'zona_horaria' => ['sometimes', 'string', 'max:64'],
+            'oferta_id' => ['nullable', 'integer', 'exists:ofertas_comerciales,id'],
         ]);
 
-        $resultado = DB::transaction(function () use ($data) {
+        $ofertaPrueba = isset($data['oferta_id'])
+            ? OfertaComercial::findOrFail($data['oferta_id'])
+            : $this->planComercial->ofertaPruebaPorDefecto();
+
+        $resultado = DB::transaction(function () use ($data, $ofertaPrueba) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
                 'correo' => $data['correo'],
@@ -77,17 +93,21 @@ class AuthController extends Controller
                 'moneda' => strtoupper($data['moneda'] ?? 'PEN'),
             ]);
 
+            // El trigger PostgreSQL `sede_principal` crea automáticamente el almacén Principal de la sede.
             $sede = Sede::create([
                 'organizacion_id' => $organizacion->id,
                 'codigo' => strtoupper($data['sede_codigo'] ?? 'CEN'),
                 'nombre' => $data['sede_nombre'] ?? 'Sede Principal',
-                'zona_horaria' => $data['zona_horaria'] ?? 'America/Lima',
+                'zona_horaria' => $data['zona_horaria'] ?? self::ZONA_HORARIA_NEGOCIO,
             ]);
+
+            $this->setupService->crearEstructuraInicialSede($organizacion->id, $sede->id);
+
+            $roles = $this->setupService->crearRolesPredeterminados($organizacion->id);
 
             $personal = Personal::create([
                 'organizacion_id' => $organizacion->id,
                 'usuario_id' => $usuario->id,
-                'rol' => 'propietario',
             ]);
 
             PersonalSede::create([
@@ -96,7 +116,30 @@ class AuthController extends Controller
                 'personal_id' => $personal->id,
             ]);
 
-            return [$usuario, $personal->load(['organizacion.sedes', 'sedes'])];
+            // Asigna rol Propietario con alcance global de organización (sede_id NULL, area_id NULL).
+            AsignacionRol::create([
+                'organizacion_id' => $organizacion->id,
+                'personal_id' => $personal->id,
+                'rol_id' => $roles['Propietario']->id,
+                'sede_id' => null,
+                'area_id' => null,
+            ]);
+
+            // Inicia automáticamente la prueba gratuita de 14 días (por defecto: Nube + Plus).
+            if ($ofertaPrueba) {
+                $inicioPrueba = Carbon::parse($this->hoyLima());
+                ContratoServicio::create([
+                    'organizacion_id' => $organizacion->id,
+                    'modalidad' => $ofertaPrueba->modalidad,
+                    'sede_id' => $ofertaPrueba->modalidad === 'local' ? $sede->id : null,
+                    'oferta_inicial_id' => $ofertaPrueba->id,
+                    'inicio_prueba' => $inicioPrueba->toDateString(),
+                    'fin_prueba_exclusivo' => $inicioPrueba->copy()->addDays(14)->toDateString(),
+                    'fundador' => 0,
+                ]);
+            }
+
+            return [$usuario, $personal->load($this->relacionesPersonal())];
         });
 
         /** @var Usuario $usuario */
@@ -121,7 +164,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $usuario = $request->user();
-        $membresias = $usuario->personalActivo()->with(['organizacion.sedes', 'sedes'])->get();
+        $membresias = $usuario->personalActivo()->with($this->relacionesPersonal())->get();
 
         return response()->json([
             'usuario' => $this->formatearUsuario($usuario),
@@ -177,6 +220,24 @@ class AuthController extends Controller
         return response()->json(['message' => 'Contraseña actualizada correctamente.']);
     }
 
+    /**
+     * @return list<string>
+     */
+    private function relacionesPersonal(): array
+    {
+        return [
+            'organizacion.sedes.areas',
+            'organizacion.sedes.almacenes',
+            'organizacion.sedes.puntosVenta',
+            'sedes.areas',
+            'sedes.almacenes',
+            'sedes.puntosVenta',
+            'asignacionesRoles.rol.permisos',
+            'asignacionesRoles.sede',
+            'asignacionesRoles.area',
+        ];
+    }
+
     private function formatearUsuario(Usuario $usuario): array
     {
         return [
@@ -192,7 +253,15 @@ class AuthController extends Controller
     {
         return $membresias->map(fn (Personal $p) => [
             'personal_id' => $p->id,
-            'rol' => $p->rol,
+            'roles' => $p->asignacionesRoles->map(fn (AsignacionRol $a) => [
+                'asignacion_id' => $a->id,
+                'rol_id' => $a->rol_id,
+                'rol' => $a->rol?->nombre,
+                'sede_id' => $a->sede_id,
+                'area_id' => $a->area_id,
+            ])->values()->all(),
+            'permisos' => $p->permisosCodigos(),
+            'plan' => $this->planComercial->resumen((int) $p->organizacion_id),
             'organizacion' => [
                 'id' => $p->organizacion->id,
                 'nombre' => $p->organizacion->nombre,
@@ -206,6 +275,25 @@ class AuthController extends Controller
                     'codigo' => $s->codigo,
                     'nombre' => $s->nombre,
                     'zona_horaria' => $s->zona_horaria,
+                    'areas' => $s->areas->map(fn ($a) => [
+                        'id' => $a->id,
+                        'nombre' => $a->nombre,
+                        'ubicacion' => $a->ubicacion,
+                    ])->values(),
+                    'almacenes' => $s->almacenes->map(fn ($al) => [
+                        'id' => $al->id,
+                        'nombre' => $al->nombre,
+                        'es_principal' => $al->es_principal,
+                    ])->values(),
+                    'puntos_venta' => $s->puntosVenta->map(fn ($pv) => [
+                        'id' => $pv->id,
+                        'nombre' => $pv->nombre,
+                        'area_id' => $pv->area_id,
+                        'almacen_id' => $pv->almacen_id,
+                        'vende_membresias' => $pv->vende_membresias,
+                        'vende_productos' => $pv->vende_productos,
+                        'activo' => $pv->activo,
+                    ])->values(),
                 ])->values(),
         ])->values()->all();
     }

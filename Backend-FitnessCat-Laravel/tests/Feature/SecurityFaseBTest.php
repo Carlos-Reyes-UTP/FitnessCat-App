@@ -2,9 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Personal;
-use App\Models\PersonalSede;
-use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -24,13 +21,16 @@ class SecurityFaseBTest extends TestCase
 
         $tokenPropietario = $registro->json('token');
         $sedeId = $registro->json('organizaciones.0.sedes.0.id');
+        $rolRecep = collect($this->withToken($tokenPropietario)->getJson('/api/roles')->assertOk()->json('data'))
+            ->firstWhere('nombre', 'Recepcionista');
 
         $operadorPersonalId = $this->withToken($tokenPropietario)->postJson('/api/personal', [
             'nombre' => 'Operador Unico',
             'correo' => 'op.rev@fitnesscat.local',
             'contrasena' => 'Operador9!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeId],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeId],
+            ],
         ])->assertCreated()->json('id');
 
         $tokenOperador = $this->postJson('/api/auth/login', [
@@ -41,7 +41,7 @@ class SecurityFaseBTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($tokenOperador)->getJson('/api/auth/me')->assertOk();
 
-        // Propietario desactiva al operador
+        // Propietario desactiva al empleado
         $this->app['auth']->forgetGuards();
         $this->withToken($tokenPropietario)
             ->patchJson("/api/personal/{$operadorPersonalId}/estado", ['activo' => false])
@@ -78,21 +78,28 @@ class SecurityFaseBTest extends TestCase
         $org2Id = $org2->json('organizaciones.0.organizacion.id');
         $sede2Id = $org2->json('organizaciones.0.sedes.0.id');
 
-        // Mismo operador pertenece a Org 1 y Org 2
+        $rolRecep1 = collect($this->withToken($tokenDue1)->getJson('/api/roles')->assertOk()->json('data'))
+            ->firstWhere('nombre', 'Recepcionista');
+
         $opOrg1Id = $this->withToken($tokenDue1)->postJson('/api/personal', [
             'nombre' => 'Op Compartido',
             'correo' => 'op.multi@fitnesscat.local',
             'contrasena' => 'Operador9!',
-            'rol' => 'operador',
-            'sede_ids' => [$sede1Id],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep1['id'], 'sede_id' => $sede1Id],
+            ],
         ])->assertCreated()->json('id');
 
         $this->app['auth']->forgetGuards();
+        $rolRecep2 = collect($this->withToken($tokenDue2)->getJson('/api/roles')->assertOk()->json('data'))
+            ->firstWhere('nombre', 'Recepcionista');
+
         $this->withToken($tokenDue2)->postJson('/api/personal', [
             'nombre' => 'Op Compartido',
             'correo' => 'op.multi@fitnesscat.local',
-            'rol' => 'operador',
-            'sede_ids' => [$sede2Id],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep2['id'], 'sede_id' => $sede2Id],
+            ],
         ])->assertCreated();
 
         $tokenOp = $this->postJson('/api/auth/login', [
@@ -113,7 +120,7 @@ class SecurityFaseBTest extends TestCase
         $this->withToken($tokenOp)->withHeader('X-Organizacion-Id', (string) $org1Id)->getJson('/api/sedes')->assertStatus(403);
     }
 
-    public function test_solo_propietario_puede_sobrescribir_precios_en_ventas_y_membresias(): void
+    public function test_sobrescribir_precios_requiere_permiso_precios_cambiar(): void
     {
         $registro = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Dueño Precios',
@@ -124,10 +131,10 @@ class SecurityFaseBTest extends TestCase
         ])->assertCreated();
 
         $tokenPropietario = $registro->json('token');
-        $organizacionId = $registro->json('organizaciones.0.organizacion.id');
         $sedeId = $registro->json('organizaciones.0.sedes.0.id');
+        $almacenId = $registro->json('organizaciones.0.sedes.0.almacenes.0.id');
+        $puntoVentaId = $registro->json('organizaciones.0.sedes.0.puntos_venta.0.id');
 
-        // Setup socio, plan, producto, lote, stock y turno
         $socioId = $this->withToken($tokenPropietario)->postJson('/api/socios', [
             'numero_socio' => 'SOC-PRC-01',
             'nombre_completo' => 'Cliente Precios',
@@ -146,14 +153,14 @@ class SecurityFaseBTest extends TestCase
             'precio_centimos' => 5000,
         ])->assertCreated()->json('id');
 
-        $loteId = $this->withToken($tokenPropietario)->postJson("/api/productos/{$productoId}/lotes", [
-            'codigo' => 'LOT-PRC-01',
-        ])->assertCreated()->json('id');
+        $this->withToken($tokenPropietario)->putJson("/api/puntos-venta/{$puntoVentaId}/productos", [
+            'producto_ids' => [$productoId],
+        ])->assertOk();
 
         $this->withToken($tokenPropietario)->postJson('/api/inventario/movimientos', [
             'sede_id' => $sedeId,
+            'almacen_id' => $almacenId,
             'producto_id' => $productoId,
-            'lote_id' => $loteId,
             'tipo' => 'apertura',
             'variacion' => 20,
             'clave_solicitud' => 'INV-PRC-01',
@@ -161,56 +168,58 @@ class SecurityFaseBTest extends TestCase
 
         $turnoId = $this->withToken($tokenPropietario)->postJson('/api/caja/turnos/abrir', [
             'sede_id' => $sedeId,
+            'punto_venta_id' => $puntoVentaId,
             'apertura_centimos' => 5000,
         ])->assertCreated()->json('id');
 
-        // Crear operador y administrador SaaS
+        $roles = collect($this->withToken($tokenPropietario)->getJson('/api/roles')->assertOk()->json('data'));
+        $rolRecep = $roles->firstWhere('nombre', 'Recepcionista');
+        $rolVendedor = $roles->firstWhere('nombre', 'Vendedor');
+        $rolAdmin = $roles->firstWhere('nombre', 'Administrador');
+
+        // Empleado con roles Recepcionista + Vendedor (NO tiene `precios.cambiar`)
         $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Op Precios',
-            'correo' => 'op.precios@fitnesscat.local',
+            'nombre' => 'Vendedor Recep',
+            'correo' => 'vendedor.precios@fitnesscat.local',
             'contrasena' => 'Operador9!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeId],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeId],
+                ['rol_id' => $rolVendedor['id'], 'sede_id' => $sedeId],
+            ],
         ])->assertCreated();
 
-        $adminUsuario = Usuario::create([
+        // Administrador de sede (SÍ tiene `precios.cambiar` según matriz v4)
+        $this->withToken($tokenPropietario)->postJson('/api/personal', [
             'nombre' => 'Admin Precios',
             'correo' => 'admin.precios@fitnesscat.local',
-            'contrasena' => 'AdminSaaS9!',
-        ]);
-        $adminPersonal = Personal::create([
-            'organizacion_id' => $organizacionId,
-            'usuario_id' => $adminUsuario->id,
-            'rol' => 'administrador',
-        ]);
-        PersonalSede::create([
-            'organizacion_id' => $organizacionId,
-            'sede_id' => $sedeId,
-            'personal_id' => $adminPersonal->id,
-        ]);
+            'contrasena' => 'AdminGym9!',
+            'asignaciones' => [
+                ['rol_id' => $rolAdmin['id'], 'sede_id' => $sedeId],
+            ],
+        ])->assertCreated();
 
-        $tokenOperador = $this->postJson('/api/auth/login', [
-            'correo' => 'op.precios@fitnesscat.local',
+        $tokenVendedor = $this->postJson('/api/auth/login', [
+            'correo' => 'vendedor.precios@fitnesscat.local',
             'contrasena' => 'Operador9!',
         ])->assertOk()->json('token');
 
         $tokenAdmin = $this->postJson('/api/auth/login', [
             'correo' => 'admin.precios@fitnesscat.local',
-            'contrasena' => 'AdminSaaS9!',
+            'contrasena' => 'AdminGym9!',
         ])->assertOk()->json('token');
 
-        // 1. Operador NO puede sobrescribir precios en ventas ni membresías
+        // 1. Vendedor/Recepcionista NO puede sobrescribir precios (403)
         $this->app['auth']->forgetGuards();
-        $this->withToken($tokenOperador)->postJson('/api/ventas', [
+        $this->withToken($tokenVendedor)->postJson('/api/ventas', [
             'sede_id' => $sedeId,
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-OP-OVERRIDE',
             'items' => [
-                ['producto_id' => $productoId, 'lote_id' => $loteId, 'cantidad' => 1, 'precio_unitario_centimos' => 1],
+                ['producto_id' => $productoId, 'cantidad' => 1, 'precio_unitario_centimos' => 1],
             ],
         ])->assertStatus(403);
 
-        $this->withToken($tokenOperador)->postJson('/api/membresias', [
+        $this->withToken($tokenVendedor)->postJson('/api/membresias', [
             'sede_id' => $sedeId,
             'socio_id' => $socioId,
             'plan_id' => $planId,
@@ -218,53 +227,35 @@ class SecurityFaseBTest extends TestCase
             'clave_solicitud' => 'MEM-OP-OVERRIDE',
         ])->assertStatus(403);
 
-        // Operador SÍ puede vender y registrar membresía usando el precio de catálogo
-        $this->withToken($tokenOperador)->postJson('/api/ventas', [
+        // Pero SÍ puede vender y registrar membresías con el precio oficial de catálogo
+        $this->withToken($tokenVendedor)->postJson('/api/ventas', [
             'sede_id' => $sedeId,
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-OP-CATALOGO',
             'items' => [
-                ['producto_id' => $productoId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $productoId, 'cantidad' => 1],
             ],
         ])->assertCreated()->assertJsonPath('total_centimos', 5000);
 
-        $this->withToken($tokenOperador)->postJson('/api/membresias', [
+        $this->withToken($tokenVendedor)->postJson('/api/membresias', [
             'sede_id' => $sedeId,
             'socio_id' => $socioId,
             'plan_id' => $planId,
             'clave_solicitud' => 'MEM-OP-CATALOGO',
         ])->assertCreated()->assertJsonPath('precio_centimos', 10000);
 
-        // 2. Administrador SaaS tampoco puede sobrescribir precios del gimnasio
+        // 2. Administrador (posee `precios.cambiar`) y Propietario SÍ pueden sobrescribir precios
         $this->app['auth']->forgetGuards();
         $this->withToken($tokenAdmin)->postJson('/api/ventas', [
             'sede_id' => $sedeId,
             'turno_caja_id' => $turnoId,
             'clave_solicitud' => 'VTA-ADM-OVERRIDE',
             'items' => [
-                ['producto_id' => $productoId, 'lote_id' => $loteId, 'cantidad' => 1, 'precio_unitario_centimos' => 100],
+                ['producto_id' => $productoId, 'cantidad' => 1, 'precio_unitario_centimos' => 4500],
             ],
-        ])->assertStatus(403);
+        ])->assertCreated()->assertJsonPath('total_centimos', 4500);
 
-        $this->withToken($tokenAdmin)->postJson('/api/membresias', [
-            'sede_id' => $sedeId,
-            'socio_id' => $socioId,
-            'plan_id' => $planId,
-            'precio_centimos' => 100,
-            'clave_solicitud' => 'MEM-ADM-OVERRIDE',
-        ])->assertStatus(403);
-
-        // 3. Propietario SÍ puede sobrescribir precios en ventas y membresías
         $this->app['auth']->forgetGuards();
-        $this->withToken($tokenPropietario)->postJson('/api/ventas', [
-            'sede_id' => $sedeId,
-            'turno_caja_id' => $turnoId,
-            'clave_solicitud' => 'VTA-PROP-OVERRIDE',
-            'items' => [
-                ['producto_id' => $productoId, 'lote_id' => $loteId, 'cantidad' => 1, 'precio_unitario_centimos' => 4200],
-            ],
-        ])->assertCreated()->assertJsonPath('total_centimos', 4200);
-
         $this->withToken($tokenPropietario)->postJson('/api/membresias', [
             'sede_id' => $sedeId,
             'socio_id' => $socioId,

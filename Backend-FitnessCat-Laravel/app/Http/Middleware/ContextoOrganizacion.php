@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ContextoOrganizacion
 {
-    public function handle(Request $request, Closure $next, string ...$rolesPermitidos): Response
+    public function handle(Request $request, Closure $next): Response
     {
         $usuario = $request->user();
 
@@ -20,7 +20,13 @@ class ContextoOrganizacion
         $organizacionId = $request->header('X-Organizacion-Id');
 
         $query = Personal::query()
-            ->with(['organizacion', 'sedes'])
+            ->with([
+                'organizacion.sedes',
+                'sedes',
+                'asignacionesRoles.rol.permisos',
+                'asignacionesRoles.sede',
+                'asignacionesRoles.area',
+            ])
             ->where('usuario_id', $usuario->id)
             ->whereNull('desactivado_en');
 
@@ -48,10 +54,6 @@ class ContextoOrganizacion
             }
 
             $personal = $membresias->first();
-        }
-
-        if ($rolesPermitidos !== [] && ! in_array($personal->rol, $rolesPermitidos, true)) {
-            return response()->json(['message' => 'No tienes permisos suficientes para esta acción.'], 403);
         }
 
         $request->attributes->set('personal_actual', $personal);

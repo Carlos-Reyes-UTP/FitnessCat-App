@@ -16,7 +16,7 @@ class Producto extends Model
         'organizacion_id',
         'sku',
         'nombre',
-        'categoria',
+        'categoria_id',
         'precio_centimos',
         'retirado_en',
     ];
@@ -34,9 +34,9 @@ class Producto extends Model
         return $this->belongsTo(Organizacion::class, 'organizacion_id');
     }
 
-    public function lotes(): HasMany
+    public function categoria(): BelongsTo
     {
-        return $this->hasMany(Lote::class, 'producto_id');
+        return $this->belongsTo(Categoria::class, 'categoria_id');
     }
 
     public function existencias(): HasMany

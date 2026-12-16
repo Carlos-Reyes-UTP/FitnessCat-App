@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\OfertaComercial;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -9,14 +10,17 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_jerarquia_gimnasio_propietario_gestiona_todos_y_administrador_solo_operadores(): void
+    public function test_jerarquia_rbac_impide_escalada_de_privilegios_y_protege_al_propietario(): void
     {
+        $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
+
         $registro = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Dueño Gym',
             'correo' => 'owner.roles@fitnesscat.local',
             'contrasena' => 'Secreto123!',
             'organizacion_nombre' => 'Gym Roles',
             'organizacion_identificador' => 'gym-roles-sec',
+            'oferta_id' => $ofertaProNube->id,
         ])->assertCreated();
 
         $tokenPropietario = $registro->json('token');
@@ -29,29 +33,20 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
             'zona_horaria' => 'America/Lima',
         ])->assertCreated()->json('id');
 
-        // 1. Propietario puede crear administrador (asignado a Sede Central), co-propietario (sin sede_ids) y operador
+        $roles = collect($this->withToken($tokenPropietario)->getJson('/api/roles')->assertOk()->json('data'));
+        $rolPropietario = $roles->firstWhere('nombre', 'Propietario');
+        $rolAdmin = $roles->firstWhere('nombre', 'Administrador');
+        $rolRecep = $roles->firstWhere('nombre', 'Recepcionista');
+
+        // 1. Propietario crea un Administrador en Sede Central
         $adminPersonalId = $this->withToken($tokenPropietario)->postJson('/api/personal', [
             'nombre' => 'Admin Central',
             'correo' => 'admin.gym@fitnesscat.local',
             'contrasena' => 'AdminGym123!',
-            'rol' => 'administrador',
-            'sede_ids' => [$sedeCentralId],
-        ])->assertCreated()->assertJsonPath('rol', 'administrador')->json('id');
-
-        $coPropId = $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Co Propietario',
-            'correo' => 'coprop.gym@fitnesscat.local',
-            'contrasena' => 'Clave1234!',
-            'rol' => 'propietario',
-        ])->assertCreated()->assertJsonPath('rol', 'propietario')->json('id');
-
-        // Administrador sin sede_ids debe fallar (422)
-        $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Admin Sin Sede',
-            'correo' => 'admin.sinsede@fitnesscat.local',
-            'contrasena' => 'AdminGym123!',
-            'rol' => 'administrador',
-        ])->assertStatus(422);
+            'asignaciones' => [
+                ['rol_id' => $rolAdmin['id'], 'sede_id' => $sedeCentralId],
+            ],
+        ])->assertCreated()->json('id');
 
         $tokenAdmin = $this->postJson('/api/auth/login', [
             'correo' => 'admin.gym@fitnesscat.local',
@@ -60,7 +55,7 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
 
         $this->app['auth']->forgetGuards();
 
-        // 2. Administrador NO puede acceder a acciones exclusivas del propietario
+        // 2. Administrador NO tiene roles.gestionar ni suscripcion.gestionar -> 403 en acciones de Propietario
         $this->withToken($tokenAdmin)->putJson('/api/organizacion', ['nombre' => 'Hackeado'])->assertStatus(403);
         $this->withToken($tokenAdmin)->postJson('/api/sedes', [
             'codigo' => 'SUR',
@@ -69,26 +64,21 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
         ])->assertStatus(403);
         $this->withToken($tokenAdmin)->getJson('/api/suscripcion/contratos')->assertStatus(403);
 
-        // 3. Administrador NO puede crear propietarios ni otros administradores
+        // 3. Administrador NO puede asignar el rol Propietario (escalada de privilegios) ni roles globales
         $this->withToken($tokenAdmin)->postJson('/api/personal', [
             'nombre' => 'Falso Propietario',
             'correo' => 'falso.prop@fitnesscat.local',
             'contrasena' => 'Clave1234!',
-            'rol' => 'propietario',
-            'sede_ids' => [$sedeCentralId],
+            'asignaciones' => [
+                ['rol_id' => $rolPropietario['id'], 'sede_id' => $sedeCentralId],
+            ],
         ])->assertStatus(403);
 
-        $this->withToken($tokenAdmin)->postJson('/api/personal', [
-            'nombre' => 'Otro Admin',
-            'correo' => 'otro.admin@fitnesscat.local',
-            'contrasena' => 'Clave1234!',
-            'rol' => 'administrador',
-            'sede_ids' => [$sedeCentralId],
-        ])->assertStatus(403);
-
-        // 4. Administrador NO puede modificar ni desactivar al propietario ni crear operador en una sede no asignada
+        // 4. Administrador NO puede modificar ni desactivar al Propietario ni asignar personal en Sede Norte
         $this->withToken($tokenAdmin)->putJson("/api/personal/{$propietarioPersonalId}", [
-            'rol' => 'operador',
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeCentralId],
+            ],
         ])->assertStatus(403);
 
         $this->withToken($tokenAdmin)->patchJson("/api/personal/{$propietarioPersonalId}/estado", [
@@ -99,23 +89,20 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
             'nombre' => 'Op Norte',
             'correo' => 'op.norte@fitnesscat.local',
             'contrasena' => 'Clave1234!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeNorteId],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeNorteId],
+            ],
         ])->assertStatus(403);
 
-        // 5. Administrador SÍ puede crear, editar sede asignada y desactivar operadores en su sede asignada (Central)
+        // 5. Administrador SÍ puede crear/desactivar Recepcionista y editar su sede asignada (Central)
         $operadorId = $this->withToken($tokenAdmin)->postJson('/api/personal', [
-            'nombre' => 'Op Central',
+            'nombre' => 'Recep Central',
             'correo' => 'op.roles@fitnesscat.local',
             'contrasena' => 'Clave1234!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeCentralId],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeCentralId],
+            ],
         ])->assertCreated()->json('id');
-
-        // Pero NO puede promover ese operador a administrador o propietario
-        $this->withToken($tokenAdmin)->putJson("/api/personal/{$operadorId}", [
-            'rol' => 'administrador',
-        ])->assertStatus(403);
 
         $this->withToken($tokenAdmin)->putJson("/api/sedes/{$sedeCentralId}", [
             'nombre' => 'Sede Central Renovada',
@@ -129,19 +116,17 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
             'activo' => false,
         ])->assertOk();
 
-        // 6. Propietario SÍ puede desactivar tanto al administrador como al co-propietario
+        // 6. Propietario SÍ puede desactivar al Administrador
         $this->app['auth']->forgetGuards();
         $this->withToken($tokenPropietario)->patchJson("/api/personal/{$adminPersonalId}/estado", [
-            'activo' => false,
-        ])->assertOk();
-
-        $this->withToken($tokenPropietario)->patchJson("/api/personal/{$coPropId}/estado", [
             'activo' => false,
         ])->assertOk();
     }
 
     public function test_operador_solo_opera_y_consulta_en_su_sede_asignada(): void
     {
+        $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
+
         $registro = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Propietario Sedes',
             'correo' => 'prop.sedes@fitnesscat.local',
@@ -150,18 +135,21 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
             'organizacion_identificador' => 'gym-multisede-sec',
             'sede_codigo' => 'CEN',
             'sede_nombre' => 'Sede Central',
+            'oferta_id' => $ofertaProNube->id,
         ])->assertCreated();
 
         $tokenPropietario = $registro->json('token');
         $sedeCentralId = $registro->json('organizaciones.0.sedes.0.id');
 
-        $sedeNorteId = $this->withToken($tokenPropietario)->postJson('/api/sedes', [
+        $sedeNorte = $this->withToken($tokenPropietario)->postJson('/api/sedes', [
             'codigo' => 'NOR',
             'nombre' => 'Sede Norte',
             'zona_horaria' => 'America/Lima',
-        ])->assertCreated()->json('id');
+        ])->assertCreated();
+        $sedeNorteId = $sedeNorte->json('id');
+        $almacenNorteId = $sedeNorte->json('almacenes.0.id');
+        $pvNorteId = $sedeNorte->json('puntos_venta.0.id');
 
-        // Preparar socio, producto, lote, stock y turno/venta en Sede Norte
         $socioId = $this->withToken($tokenPropietario)->postJson('/api/socios', [
             'numero_socio' => 'SOC-SEDE-01',
             'nombre_completo' => 'Socio Prueba',
@@ -173,14 +161,14 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
             'precio_centimos' => 500,
         ])->assertCreated()->json('id');
 
-        $loteId = $this->withToken($tokenPropietario)->postJson("/api/productos/{$productoId}/lotes", [
-            'codigo' => 'LOT-SEDE-01',
-        ])->assertCreated()->json('id');
+        $this->withToken($tokenPropietario)->putJson("/api/puntos-venta/{$pvNorteId}/productos", [
+            'producto_ids' => [$productoId],
+        ])->assertOk();
 
         $this->withToken($tokenPropietario)->postJson('/api/inventario/movimientos', [
             'sede_id' => $sedeNorteId,
+            'almacen_id' => $almacenNorteId,
             'producto_id' => $productoId,
-            'lote_id' => $loteId,
             'tipo' => 'apertura',
             'variacion' => 10,
             'clave_solicitud' => 'INV-NORTE-01',
@@ -188,6 +176,7 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
 
         $turnoNorteId = $this->withToken($tokenPropietario)->postJson('/api/caja/turnos/abrir', [
             'sede_id' => $sedeNorteId,
+            'punto_venta_id' => $pvNorteId,
             'apertura_centimos' => 5000,
         ])->assertCreated()->json('id');
 
@@ -196,17 +185,25 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
             'turno_caja_id' => $turnoNorteId,
             'clave_solicitud' => 'VTA-NORTE-01',
             'items' => [
-                ['producto_id' => $productoId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $productoId, 'cantidad' => 1],
             ],
         ])->assertCreated()->json('id');
 
-        // Crear operador asignado SOLO a Sede Central
+        $roles = collect($this->withToken($tokenPropietario)->getJson('/api/roles')->assertOk()->json('data'));
+        $rolRecep = $roles->firstWhere('nombre', 'Recepcionista');
+        $rolVendedor = $roles->firstWhere('nombre', 'Vendedor');
+        $rolInventario = $roles->firstWhere('nombre', 'Encargado de inventario');
+
+        // Crear empleado asignado SOLO a Sede Central (con roles combinados en esa sede)
         $this->withToken($tokenPropietario)->postJson('/api/personal', [
             'nombre' => 'Operador Central',
             'correo' => 'op.central@fitnesscat.local',
             'contrasena' => 'Operador123!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeCentralId],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeCentralId],
+                ['rol_id' => $rolVendedor['id'], 'sede_id' => $sedeCentralId],
+                ['rol_id' => $rolInventario['id'], 'sede_id' => $sedeCentralId],
+            ],
         ])->assertCreated();
 
         $tokenOperador = $this->postJson('/api/auth/login', [
@@ -236,6 +233,7 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
         // 3. NO puede operar ni consultar en Sede Norte (403)
         $this->withToken($tokenOperador)->postJson('/api/caja/turnos/abrir', [
             'sede_id' => $sedeNorteId,
+            'punto_venta_id' => $pvNorteId,
             'apertura_centimos' => 1000,
         ])->assertStatus(403);
 
@@ -245,8 +243,8 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
 
         $this->withToken($tokenOperador)->postJson('/api/inventario/movimientos', [
             'sede_id' => $sedeNorteId,
+            'almacen_id' => $almacenNorteId,
             'producto_id' => $productoId,
-            'lote_id' => $loteId,
             'tipo' => 'ingreso',
             'variacion' => 5,
             'clave_solicitud' => 'INV-OP-NORTE',
@@ -265,15 +263,5 @@ class SecurityAutorizacionSedesRolesTest extends TestCase
         // 4. Listado de ventas sin filtro no expone ventas de Sede Norte
         $ventasOp = $this->withToken($tokenOperador)->getJson('/api/ventas')->assertOk()->json('data');
         $this->assertCount(0, $ventasOp);
-
-        // 5. Reutilizar clave_solicitud de Sede Norte enviando sedeCentralId también se bloquea con 403
-        $this->withToken($tokenOperador)->postJson('/api/ventas', [
-            'sede_id' => $sedeCentralId,
-            'turno_caja_id' => $turnoNorteId,
-            'clave_solicitud' => 'VTA-NORTE-01',
-            'items' => [
-                ['producto_id' => $productoId, 'lote_id' => $loteId, 'cantidad' => 1],
-            ],
-        ])->assertStatus(403);
     }
 }

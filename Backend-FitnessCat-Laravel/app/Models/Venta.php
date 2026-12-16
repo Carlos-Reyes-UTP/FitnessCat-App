@@ -18,6 +18,7 @@ class Venta extends Model
         'personal_id',
         'socio_id',
         'turno_caja_id',
+        'punto_venta_id',
         'vendido_en',
         'total_centimos',
         'anulado_en',
@@ -37,6 +38,11 @@ class Venta extends Model
     public function sede(): BelongsTo
     {
         return $this->belongsTo(Sede::class, 'sede_id');
+    }
+
+    public function puntoVenta(): BelongsTo
+    {
+        return $this->belongsTo(PuntoVenta::class, 'punto_venta_id');
     }
 
     public function personal(): BelongsTo

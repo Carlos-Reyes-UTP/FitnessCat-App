@@ -14,10 +14,11 @@ class Existencia extends Model
     protected $fillable = [
         'organizacion_id',
         'sede_id',
+        'almacen_id',
         'producto_id',
-        'lote_id',
         'cantidad',
         'minimo',
+        'fecha_vencimiento',
     ];
 
     protected function casts(): array
@@ -25,6 +26,7 @@ class Existencia extends Model
         return [
             'cantidad' => 'integer',
             'minimo' => 'integer',
+            'fecha_vencimiento' => 'date:Y-m-d',
         ];
     }
 
@@ -33,13 +35,13 @@ class Existencia extends Model
         return $this->belongsTo(Sede::class, 'sede_id');
     }
 
+    public function almacen(): BelongsTo
+    {
+        return $this->belongsTo(Almacen::class, 'almacen_id');
+    }
+
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
-    }
-
-    public function lote(): BelongsTo
-    {
-        return $this->belongsTo(Lote::class, 'lote_id');
     }
 }

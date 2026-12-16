@@ -82,6 +82,11 @@ class SecurityFaseDTest extends TestCase
 
         $endpoints = [
             '/api/sedes',
+            '/api/areas',
+            '/api/almacenes',
+            '/api/puntos-venta',
+            '/api/roles',
+            '/api/categorias',
             '/api/socios',
             '/api/planes',
             '/api/membresias',

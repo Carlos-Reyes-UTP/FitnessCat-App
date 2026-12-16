@@ -15,8 +15,9 @@ class DetalleVenta extends Model
         'organizacion_id',
         'sede_id',
         'venta_id',
+        'punto_venta_id',
+        'almacen_id',
         'producto_id',
-        'lote_id',
         'cantidad',
         'precio_unitario_centimos',
     ];
@@ -34,13 +35,18 @@ class DetalleVenta extends Model
         return $this->belongsTo(Venta::class, 'venta_id');
     }
 
+    public function puntoVenta(): BelongsTo
+    {
+        return $this->belongsTo(PuntoVenta::class, 'punto_venta_id');
+    }
+
+    public function almacen(): BelongsTo
+    {
+        return $this->belongsTo(Almacen::class, 'almacen_id');
+    }
+
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
-    }
-
-    public function lote(): BelongsTo
-    {
-        return $this->belongsTo(Lote::class, 'lote_id');
     }
 }

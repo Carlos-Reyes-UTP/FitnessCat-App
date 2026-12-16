@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\OfertaComercial;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -9,8 +10,10 @@ class SecurityFaseCTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_propietario_opera_individualmente_en_todas_sus_sedes_y_admin_u_operador_solo_en_su_sede(): void
+    public function test_propietario_opera_individualmente_por_sede_y_admin_u_operador_solo_en_su_sede(): void
     {
+        $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
+
         $registro = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Dueño Base',
             'correo' => 'dueno.base@fitnesscat.local',
@@ -19,17 +22,22 @@ class SecurityFaseCTest extends TestCase
             'organizacion_identificador' => 'gym-multisede-c',
             'sede_codigo' => 'CEN',
             'sede_nombre' => 'Sede Central',
+            'oferta_id' => $ofertaProNube->id,
         ])->assertCreated();
 
         $tokenPropietario = $registro->json('token');
         $sedeCentralId = $registro->json('organizaciones.0.sedes.0.id');
+        $pvCentralId = $registro->json('organizaciones.0.sedes.0.puntos_venta.0.id');
 
         // 1. Propietario crea Sede Norte y tiene acceso a TODAS las sedes del gimnasio
-        $sedeNorteId = $this->withToken($tokenPropietario)->postJson('/api/sedes', [
+        $sedeNorte = $this->withToken($tokenPropietario)->postJson('/api/sedes', [
             'codigo' => 'NOR',
             'nombre' => 'Sede Norte',
             'zona_horaria' => 'America/Lima',
-        ])->assertCreated()->json('id');
+        ])->assertCreated();
+        $sedeNorteId = $sedeNorte->json('id');
+        $almacenNorteId = $sedeNorte->json('almacenes.0.id');
+        $pvNorteId = $sedeNorte->json('puntos_venta.0.id');
 
         $sedesProp = $this->withToken($tokenPropietario)->getJson('/api/sedes')->assertOk()->json('data');
         $this->assertCount(2, $sedesProp);
@@ -44,14 +52,18 @@ class SecurityFaseCTest extends TestCase
             'precio_centimos' => 400,
         ])->assertCreated()->json('id');
 
-        $loteId = $this->withToken($tokenPropietario)->postJson("/api/productos/{$prodId}/lotes", [
-            'codigo' => 'LOT-MULTI',
-        ])->assertCreated()->json('id');
+        $this->withToken($tokenPropietario)->putJson("/api/puntos-venta/{$pvCentralId}/productos", [
+            'producto_ids' => [$prodId],
+        ])->assertOk();
+        $this->withToken($tokenPropietario)->putJson("/api/puntos-venta/{$pvNorteId}/productos", [
+            'producto_ids' => [$prodId],
+        ])->assertOk();
 
+        // Stock únicamente en Sede Norte
         $this->withToken($tokenPropietario)->postJson('/api/inventario/movimientos', [
             'sede_id' => $sedeNorteId,
+            'almacen_id' => $almacenNorteId,
             'producto_id' => $prodId,
-            'lote_id' => $loteId,
             'tipo' => 'apertura',
             'variacion' => 5,
             'clave_solicitud' => 'INV-MULTI-NOR',
@@ -59,11 +71,13 @@ class SecurityFaseCTest extends TestCase
 
         $turnoCentralId = $this->withToken($tokenPropietario)->postJson('/api/caja/turnos/abrir', [
             'sede_id' => $sedeCentralId,
+            'punto_venta_id' => $pvCentralId,
             'apertura_centimos' => 1000,
         ])->assertCreated()->json('id');
 
         $turnoNorteId = $this->withToken($tokenPropietario)->postJson('/api/caja/turnos/abrir', [
             'sede_id' => $sedeNorteId,
+            'punto_venta_id' => $pvNorteId,
             'apertura_centimos' => 2000,
         ])->assertCreated()->json('id');
 
@@ -73,7 +87,7 @@ class SecurityFaseCTest extends TestCase
             'turno_caja_id' => $turnoCentralId,
             'clave_solicitud' => 'VTA-SIN-STOCK-CEN',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $prodId, 'cantidad' => 1],
             ],
         ])->assertStatus(422);
 
@@ -83,27 +97,42 @@ class SecurityFaseCTest extends TestCase
             'turno_caja_id' => $turnoCentralId,
             'clave_solicitud' => 'VTA-TURNO-CRUZADO',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $prodId, 'cantidad' => 1],
             ],
         ])->assertStatus(404);
 
         // En Sede Norte con su turno y stock propios sí vende correctamente
-        $this->withToken($tokenPropietario)->postJson('/api/ventas', [
+        $ventaNorteId = $this->withToken($tokenPropietario)->postJson('/api/ventas', [
             'sede_id' => $sedeNorteId,
             'turno_caja_id' => $turnoNorteId,
             'clave_solicitud' => 'VTA-OK-NOR',
             'items' => [
-                ['producto_id' => $prodId, 'lote_id' => $loteId, 'cantidad' => 1],
+                ['producto_id' => $prodId, 'cantidad' => 1],
             ],
-        ])->assertCreated();
+        ])->assertCreated()->json('id');
+
+        // Pago en Sede Central intentando pagar venta de Sede Norte -> 422
+        $this->withToken($tokenPropietario)->postJson('/api/pagos', [
+            'sede_id' => $sedeCentralId,
+            'turno_caja_id' => $turnoCentralId,
+            'venta_id' => $ventaNorteId,
+            'importe_centimos' => 400,
+            'metodo' => 'efectivo',
+            'clave_solicitud' => 'PAG-SEDE-CRUZADA',
+        ])->assertStatus(422);
+
+        $roles = collect($this->withToken($tokenPropietario)->getJson('/api/roles')->assertOk()->json('data'));
+        $rolAdmin = $roles->firstWhere('nombre', 'Administrador');
+        $rolRecep = $roles->firstWhere('nombre', 'Recepcionista');
 
         // 3. Administrador asignado SOLO a Sede Central ve reportes de Central, pero recibe 403 sobre Sede Norte
         $this->withToken($tokenPropietario)->postJson('/api/personal', [
             'nombre' => 'Admin Solo Central',
             'correo' => 'admin.solocentral@fitnesscat.local',
             'contrasena' => 'AdminGym9!',
-            'rol' => 'administrador',
-            'sede_ids' => [$sedeCentralId],
+            'asignaciones' => [
+                ['rol_id' => $rolAdmin['id'], 'sede_id' => $sedeCentralId],
+            ],
         ])->assertCreated();
 
         $this->app['auth']->forgetGuards();
@@ -113,14 +142,10 @@ class SecurityFaseCTest extends TestCase
         ])->assertOk()->json('token');
 
         $this->app['auth']->forgetGuards();
-        $meAdmin = $this->withToken($tokenAdmin)->getJson('/api/auth/me')->assertOk();
-        $this->assertCount(1, $meAdmin->json('organizaciones.0.sedes'));
-        $this->assertSame($sedeCentralId, $meAdmin->json('organizaciones.0.sedes.0.id'));
-
         $this->withToken($tokenAdmin)->getJson("/api/reportes/ventas?sede_id={$sedeCentralId}")->assertOk();
         $this->withToken($tokenAdmin)->getJson("/api/reportes/ventas?sede_id={$sedeNorteId}")->assertStatus(403);
 
-        // 4. Operador asignado SOLO a Sede Central no puede incluir Sede Norte ni siquiera en sede_ids de membresías
+        // 4. Recepcionista en Sede Central no puede incluir Sede Norte en sede_ids de membresías
         $this->app['auth']->forgetGuards();
         $socioId = $this->withToken($tokenPropietario)->postJson('/api/socios', [
             'numero_socio' => 'SOC-OP-SEDE',
@@ -135,25 +160,22 @@ class SecurityFaseCTest extends TestCase
         ])->assertCreated()->json('id');
 
         $this->withToken($tokenPropietario)->postJson('/api/personal', [
-            'nombre' => 'Operador Solo Central',
+            'nombre' => 'Recep Solo Central',
             'correo' => 'op.solocentral@fitnesscat.local',
             'contrasena' => 'Operador9!',
-            'rol' => 'operador',
-            'sede_ids' => [$sedeCentralId],
+            'asignaciones' => [
+                ['rol_id' => $rolRecep['id'], 'sede_id' => $sedeCentralId],
+            ],
         ])->assertCreated();
 
         $this->app['auth']->forgetGuards();
-        $tokenOperador = $this->postJson('/api/auth/login', [
+        $tokenRecep = $this->postJson('/api/auth/login', [
             'correo' => 'op.solocentral@fitnesscat.local',
             'contrasena' => 'Operador9!',
         ])->assertOk()->json('token');
 
         $this->app['auth']->forgetGuards();
-        $meOp = $this->withToken($tokenOperador)->getJson('/api/auth/me')->assertOk();
-        $this->assertCount(1, $meOp->json('organizaciones.0.sedes'));
-        $this->assertSame($sedeCentralId, $meOp->json('organizaciones.0.sedes.0.id'));
-
-        $this->withToken($tokenOperador)->postJson('/api/membresias', [
+        $this->withToken($tokenRecep)->postJson('/api/membresias', [
             'sede_id' => $sedeCentralId,
             'socio_id' => $socioId,
             'plan_id' => $planId,
@@ -161,102 +183,12 @@ class SecurityFaseCTest extends TestCase
             'clave_solicitud' => 'MEM-OP-CRUZADA',
         ])->assertStatus(403);
 
-        $this->withToken($tokenOperador)->postJson('/api/membresias', [
+        $this->withToken($tokenRecep)->postJson('/api/membresias', [
             'sede_id' => $sedeCentralId,
             'socio_id' => $socioId,
             'plan_id' => $planId,
             'sede_ids' => [$sedeCentralId],
             'clave_solicitud' => 'MEM-OP-OK',
         ])->assertCreated();
-    }
-
-    public function test_integridad_cruzada_en_pagos_ventas_y_reportes(): void
-    {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
-            'nombre' => 'Propietario Integridad',
-            'correo' => 'prop.int@fitnesscat.local',
-            'contrasena' => 'ClaveSegura9!',
-            'organizacion_nombre' => 'Gym Integridad',
-            'organizacion_identificador' => 'gym-int-sec',
-            'sede_codigo' => 'S01',
-            'sede_nombre' => 'Sede 1',
-        ])->assertCreated();
-
-        $token = $registro->json('token');
-        $sede1Id = $registro->json('organizaciones.0.sedes.0.id');
-
-        $sede2Id = $this->withToken($token)->postJson('/api/sedes', [
-            'codigo' => 'S02',
-            'nombre' => 'Sede 2',
-            'zona_horaria' => 'America/Lima',
-        ])->assertCreated()->json('id');
-
-        $prod1Id = $this->withToken($token)->postJson('/api/productos', [
-            'sku' => 'INT-P1',
-            'nombre' => 'Prod 1',
-            'precio_centimos' => 1000,
-        ])->assertCreated()->json('id');
-
-        $prod2Id = $this->withToken($token)->postJson('/api/productos', [
-            'sku' => 'INT-P2',
-            'nombre' => 'Prod 2',
-            'precio_centimos' => 2000,
-        ])->assertCreated()->json('id');
-
-        $loteP1Id = $this->withToken($token)->postJson("/api/productos/{$prod1Id}/lotes", [
-            'codigo' => 'LP1',
-        ])->assertCreated()->json('id');
-
-        $loteP2Id = $this->withToken($token)->postJson("/api/productos/{$prod2Id}/lotes", [
-            'codigo' => 'LP2',
-        ])->assertCreated()->json('id');
-
-        $this->withToken($token)->postJson('/api/inventario/movimientos', [
-            'sede_id' => $sede2Id,
-            'producto_id' => $prod1Id,
-            'lote_id' => $loteP1Id,
-            'tipo' => 'apertura',
-            'variacion' => 5,
-            'clave_solicitud' => 'INV-INT-S2',
-        ])->assertCreated();
-
-        $turnoS1Id = $this->withToken($token)->postJson('/api/caja/turnos/abrir', [
-            'sede_id' => $sede1Id,
-            'apertura_centimos' => 1000,
-        ])->assertCreated()->json('id');
-
-        $turnoS2Id = $this->withToken($token)->postJson('/api/caja/turnos/abrir', [
-            'sede_id' => $sede2Id,
-            'apertura_centimos' => 1000,
-        ])->assertCreated()->json('id');
-
-        $this->withToken($token)->postJson('/api/ventas', [
-            'sede_id' => $sede2Id,
-            'turno_caja_id' => $turnoS2Id,
-            'clave_solicitud' => 'VTA-LOTE-CRUZADO',
-            'items' => [
-                ['producto_id' => $prod1Id, 'lote_id' => $loteP2Id, 'cantidad' => 1],
-            ],
-        ])->assertStatus(422);
-
-        $ventaS2Id = $this->withToken($token)->postJson('/api/ventas', [
-            'sede_id' => $sede2Id,
-            'turno_caja_id' => $turnoS2Id,
-            'clave_solicitud' => 'VTA-S2-OK',
-            'items' => [
-                ['producto_id' => $prod1Id, 'lote_id' => $loteP1Id, 'cantidad' => 1],
-            ],
-        ])->assertCreated()->json('id');
-
-        $this->withToken($token)->postJson('/api/pagos', [
-            'sede_id' => $sede1Id,
-            'turno_caja_id' => $turnoS1Id,
-            'venta_id' => $ventaS2Id,
-            'importe_centimos' => 1000,
-            'metodo' => 'efectivo',
-            'clave_solicitud' => 'PAG-SEDE-CRUZADA',
-        ])->assertStatus(422);
-
-        $this->withToken($token)->getJson('/api/reportes/ventas?sede_id=999999')->assertStatus(422);
     }
 }

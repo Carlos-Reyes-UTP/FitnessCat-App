@@ -18,7 +18,7 @@ class MovimientoInventario extends Model
         'sede_id',
         'personal_id',
         'producto_id',
-        'lote_id',
+        'almacen_id',
         'detalle_venta_id',
         'variacion',
         'tipo',
@@ -40,14 +40,14 @@ class MovimientoInventario extends Model
         return $this->belongsTo(Sede::class, 'sede_id');
     }
 
+    public function almacen(): BelongsTo
+    {
+        return $this->belongsTo(Almacen::class, 'almacen_id');
+    }
+
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
-    }
-
-    public function lote(): BelongsTo
-    {
-        return $this->belongsTo(Lote::class, 'lote_id');
     }
 
     public function detalleVenta(): BelongsTo

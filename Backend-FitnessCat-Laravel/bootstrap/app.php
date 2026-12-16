@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\CabecerasSeguridad;
 use App\Http\Middleware\ContextoOrganizacion;
+use App\Http\Middleware\VerificarFuncionPlan;
+use App\Http\Middleware\VerificarPermiso;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'organizacion' => ContextoOrganizacion::class,
+            'permiso' => VerificarPermiso::class,
+            'funcion' => VerificarFuncionPlan::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

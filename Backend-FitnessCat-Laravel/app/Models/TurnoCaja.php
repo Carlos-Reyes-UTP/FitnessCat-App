@@ -16,6 +16,7 @@ class TurnoCaja extends Model
         'organizacion_id',
         'sede_id',
         'personal_id',
+        'punto_venta_id',
         'abierto_en',
         'apertura_centimos',
         'cerrado_en',
@@ -36,6 +37,11 @@ class TurnoCaja extends Model
     public function sede(): BelongsTo
     {
         return $this->belongsTo(Sede::class, 'sede_id');
+    }
+
+    public function puntoVenta(): BelongsTo
+    {
+        return $this->belongsTo(PuntoVenta::class, 'punto_venta_id');
     }
 
     public function personal(): BelongsTo
