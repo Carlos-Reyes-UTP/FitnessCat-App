@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Socios\Models\Socio;
+use App\Models\Socio;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 

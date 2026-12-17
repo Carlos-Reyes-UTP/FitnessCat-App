@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Ventas\Models\PuntoVenta;
-use App\Modules\Ventas\Models\TurnoCaja;
+use App\Models\Personal;
+use App\Models\PuntoVenta;
+use App\Models\TurnoCaja;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Inventario\Models\Almacen;
-use App\Modules\Inventario\Models\Existencia;
-use App\Modules\Inventario\Models\MovimientoInventario;
-use App\Modules\Personal\Models\Personal;
+use App\Models\Almacen;
+use App\Models\Existencia;
+use App\Models\MovimientoInventario;
+use App\Models\Personal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

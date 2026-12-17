@@ -3,18 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Auth\Models\AsignacionRol;
-use App\Modules\Membresias\Models\ContratoServicio;
-use App\Modules\Membresias\Models\OfertaComercial;
-use App\Modules\Organizacion\Models\Organizacion;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Personal\Models\PersonalSede;
-use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Auth\Models\Usuario;
-use App\Modules\Membresias\Services\PlanComercialService;
-use App\Modules\Organizacion\Services\RegistroOrganizacionService;
+use App\Models\AsignacionRol;
+use App\Models\ContratoServicio;
+use App\Models\OfertaComercial;
+use App\Models\Organizacion;
+use App\Models\Personal;
+use App\Models\PersonalSede;
+use App\Models\Sede;
+use App\Models\Usuario;
+use App\Services\OrganizacionSetupService;
+use App\Services\PlanComercialService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 class AuthController extends Controller
 {
     public function __construct(
-        private readonly RegistroOrganizacionService $registroService,
+        private readonly OrganizacionSetupService $setupService,
         private readonly PlanComercialService $planComercial,
     ) {}
 
@@ -75,12 +76,74 @@ class AuthController extends Controller
             'oferta_id' => ['nullable', 'integer', 'exists:ofertas_comerciales,id'],
         ]);
 
-        [$usuario, $personal] = $this->registroService->registrar(
-            $data,
-            $this->hoyLima(),
-            self::ZONA_HORARIA_NEGOCIO,
-        );
-        $personal->load($this->relacionesPersonal());
+        $ofertaPrueba = isset($data['oferta_id'])
+            ? OfertaComercial::findOrFail($data['oferta_id'])
+            : $this->planComercial->ofertaPruebaPorDefecto();
+
+        $resultado = DB::transaction(function () use ($data, $ofertaPrueba) {
+            $usuario = Usuario::create([
+                'nombre' => $data['nombre'],
+                'correo' => $data['correo'],
+                'contrasena' => $data['contrasena'],
+            ]);
+
+            $organizacion = Organizacion::create([
+                'nombre' => $data['organizacion_nombre'],
+                'identificador' => strtolower($data['organizacion_identificador']),
+                'moneda' => strtoupper($data['moneda'] ?? 'PEN'),
+            ]);
+
+            // El trigger PostgreSQL `sede_principal` crea automáticamente el almacén Principal de la sede.
+            $sede = Sede::create([
+                'organizacion_id' => $organizacion->id,
+                'codigo' => strtoupper($data['sede_codigo'] ?? 'CEN'),
+                'nombre' => $data['sede_nombre'] ?? 'Sede Principal',
+                'zona_horaria' => $data['zona_horaria'] ?? self::ZONA_HORARIA_NEGOCIO,
+            ]);
+
+            $this->setupService->crearEstructuraInicialSede($organizacion->id, $sede->id);
+
+            $roles = $this->setupService->crearRolesPredeterminados($organizacion->id);
+
+            $personal = Personal::create([
+                'organizacion_id' => $organizacion->id,
+                'usuario_id' => $usuario->id,
+            ]);
+
+            PersonalSede::create([
+                'organizacion_id' => $organizacion->id,
+                'sede_id' => $sede->id,
+                'personal_id' => $personal->id,
+            ]);
+
+            // Asigna rol Propietario con alcance global de organización (sede_id NULL, area_id NULL).
+            AsignacionRol::create([
+                'organizacion_id' => $organizacion->id,
+                'personal_id' => $personal->id,
+                'rol_id' => $roles['Propietario']->id,
+                'sede_id' => null,
+                'area_id' => null,
+            ]);
+
+            // Inicia automáticamente la prueba gratuita de 14 días (por defecto: Nube + Plus).
+            if ($ofertaPrueba) {
+                $inicioPrueba = Carbon::parse($this->hoyLima());
+                ContratoServicio::create([
+                    'organizacion_id' => $organizacion->id,
+                    'modalidad' => $ofertaPrueba->modalidad,
+                    'sede_id' => $ofertaPrueba->modalidad === 'local' ? $sede->id : null,
+                    'oferta_inicial_id' => $ofertaPrueba->id,
+                    'inicio_prueba' => $inicioPrueba->toDateString(),
+                    'fin_prueba_exclusivo' => $inicioPrueba->copy()->addDays(14)->toDateString(),
+                    'fundador' => 0,
+                ]);
+            }
+
+            return [$usuario, $personal->load($this->relacionesPersonal())];
+        });
+
+        /** @var Usuario $usuario */
+        [$usuario, $personal] = $resultado;
         $token = $usuario->createToken('api-token')->plainTextToken;
 
         return response()->json([
