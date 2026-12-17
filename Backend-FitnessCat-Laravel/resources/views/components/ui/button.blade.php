@@ -14,5 +14,5 @@
 @if ($href)
     <a href="{{ $href }}" {{ $attributes->merge(['class' => $clases]) }}>{{ $slot }}</a>
 @else
-    <button type="{{ $type }}" {{ $attributes->merge(['class' => $clases]) }}>{{ $slot }}</button>
+    <button type="{{ $type }}" @if($type === 'submit') data-submit-lock @endif {{ $attributes->merge(['class' => $clases]) }}>{{ $slot }}</button>
 @endif

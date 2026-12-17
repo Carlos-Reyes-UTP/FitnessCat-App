@@ -7,6 +7,8 @@
     <input
         id="{{ $id }}"
         name="{{ $name }}"
+        data-validate aria-invalid="{{ $errors->has($name) ? 'true' : 'false' }}"
+        aria-describedby="{{ $id }}-error {{ $hint ? $id.'-hint' : '' }}"
         type="{{ $type }}"
         value="{{ old($name, $value) }}"
         {{ $attributes->merge([
@@ -15,9 +17,7 @@
         ]) }}
     >
     @if ($hint && ! $errors->has($name))
-        <p class="mt-1 text-caption font-caption text-subtext-color">{{ $hint }}</p>
+        <p id="{{ $id }}-hint" class="mt-1 text-caption font-caption text-subtext-color">{{ $hint }}</p>
     @endif
-    @error($name)
-        <p class="mt-1 text-caption font-caption text-error-text">{{ $message }}</p>
-    @enderror
+    <p id="{{ $id }}-error" data-field-error class="mt-1 text-caption text-error-text" aria-live="polite">{{ $errors->first($name) }}</p>
 </div>
