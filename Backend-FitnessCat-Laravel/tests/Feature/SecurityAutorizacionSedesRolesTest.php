@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\OfertaComercial;
+use App\Modules\Membresias\Models\OfertaComercial;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 

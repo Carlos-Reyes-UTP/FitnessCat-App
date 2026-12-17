@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ContratoServicio;
-use App\Models\LicenciaLocal;
-use App\Models\OfertaComercial;
-use App\Models\PeriodoServicio;
-use App\Models\Personal;
+use App\Modules\Membresias\Models\ContratoServicio;
+use App\Modules\Membresias\Models\LicenciaLocal;
+use App\Modules\Membresias\Models\OfertaComercial;
+use App\Modules\Membresias\Models\PeriodoServicio;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;

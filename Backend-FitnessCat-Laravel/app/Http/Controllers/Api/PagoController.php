@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Devolucion;
-use App\Models\Membresia;
-use App\Models\Pago;
-use App\Models\Personal;
-use App\Models\TurnoCaja;
-use App\Models\Venta;
+use App\Modules\Ventas\Models\Devolucion;
+use App\Modules\Membresias\Models\Membresia;
+use App\Modules\Ventas\Models\Pago;
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Ventas\Models\TurnoCaja;
+use App\Modules\Ventas\Models\Venta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
