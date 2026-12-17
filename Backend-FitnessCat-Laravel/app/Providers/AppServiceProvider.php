@@ -2,20 +2,58 @@
 
 namespace App\Providers;
 
+use App\Modules\Membresias\Services\PlanComercialService;
+use App\Support\Menu;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
     /**
+     * Directivas Blade (@permiso, @funcion) y datos compartidos del layout.
+     * Solo afectan la experiencia de usuario; la seguridad real vive en los middleware de ruta.
+     */
+    private function registrarVistas(): void
+    {
+        Blade::if('permiso', static function (string ...$codigos): bool {
+            $personal = request()->attributes->get('personal_actual');
+
+            return $personal !== null && $personal->tieneAlgunPermiso($codigos);
+        });
+
+        Blade::if('funcion', static function (string $funcion): bool {
+            $organizacionId = request()->attributes->get('organizacion_actual_id');
+
+            return $organizacionId !== null
+                && app(PlanComercialService::class)->tieneFuncion((int) $organizacionId, $funcion);
+        });
+
+        View::composer(['partials.sidebar', 'partials.paleta-busqueda'], static function ($view): void {
+            $menu = app(Menu::class);
+            $personal = request()->attributes->get('personal_actual');
+            $organizacionId = request()->attributes->get('organizacion_actual_id');
+
+            $view->with('menu', $menu->construir());
+            $view->with('destinos', $menu->destinos());
+            $view->with('puedeBuscarSocios', $personal !== null
+                && $personal->tieneAlgunPermiso(['socios.registrar', 'socios.asignados'])
+                && $organizacionId !== null
+                && app(PlanComercialService::class)->tieneFuncion((int) $organizacionId, 'socios'));
+        });
+    }
+
+    /**
      * Register any application services.
      */
     public function register(): void
     {
-        //
+        // Una sola instancia por request: el menú y el buscador comparten el filtrado.
+        $this->app->singleton(Menu::class);
     }
 
     /**
@@ -23,6 +61,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->registrarVistas();
+
         // Política de contraseñas robustas aplicada de forma uniforme en registros, altas y cambios de clave.
         Password::defaults(static fn (): Password => Password::min(8)
             ->letters()

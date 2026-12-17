@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Membresia;
-use App\Models\MembresiaSede;
-use App\Models\Personal;
-use App\Models\Plan;
-use App\Models\Socio;
+use App\Modules\Membresias\Models\Membresia;
+use App\Modules\Membresias\Models\MembresiaSede;
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Membresias\Models\Plan;
+use App\Modules\Socios\Models\Socio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
