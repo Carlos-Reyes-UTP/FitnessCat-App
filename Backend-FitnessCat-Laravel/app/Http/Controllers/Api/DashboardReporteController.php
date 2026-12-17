@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Dashboard\Services\DashboardService;
+use App\Models\Existencia;
+use App\Models\Membresia;
+use App\Models\Personal;
+use App\Models\RegistroAcceso;
+use App\Models\Sede;
+use App\Models\Socio;
+use App\Models\TurnoCaja;
+use App\Models\Venta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,11 +18,9 @@ use Illuminate\Validation\Rule;
 
 class DashboardReporteController extends Controller
 {
-    public function __construct(private readonly DashboardService $dashboardService) {}
-
     public function resumen(Request $request): JsonResponse
     {
-        $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
+        $organizacionId = $request->attributes->get('organizacion_actual_id');
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
         $sedeId = $request->filled('sede_id') ? $request->integer('sede_id') : null;
@@ -27,13 +30,73 @@ class DashboardReporteController extends Controller
             $this->autorizarSede($request, $sedeId);
         }
 
-        return response()->json($this->dashboardService->resumen(
-            $organizacionId,
-            $personalActual,
-            $sedeId,
-            $this->planTieneFuncion($request, 'bajo_inventario'),
-            $hoy,
-        ));
+        $sedesRestringidas = $sedeId === null && ! $personalActual->tieneAccesoATodasLasSedes()
+            ? $personalActual->sedeIdsPermitidas()
+            : null;
+
+        $filtrarSede = static function ($query) use ($sedeId, $sedesRestringidas): void {
+            if ($sedeId !== null) {
+                $query->where('sede_id', $sedeId);
+            } elseif ($sedesRestringidas !== null) {
+                $query->whereIn('sede_id', $sedesRestringidas);
+            }
+        };
+
+        $sociosActivos = Socio::where('organizacion_id', $organizacionId)
+            ->whereNull('desactivado_en')
+            ->count();
+
+        $membresiasVigentes = Membresia::where('organizacion_id', $organizacionId)
+            ->whereNull('cancelado_en')
+            ->where('fecha_inicio', '<=', $hoy)
+            ->where('fin_exclusivo', '>', $hoy)
+            ->tap($filtrarSede)
+            ->count();
+
+        $accesosHoy = RegistroAcceso::where('organizacion_id', $organizacionId)
+            ->whereDate('ocurrido_en', $hoy)
+            ->tap($filtrarSede)
+            ->selectRaw("count(*) filter (where resultado = 'permitido') as permitidos, count(*) filter (where resultado = 'rechazado') as rechazados")
+            ->first();
+
+        $turnosAbiertos = TurnoCaja::where('organizacion_id', $organizacionId)
+            ->whereNull('cerrado_en')
+            ->tap($filtrarSede)
+            ->count();
+
+        $ventasHoy = Venta::where('organizacion_id', $organizacionId)
+            ->whereNull('anulado_en')
+            ->whereDate('vendido_en', $hoy)
+            ->tap($filtrarSede)
+            ->selectRaw('count(*) as cantidad, coalesce(sum(total_centimos), 0) as total_centimos')
+            ->first();
+
+        // Alertas de stock mínimo solo disponibles a partir del plan Plus (`bajo_inventario`).
+        $existenciasBajoMinimo = $this->planTieneFuncion($request, 'bajo_inventario')
+            ? Existencia::with(['producto', 'almacen', 'sede'])
+                ->where('organizacion_id', $organizacionId)
+                ->whereColumn('cantidad', '<=', 'minimo')
+                ->tap($filtrarSede)
+                ->orderBy('cantidad')
+                ->limit(10)
+                ->get()
+            : [];
+
+        return response()->json([
+            'fecha' => $hoy,
+            'socios_activos' => $sociosActivos,
+            'membresias_vigentes' => $membresiasVigentes,
+            'accesos_hoy' => [
+                'permitidos' => (int) ($accesosHoy->permitidos ?? 0),
+                'rechazados' => (int) ($accesosHoy->rechazados ?? 0),
+            ],
+            'turnos_abiertos' => $turnosAbiertos,
+            'ventas_hoy' => [
+                'cantidad' => (int) ($ventasHoy->cantidad ?? 0),
+                'total_centimos' => (int) ($ventasHoy->total_centimos ?? 0),
+            ],
+            'productos_bajo_minimo' => $existenciasBajoMinimo,
+        ]);
     }
 
     public function reporteVentas(Request $request): JsonResponse

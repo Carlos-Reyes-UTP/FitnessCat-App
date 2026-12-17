@@ -3,16 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Ventas\Models\DetalleVenta;
-use App\Modules\Inventario\Models\Existencia;
-use App\Modules\Inventario\Models\MovimientoInventario;
-use App\Modules\Ventas\Models\Pago;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Inventario\Models\Producto;
-use App\Modules\Ventas\Models\PuntoVenta;
-use App\Modules\Ventas\Models\PuntoVentaProducto;
-use App\Modules\Ventas\Models\TurnoCaja;
-use App\Modules\Ventas\Models\Venta;
+use App\Models\DetalleVenta;
+use App\Models\Existencia;
+use App\Models\MovimientoInventario;
+use App\Models\Pago;
+use App\Models\Personal;
+use App\Models\Producto;
+use App\Models\PuntoVenta;
+use App\Models\PuntoVentaProducto;
+use App\Models\TurnoCaja;
+use App\Models\Venta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

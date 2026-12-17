@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Organizacion\Services\OrganizacionSetupService;
+use App\Models\Personal;
+use App\Models\Sede;
+use App\Services\OrganizacionSetupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

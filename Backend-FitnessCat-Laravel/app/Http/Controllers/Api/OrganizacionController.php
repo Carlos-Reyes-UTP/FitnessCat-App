@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Organizacion\Models\Organizacion;
-use App\Modules\Membresias\Services\PlanComercialService;
+use App\Models\Organizacion;
+use App\Services\PlanComercialService;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

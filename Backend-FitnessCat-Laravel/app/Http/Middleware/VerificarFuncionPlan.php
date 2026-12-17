@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Modules\Membresias\Services\PlanComercialService;
+use App\Services\PlanComercialService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,31 +19,17 @@ class VerificarFuncionPlan
         $organizacionId = $request->attributes->get('organizacion_actual_id');
 
         if (! $organizacionId) {
-            return $this->denegar($request, 'Organización no resuelta.');
+            return response()->json(['message' => 'Organización no resuelta.'], 403);
         }
 
         foreach ($funciones as $funcion) {
             if (! $this->planComercial->tieneFuncion((int) $organizacionId, $funcion)) {
-                return $this->denegar(
-                    $request,
-                    "Tu plan comercial actual no incluye la funcionalidad requerida ({$funcion}).",
-                    $funcion,
-                );
+                return response()->json([
+                    'message' => "Tu plan comercial actual no incluye la funcionalidad requerida ({$funcion}).",
+                ], 403);
             }
         }
 
         return $next($request);
-    }
-
-    private function denegar(Request $request, string $mensaje, ?string $funcion = null): Response
-    {
-        if ($request->is('api/*') || $request->expectsJson()) {
-            return response()->json(['message' => $mensaje], 403);
-        }
-
-        return response()->view('errors.plan-requerido', [
-            'mensaje' => $mensaje,
-            'funcion' => $funcion,
-        ], 403);
     }
 }
