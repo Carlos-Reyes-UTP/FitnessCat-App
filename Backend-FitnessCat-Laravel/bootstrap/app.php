@@ -3,7 +3,9 @@
 use App\Http\Middleware\CabecerasSeguridad;
 use App\Http\Middleware\ContextoOrganizacion;
 use App\Http\Middleware\VerificarFuncionPlan;
+use App\Http\Middleware\VerificarModalidad;
 use App\Http\Middleware\VerificarPermiso;
+use App\Http\Middleware\VerificarVigenciaLicencia;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'organizacion' => ContextoOrganizacion::class,
             'permiso' => VerificarPermiso::class,
             'funcion' => VerificarFuncionPlan::class,
+            'modalidad' => VerificarModalidad::class,
+            'licencia.vigente' => VerificarVigenciaLicencia::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

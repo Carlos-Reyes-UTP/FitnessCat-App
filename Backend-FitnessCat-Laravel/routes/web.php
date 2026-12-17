@@ -6,6 +6,8 @@ use App\Http\Controllers\Web\AreaWebController;
 use App\Http\Controllers\Web\AuthWebController;
 use App\Http\Controllers\Web\CategoriaWebController;
 use App\Http\Controllers\Web\DashboardWebController;
+use App\Http\Controllers\Web\InventarioWebController;
+use App\Http\Controllers\Web\LicenciaWebController;
 use App\Http\Controllers\Web\MembresiaWebController;
 use App\Http\Controllers\Web\OfertasWebController;
 use App\Http\Controllers\Web\OrganizacionWebController;
@@ -17,9 +19,11 @@ use App\Http\Controllers\Web\PosWebController;
 use App\Http\Controllers\Web\ProductoWebController;
 use App\Http\Controllers\Web\PuntoVentaWebController;
 use App\Http\Controllers\Web\RegistroOrganizacionWebController;
+use App\Http\Controllers\Web\ReporteWebController;
 use App\Http\Controllers\Web\RolWebController;
 use App\Http\Controllers\Web\SedeWebController;
 use App\Http\Controllers\Web\SocioWebController;
+use App\Http\Controllers\Web\SuscripcionWebController;
 use App\Http\Controllers\Web\TurnoCajaWebController;
 use App\Http\Controllers\Web\VentaWebController;
 use Illuminate\Support\Facades\Route;
@@ -48,7 +52,7 @@ Route::middleware('auth')->group(function () {
         ->name('organizaciones.guardar');
 });
 
-Route::middleware(['auth', 'organizacion'])->group(function () {
+Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function () {
     Route::post('/sedes/seleccionar', [AuthWebController::class, 'seleccionarSede'])->name('sedes.seleccionar');
 
     Route::get('/perfil', [PerfilWebController::class, 'mostrar'])->name('perfil');
@@ -206,5 +210,46 @@ Route::middleware(['auth', 'organizacion'])->group(function () {
         Route::post('/devoluciones', [PagoWebController::class, 'registrarDevolucion'])
             ->middleware('permiso:ventas.anular')
             ->name('devoluciones.store');
+    });
+
+    // Fase 5 · Inventario
+    Route::middleware('funcion:inventario')->group(function () {
+        Route::middleware('permiso:inventario.ver,inventario.ingresar')->group(function () {
+            Route::get('/inventario', [InventarioWebController::class, 'index'])->name('inventario.index');
+            Route::get('/inventario/movimientos', [InventarioWebController::class, 'movimientos'])
+                ->middleware('funcion:movimientos_detallados')
+                ->name('inventario.movimientos');
+        });
+
+        Route::middleware('permiso:inventario.ingresar')->group(function () {
+            Route::get('/inventario/movimientos/nuevo', [InventarioWebController::class, 'crearMovimiento'])
+                ->name('inventario.movimientos.crear');
+            Route::post('/inventario/movimientos', [InventarioWebController::class, 'guardarMovimiento'])
+                ->name('inventario.movimientos.store');
+        });
+    });
+
+    // Fase 6 · Reportes y suscripción
+    Route::middleware(['funcion:ventas', 'permiso:ingresos.ver'])->group(function () {
+        Route::get('/reportes/ventas', [ReporteWebController::class, 'ventas'])->name('reportes.ventas');
+        Route::get('/reportes/ventas/exportar', [ReporteWebController::class, 'exportarVentasCsv'])
+            ->middleware('funcion:exportacion')
+            ->name('reportes.ventas.exportar');
+    });
+
+    Route::middleware(['modalidad:local', 'permiso:suscripcion.gestionar'])->group(function () {
+        Route::get('/licencia', [LicenciaWebController::class, 'index'])->name('licencia.index');
+        Route::post('/licencia', [LicenciaWebController::class, 'activar'])->name('licencia.activar');
+    });
+
+    Route::middleware(['modalidad:nube', 'permiso:suscripcion.gestionar'])->group(function () {
+        Route::get('/suscripcion', [SuscripcionWebController::class, 'index'])->name('suscripcion.index');
+        Route::post('/suscripcion/contratos', [SuscripcionWebController::class, 'crearContrato'])->name('suscripcion.contratos.store');
+        Route::patch('/suscripcion/contratos/{id}/cancelar', [SuscripcionWebController::class, 'cancelarContrato'])->name('suscripcion.contratos.cancelar');
+        Route::get('/suscripcion/{id}/periodos', [SuscripcionWebController::class, 'periodos'])->name('suscripcion.periodos');
+        Route::post('/suscripcion/{id}/periodos', [SuscripcionWebController::class, 'registrarPeriodo'])->name('suscripcion.periodos.store');
+        Route::get('/suscripcion/{id}/licencia', [SuscripcionWebController::class, 'licenciaLocal'])->name('suscripcion.licencia');
+        Route::post('/suscripcion/{id}/licencia', [SuscripcionWebController::class, 'emitirLicenciaLocal'])->name('suscripcion.licencia.emitir');
+        Route::get('/suscripcion/{id}/licencia/descargar', [SuscripcionWebController::class, 'descargarLicenciaLocal'])->name('suscripcion.licencia.descargar');
     });
 });

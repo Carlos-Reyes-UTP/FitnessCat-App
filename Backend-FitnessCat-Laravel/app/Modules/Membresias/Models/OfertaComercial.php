@@ -37,4 +37,11 @@ class OfertaComercial extends Model
     {
         return $this->hasMany(FuncionOferta::class, 'oferta_id');
     }
+
+    public function getNombreAttribute(): string
+    {
+        $modalidad = $this->modalidad === 'nube' ? 'Nube' : 'Local';
+
+        return 'Plan '.ucfirst((string) $this->nivel).' · '.$modalidad;
+    }
 }

@@ -57,6 +57,9 @@ return [
             'items' => [
                 ['titulo' => 'Productos', 'ruta' => 'productos.index', 'permisos' => ['precios.cambiar', 'inventario.ingresar'], 'funcion' => 'ventas'],
                 ['titulo' => 'Categorías', 'ruta' => 'categorias.index', 'permisos' => ['precios.cambiar', 'inventario.ingresar'], 'funcion' => 'ventas'],
+                ['titulo' => 'Existencias', 'ruta' => 'inventario.index', 'permisos' => ['inventario.ver', 'inventario.ingresar'], 'funcion' => 'inventario'],
+                ['titulo' => 'Movimientos de inventario', 'ruta' => 'inventario.movimientos', 'permisos' => ['inventario.ver', 'inventario.ingresar'], 'funcion' => 'movimientos_detallados'],
+                ['titulo' => 'Registrar movimiento', 'ruta' => 'inventario.movimientos.crear', 'permisos' => ['inventario.ingresar'], 'funcion' => 'inventario'],
             ],
         ],
     ]],
@@ -77,8 +80,9 @@ return [
             'titulo' => 'Mi gimnasio', 'icono' => 'building',
             'items' => [
                 ['titulo' => 'Organización', 'ruta' => 'organizacion.index', 'permisos' => ['roles.gestionar']],
-                ['titulo' => 'Reportes', 'ruta' => 'reportes.ventas', 'permisos' => ['ingresos.ver'], 'funcion' => 'ventas'],
-                ['titulo' => 'Suscripción', 'ruta' => 'suscripcion.index', 'permisos' => ['suscripcion.gestionar']],
+                ['titulo' => 'Reporte de ventas', 'ruta' => 'reportes.ventas', 'permisos' => ['ingresos.ver'], 'funcion' => 'ventas'],
+                ['titulo' => 'Estado de licencia', 'ruta' => 'licencia.index', 'permisos' => ['suscripcion.gestionar'], 'modalidad' => 'local'],
+                ['titulo' => 'Suscripción', 'ruta' => 'suscripcion.index', 'permisos' => ['suscripcion.gestionar'], 'modalidad' => 'nube'],
             ],
         ],
     ]],

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Organizacion\Models\Organizacion;
+use App\Modules\Membresias\Services\LicenciaLocalService;
 use App\Modules\Membresias\Services\PlanComercialService;
+use App\Modules\Organizacion\Models\Organizacion;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,10 @@ use Illuminate\View\View;
 
 class OrganizacionWebController extends Controller
 {
-    public function __construct(private readonly PlanComercialService $planComercial) {}
+    public function __construct(
+        private readonly PlanComercialService $planComercial,
+        private readonly LicenciaLocalService $licenciaLocalService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -24,6 +28,7 @@ class OrganizacionWebController extends Controller
         return view('organizacion.index', [
             'organizacion' => $organizacion,
             'plan' => $plan,
+            'estadoLicencia' => $this->licenciaLocalService->estadoOrganizacion($organizacionId),
         ]);
     }
 

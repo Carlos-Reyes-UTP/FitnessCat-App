@@ -30,6 +30,46 @@
     <main class="flex flex-col items-start gap-6 bg-background px-8 py-8 grow min-w-0 mobile:px-4 mobile:py-4">
         <div class="w-full">
             <x-ui.flash />
+            @php
+                $estadoLicencia = request()->attributes->get('estado_licencia');
+            @endphp
+            @if (is_array($estadoLicencia) && ! empty($estadoLicencia['modo_solo_lectura']))
+                <div class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-error-bg px-5 py-3.5 text-error-text" role="alert">
+                    <div class="flex items-start gap-3">
+                        <x-ui.icon name="warning" class="mt-0.5 flex-none text-[20px]" />
+                        <div>
+                            <p class="text-body-bold font-body-bold">Licencia local vencida · Modo solo lectura</p>
+                            <p class="text-caption font-caption">Puedes consultar datos y reportes, pero los cambios están deshabilitados hasta renovar la licencia.</p>
+                        </div>
+                    </div>
+                    @permiso('suscripcion.gestionar')
+                        @if (Route::has('licencia.index'))
+                            <a href="{{ route('licencia.index') }}"
+                               class="rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-error-text transition hover:opacity-90">
+                                Cargar licencia
+                            </a>
+                        @endif
+                    @endpermiso
+                </div>
+            @elseif (is_array($estadoLicencia) && ! empty($estadoLicencia['aviso_vencimiento_proximo']))
+                <div class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-alert-bg px-5 py-3.5 text-alert-text" role="status">
+                    <div class="flex items-start gap-3">
+                        <x-ui.icon name="warning" class="mt-0.5 flex-none text-[20px]" />
+                        <div>
+                            <p class="text-body-bold font-body-bold">Tu licencia local vence pronto</p>
+                            <p class="text-caption font-caption">Quedan {{ $estadoLicencia['dias_restantes'] ?? 0 }} días (vence el {{ $estadoLicencia['expira_en'] ?? '—' }}).</p>
+                        </div>
+                    </div>
+                    @permiso('suscripcion.gestionar')
+                        @if (Route::has('licencia.index'))
+                            <a href="{{ route('licencia.index') }}"
+                               class="rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-alert-text transition hover:opacity-90">
+                                Renovar licencia
+                            </a>
+                        @endif
+                    @endpermiso
+                </div>
+            @endif
         </div>
         @hasSection('encabezado')
             @yield('encabezado')

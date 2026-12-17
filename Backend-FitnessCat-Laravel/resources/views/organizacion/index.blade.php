@@ -11,6 +11,8 @@
 @endsection
 
 @section('contenido')
+    @include('partials.subnav-gimnasio')
+
     <div class="grid w-full grid-cols-12 items-start gap-6 mobile:grid-cols-1">
         {{-- Datos del gimnasio --}}
         <div class="col-span-7 mobile:col-span-1">
@@ -42,17 +44,21 @@
         {{-- Resumen de la licencia del sistema --}}
         <div class="col-span-5 mobile:col-span-1">
             <x-ui.card titulo="Licencia del sistema" subtitulo="Funciones habilitadas en tu instalación">
-                <div class="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3.5">
+                <div class="flex items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3.5">
                     <div>
                         <p class="text-body-bold font-body-bold text-default-font">
-                            {{ $plan['oferta']['nombre'] ?? 'Sin licencia activa' }}
+                            {{ ! empty($plan['nivel']) ? 'Plan '.ucfirst($plan['nivel']) : 'Sin plan' }}
                         </p>
                         <p class="text-caption font-caption text-subtext-color">
-                            Modalidad: {{ ucfirst($plan['oferta']['modalidad'] ?? config('fitnesscat.modalidad')) }}
-                            · Estado: {{ $plan['estado'] ?? '—' }}
+                            Modalidad: {{ ucfirst($plan['modalidad'] ?? config('fitnesscat.modalidad')) }}
+                            · {{ ! empty($plan['en_prueba']) ? 'Prueba activa' : (! empty($plan['nivel']) ? 'Plan vigente' : 'Sin plan asignado') }}
                         </p>
                     </div>
-                    <x-ui.badge tono="verde">{{ ucfirst($plan['oferta']['nivel'] ?? '—') }}</x-ui.badge>
+                    @if (! empty($plan['en_prueba']))
+                        <x-ui.badge tono="azul">Prueba activa</x-ui.badge>
+                    @else
+                        <x-ui.badge tono="verde">{{ ucfirst($plan['nivel'] ?? '—') }}</x-ui.badge>
+                    @endif
                 </div>
 
                 @if (! empty($plan['funciones']))
@@ -66,9 +72,20 @@
                     </div>
                 @endif
 
-                <div class="mt-5 border-t border-solid border-surface-high pt-4">
+                <div class="mt-5 flex flex-col gap-2 border-t border-solid border-surface-high pt-4">
+                    @permiso('suscripcion.gestionar')
+                        @if (config('fitnesscat.modalidad') === 'local' && Route::has('licencia.index'))
+                            <x-ui.button variant="outlined" :href="route('licencia.index')" class="w-full">
+                                Estado de licencia local
+                            </x-ui.button>
+                        @elseif (config('fitnesscat.modalidad') === 'nube' && Route::has('suscripcion.index'))
+                            <x-ui.button variant="outlined" :href="route('suscripcion.index')" class="w-full">
+                                Gestionar suscripción
+                            </x-ui.button>
+                        @endif
+                    @endpermiso
                     <x-ui.button variant="ghost" :href="route('planes.saas')" class="w-full">
-                        Ver licencias de FitnessCat
+                        Ver planes comerciales
                     </x-ui.button>
                 </div>
             </x-ui.card>
