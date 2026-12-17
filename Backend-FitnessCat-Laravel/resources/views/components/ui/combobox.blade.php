@@ -11,7 +11,7 @@
         aria-describedby="{{ $id }}-error" data-validate @required($required)
         @input="changed()" @focus="search()" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
         @keydown.enter="enter($event)" @keydown.escape="if (open) { $event.preventDefault(); $event.stopPropagation(); close(); }"
-        class="block w-full rounded-2xl border border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font"
+        class="block w-full rounded-2xl border border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font outline-none transition"
         placeholder="Escribe para buscar…">
     <div x-ref="panel" x-show="open" x-cloak popover="manual" class="fc-combobox-panel rounded-2xl border border-surface-high bg-surface-lowest p-2 text-default-font shadow-lg">
         <p role="status" class="p-2 text-caption" x-show="loading || error || !items.length" x-text="loading ? 'Buscando…' : (error || 'Sin resultados')"></p>

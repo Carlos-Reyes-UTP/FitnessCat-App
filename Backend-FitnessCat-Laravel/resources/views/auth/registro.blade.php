@@ -49,7 +49,7 @@
                     <div>
                         <label for="oferta_id" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Licencia de prueba (14 días)</label>
                         <select id="oferta_id" name="oferta_id"
-                                class="block w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
+                                class="w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none transition">
                             @foreach ($ofertas as $o)
                                 <option value="{{ $o->id }}" @selected((int) old('oferta_id', $ofertaSeleccionadaId) === (int) $o->id)>
                                     {{ strtoupper($o->modalidad) }} · {{ $o->nombre }} ({{ \App\Support\Dinero::formato((int) $o->mensualidad_centimos) }}/mes)

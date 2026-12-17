@@ -10,7 +10,7 @@
         data-validate aria-invalid="{{ $errors->has($name) ? 'true' : 'false' }}"
         aria-describedby="{{ $id }}-error"
         {{ $attributes->merge([
-            'class' => ($size === 'sm' ? 'fc-select fc-select-sm rounded-pill ' : 'fc-select rounded-2xl ').'block w-full border border-solid bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none transition focus:border-brand-primary '.
+            'class' => ($size === 'sm' ? 'fc-select fc-select-sm rounded-pill ' : 'fc-select rounded-2xl ').'w-full border border-solid bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none transition '.
                 ($errors->has($name) ? 'border-error-text' : 'border-surface-high'),
         ]) }}
     >

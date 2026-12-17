@@ -42,4 +42,21 @@ class UiSharedComponentsTest extends TestCase
         $this->blade('<x-ui.stock-indicator :cantidad="2" :minimo="5" />')->assertSee('Bajo mínimo');
         $this->blade('<x-ui.stock-indicator :cantidad="5" :minimo="5" />')->assertSee('Disponible');
     }
+
+    public function test_select_avoids_block_layout_and_controls_css_uses_unified_focus_and_flex_select(): void
+    {
+        $this->app['view']->share('errors', new ViewErrorBag);
+
+        $view = $this->blade('<x-ui.select name="categoria_id" label="Categoría" placeholder="Sin categoría" />');
+
+        $view->assertSee('fc-select', false)
+            ->assertDontSee('fc-select rounded-2xl block', false);
+
+        $css = file_get_contents(resource_path('css/components/controls.css'));
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('box-shadow: 0 0 0 3px var(--fc-focus-ring);', $css);
+        $this->assertStringContainsString('display: inline-flex;', $css);
+        $this->assertStringContainsString('justify-content: space-between;', $css);
+        $this->assertStringContainsString('data:image/svg+xml', $css);
+    }
 }

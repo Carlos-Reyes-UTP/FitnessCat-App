@@ -11,7 +11,7 @@
         aria-describedby="{{ $id }}-error"
         rows="{{ $rows }}"
         {{ $attributes->merge([
-            'class' => 'block w-full rounded-2xl border border-solid bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none placeholder:text-[#a3a3a3] transition focus:border-brand-primary '.
+            'class' => 'block w-full rounded-2xl border border-solid bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none placeholder:text-[#a3a3a3] transition '.
                 ($errors->has($name) ? 'border-error-text' : 'border-surface-high'),
         ]) }}
     >{{ old($name, $value) }}</textarea>
