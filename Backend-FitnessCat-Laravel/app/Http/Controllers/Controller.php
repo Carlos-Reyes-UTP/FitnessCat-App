@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Personal;
-use App\Services\PlanComercialService;
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Membresias\Services\PlanComercialService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 

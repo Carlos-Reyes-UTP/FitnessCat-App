@@ -1,0 +1,50 @@
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 3px;
+}
+.fc-select { appearance: auto; }
+@supports (appearance: base-select) {
+    .fc-select, .fc-select::picker(select) { appearance: base-select; }
+    .fc-select::picker(select) {
+        color: var(--color-default-font);
+        background: var(--color-surface-lowest);
+        border: 1px solid var(--color-outline-variant);
+        border-radius: 1rem;
+        padding: .5rem;
+        max-block-size: 20rem;
+    }
+    .fc-select::picker-icon, .fc-select option::checkmark { color: var(--color-brand-primary); }
+    .fc-select option { padding: .6rem .75rem; border-radius: .5rem; }
+    .fc-select option:checked { background: var(--color-secondary-container); }
+}
+.fc-table { container-type: inline-size; }
+.fc-table-scroll { overflow: auto; max-block-size: 70vh; }
+.fc-table table { border-collapse: separate; border-spacing: 0; }
+.fc-table thead { position: sticky; inset-block-start: 0; z-index: 1; }
+.fc-table[data-density="compacto"] :is(td, th) { padding: .5rem .75rem; }
+.fc-table [aria-pressed="true"] { outline: 1px solid var(--color-brand-primary); font-weight: 600; }
+@container (width < 40rem) {
+    .fc-table :is(td, th) { padding-inline: .75rem; }
+    .fc-table .fc-column-secondary { display: none; }
+}
+.fc-modal { width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); margin: auto; overflow: auto; }
+.fc-modal::backdrop { background: color-mix(in srgb, var(--color-surface-container) 75%, transparent); backdrop-filter: blur(4px); }
+html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
+.fc-combobox-panel { position: fixed; inset: auto; margin: 0; max-height: 20rem; overflow: auto; z-index: 60; }
+@supports (position-area: block-end) and (position-try-fallbacks: flip-block) {
+    .fc-combobox-panel:popover-open { position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline; margin-block: .25rem; }
+}
+.fc-toast-region {
+    position: fixed; inset: auto 1rem 1rem auto; margin: 0;
+    width: min(26rem, calc(100vw - 2rem)); max-height: 45dvh; overflow: auto;
+    background: transparent; border: 0; padding: .25rem; z-index: 100;
+}
+.fc-toast-region:empty { display: none; }
+.fc-notification { display: flex; gap: 1rem; align-items: start; padding: 1rem; margin-block-start: .5rem; border-radius: 1rem; background: var(--color-surface-container); color: var(--color-default-font); border: 1px solid var(--color-outline-variant); }
+.fc-notification p { flex: 1; overflow-wrap: anywhere; }
+.fc-notification button { min-width: 2.75rem; min-height: 2.75rem; border-radius: var(--radius-pill); background: var(--color-surface-lowest); }
+.fc-notification-exito { background: var(--color-success-bg); color: var(--color-success-text); }
+.fc-notification-error { background: var(--color-error-bg); color: var(--color-error-text); }
+.fc-notification-aviso { background: var(--color-alert-bg); color: var(--color-alert-text); }
+
+.fc-select-sm { padding: .4rem .75rem; font-size: var(--text-caption); }

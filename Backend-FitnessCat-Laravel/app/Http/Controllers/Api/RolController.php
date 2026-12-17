@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\AsignacionRol;
-use App\Models\Permiso;
-use App\Models\Rol;
-use App\Models\RolPermiso;
+use App\Modules\Auth\Models\AsignacionRol;
+use App\Modules\Auth\Models\Permiso;
+use App\Modules\Auth\Models\Rol;
+use App\Modules\Auth\Models\RolPermiso;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

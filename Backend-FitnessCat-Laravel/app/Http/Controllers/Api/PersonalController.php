@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Area;
-use App\Models\AsignacionRol;
-use App\Models\Personal;
-use App\Models\PersonalSede;
-use App\Models\Rol;
-use App\Models\Sede;
-use App\Models\Usuario;
+use App\Modules\Organizacion\Models\Area;
+use App\Modules\Auth\Models\AsignacionRol;
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Personal\Models\PersonalSede;
+use App\Modules\Auth\Models\Rol;
+use App\Modules\Organizacion\Models\Sede;
+use App\Modules\Auth\Models\Usuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

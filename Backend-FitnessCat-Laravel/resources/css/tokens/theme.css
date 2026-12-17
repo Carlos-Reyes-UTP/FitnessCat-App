@@ -1,0 +1,123 @@
+@theme {
+    /* surface */
+    --color-background: rgb(251 249 252);
+    --color-surface-lowest: rgb(255 255 255);
+    --color-surface-low: rgb(245 243 246);
+    --color-surface-container: rgb(239 237 240);
+    --color-surface-high: rgb(233 231 234);
+    --color-surface-highest: rgb(228 226 229);
+
+    /* text */
+    --color-default-font: rgb(27 27 30);
+    --color-subtext-color: rgb(117 119 126);
+    --color-outline-variant: rgb(197 198 206);
+
+    /* brand */
+    --color-brand-primary: rgb(0 0 0);
+    --color-on-brand-primary: rgb(255 255 255);
+    --color-secondary-container: rgb(224 230 248);
+    --color-on-secondary-container: rgb(68 74 88);
+
+    /* semantic */
+    --color-success-bg: rgb(232 252 232);
+    --color-success-text: rgb(14 122 13);
+    --color-alert-bg: rgb(255 245 230);
+    --color-alert-text: rgb(161 92 0);
+    --color-error-bg: rgb(255 218 214);
+    --color-error-text: rgb(186 26 26);
+
+    /* Fonts */
+    --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'DM Mono', ui-monospace, 'Cascadia Code', monospace;
+
+    --text-headline-medium: 28px;
+    --text-headline-medium--font-weight: 600;
+    --text-headline-medium--letter-spacing: 0em;
+    --text-headline-medium--line-height: 36px;
+    --text-headline-small: 24px;
+    --text-headline-small--font-weight: 500;
+    --text-headline-small--letter-spacing: 0em;
+    --text-headline-small--line-height: 32px;
+    --text-title-large: 22px;
+    --text-title-large--font-weight: 600;
+    --text-title-large--letter-spacing: 0em;
+    --text-title-large--line-height: 28px;
+    --text-title-medium: 16px;
+    --text-title-medium--font-weight: 500;
+    --text-title-medium--letter-spacing: 0.01em;
+    --text-title-medium--line-height: 24px;
+    --text-body-large: 16px;
+    --text-body-large--font-weight: 500;
+    --text-body-large--letter-spacing: 0.02em;
+    --text-body-large--line-height: 24px;
+    --text-body: 14px;
+    --text-body--font-weight: 400;
+    --text-body--letter-spacing: 0.015em;
+    --text-body--line-height: 20px;
+    --text-body-bold: 14px;
+    --text-body-bold--font-weight: 500;
+    --text-body-bold--letter-spacing: 0.015em;
+    --text-body-bold--line-height: 20px;
+    --text-caption: 12px;
+    --text-caption--font-weight: 400;
+    --text-caption--letter-spacing: 0.025em;
+    --text-caption--line-height: 16px;
+    --text-label-medium: 12px;
+    --text-label-medium--font-weight: 500;
+    --text-label-medium--letter-spacing: 0.03em;
+    --text-label-medium--line-height: 16px;
+    --text-kpi-value: 32px;
+    --text-kpi-value--font-weight: 600;
+    --text-kpi-value--letter-spacing: -0.02em;
+    --text-kpi-value--line-height: 38px;
+    --text-display-hero: 56px;
+    --text-display-hero--font-weight: 300;
+    --text-display-hero--letter-spacing: -0.03em;
+    --text-display-hero--line-height: 62px;
+
+    --font-headline-medium: 'DM Sans';
+    --font-headline-small: 'DM Sans';
+    --font-title-large: 'DM Sans';
+    --font-title-medium: 'DM Sans';
+    --font-body-large: 'DM Sans';
+    --font-body: 'DM Sans';
+    --font-body-bold: 'DM Sans';
+    --font-caption: 'DM Sans';
+    --font-label-medium: 'DM Sans';
+    --font-kpi-value: 'DM Sans';
+    --font-display-hero: 'DM Sans';
+
+    /* Border radiuses */
+    --radius-card: 24px;
+    --radius-pill: 64px;
+    --radius-modal: 32px;
+}
+
+.dark {
+    /* surface */
+    --color-background: rgb(19 19 20);
+    --color-surface-lowest: rgb(30 31 32);
+    --color-surface-low: rgb(30 31 32);
+    --color-surface-container: rgb(40 42 44);
+    --color-surface-high: rgb(51 53 55);
+    --color-surface-highest: rgb(55 57 59);
+
+    /* text */
+    --color-default-font: rgb(227 227 227);
+    --color-subtext-color: rgb(142 145 143);
+    --color-outline-variant: rgb(68 71 70);
+
+    /* brand */
+    --color-brand-primary: rgb(168 199 250);
+    --color-on-brand-primary: rgb(6 46 111);
+    --color-secondary-container: rgb(0 74 119);
+    --color-on-secondary-container: rgb(194 231 255);
+
+    /* semantic */
+    --color-success-bg: rgb(22 51 27);
+    --color-success-text: rgb(126 231 135);
+    --color-alert-bg: rgb(56 40 17);
+    --color-alert-text: rgb(255 184 77);
+    --color-error-bg: rgb(140 29 24);
+    --color-error-text: rgb(249 222 220);
+}

@@ -1,0 +1,63 @@
+export default ({ endpoint, turno }) => ({
+    productos: [], carrito: [], q: '', catId: '', pagina: 1, hayMas: false, cargando: false, error: '',
+    controller: null, timer: null,
+    init() { this.buscar(); },
+    destroy() { clearTimeout(this.timer); this.controller?.abort(); },
+    programar() {
+        this.destroy();
+        this.timer = setTimeout(() => this.buscar(), 250);
+    },
+    buscarCodigo() { if (this.q.trim()) this.buscar(1, this.q.trim()); },
+    async buscar(pagina = 1, sku = null) {
+        this.destroy();
+        this.controller = new AbortController();
+        const { signal } = this.controller;
+        this.cargando = true;
+        this.error = '';
+        const url = new URL(endpoint, window.location.origin);
+        url.searchParams.set('turno_caja_id', turno);
+        if (sku !== null) url.searchParams.set('sku', sku);
+        else {
+            url.searchParams.set('q', this.q);
+            url.searchParams.set('page', pagina);
+            if (this.catId) url.searchParams.set('categoria_id', this.catId);
+        }
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            if (signal.aborted) return;
+            if (sku !== null) {
+                if (!data.data.length) this.error = 'No existe ese SKU.';
+                else if (!data.data[0].stock) this.error = 'Producto agotado.';
+                else this.agregar(data.data[0]);
+                return;
+            }
+            this.productos = data.data;
+            this.pagina = data.current_page;
+            this.hayMas = Boolean(data.next_page_url);
+        } catch (error) {
+            if (!signal.aborted) this.error = 'No se pudo consultar el catálogo.';
+        } finally {
+            if (!signal.aborted) this.cargando = false;
+        }
+    },
+    agregar(p) {
+        if (p.stock <= 0) return;
+        const found = this.carrito.find(i => i.id === p.id);
+        if (found) {
+            if (found.cantidad < p.stock) found.cantidad++;
+        } else {
+            this.carrito.push({ id: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, stock: p.stock });
+        }
+    },
+    cambiar(id, delta) {
+        const item = this.carrito.find(i => i.id === id);
+        if (!item) return;
+        item.cantidad += delta;
+        if (item.cantidad <= 0) this.carrito = this.carrito.filter(i => i.id !== id);
+        if (item.cantidad > item.stock) item.cantidad = item.stock;
+    },
+    get total() { return this.carrito.reduce((s, i) => s + i.precio * i.cantidad, 0); },
+    fmt(c) { return 'S/ ' + (c / 100).toFixed(2); },
+});

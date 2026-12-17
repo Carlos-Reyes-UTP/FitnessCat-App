@@ -1,0 +1,150 @@
+@import './base/fuentes.css';
+@import 'material-symbols/rounded.css';
+@import 'tailwindcss';
+
+@source '../../views/**/*.blade.php';
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant mobile (@media (max-width: 767px));
+
+@import './tokens/theme.css';
+@import './base/icons.css';
+@import './utilities/animations.css';
+@import './components/controls.css';
+
+.fc-card-container {
+    container-type: inline-size;
+}
+
+.fc-list-deferred {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 56px;
+}
+
+/* SweetAlert2 · Confirmaciones SaaS */
+.fc-swal-popup {
+    border-radius: var(--radius-modal) !important;
+    background: var(--color-surface-lowest) !important;
+    color: var(--color-default-font) !important;
+    font-family: var(--font-body) !important;
+    padding: 1.75rem !important;
+    box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.22) !important;
+}
+
+.fc-swal-title {
+    font-family: var(--font-title-large) !important;
+    font-size: 1.25rem !important;
+    color: var(--color-default-font) !important;
+}
+
+.fc-swal-text {
+    font-size: 0.9rem !important;
+    color: var(--color-subtext-color) !important;
+}
+
+.fc-swal-confirm,
+.fc-swal-cancel {
+    border-radius: var(--radius-pill) !important;
+    padding: 0.6rem 1.25rem !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    margin: 0 0.25rem !important;
+}
+
+.fc-swal-confirm {
+    background: var(--color-error-bg) !important;
+    color: var(--color-error-text) !important;
+}
+
+.fc-swal-cancel {
+    background: var(--color-surface-container) !important;
+    color: var(--color-default-font) !important;
+}
+
+/* Native <dialog> scroll containment (sin bloquear overflow del body) */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+/* Drawer lateral nativo en top-layer (@starting-style + allow-discrete + overlay) */
+dialog.fc-drawer {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog.fc-drawer {
+        transform: translateX(100%);
+    }
+}
+
+dialog.fc-drawer[open]:where(:not([data-closing])) {
+    display: flex;
+    opacity: 1;
+}
+
+@starting-style {
+    dialog.fc-drawer[open]:where(:not([data-closing])) {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog.fc-drawer[open]:where(:not([data-closing])) {
+        transform: translateX(0);
+    }
+
+    @starting-style {
+        dialog.fc-drawer[open]:where(:not([data-closing])) {
+            transform: translateX(100%);
+        }
+    }
+}
+
+dialog.fc-drawer::backdrop {
+    background-color: rgb(0 0 0 / 0);
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog.fc-drawer[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgb(0 0 0 / 0.35);
+}
+
+@starting-style {
+    dialog.fc-drawer[open]:where(:not([data-closing]))::backdrop {
+        background-color: rgb(0 0 0 / 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    dialog.fc-drawer,
+    dialog.fc-drawer::backdrop {
+        transition-duration: 0.1s;
+    }
+}
+
+/* Validación post-interacción (:user-invalid / :user-valid) */
+:is(input, select, textarea):user-invalid {
+    border-color: var(--color-error-text) !important;
+    background-color: var(--color-error-bg);
+}
+
+:is(input, select, textarea)[required]:user-valid:not([type="search"]):not(:placeholder-shown) {
+    border-color: var(--color-success-text);
+}

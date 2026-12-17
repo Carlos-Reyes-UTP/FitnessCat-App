@@ -3,54 +3,40 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ContratoServicio;
-use App\Models\LicenciaLocal;
-use App\Models\OfertaComercial;
-use App\Models\PeriodoServicio;
-use App\Models\Personal;
+use App\Modules\Membresias\Models\OfertaComercial;
+use App\Modules\Membresias\Services\SuscripcionService;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 
 class SuscripcionController extends Controller
 {
+    public function __construct(private readonly SuscripcionService $suscripcionService) {}
+
     public function ofertas(): JsonResponse
     {
-        $ofertas = OfertaComercial::with('funciones')
-            ->orderBy('modalidad')
-            ->orderBy('mensualidad_centimos')
-            ->get();
-
-        return response()->json($ofertas);
+        return response()->json($this->suscripcionService->listarOfertas());
     }
 
     public function contratos(Request $request): JsonResponse
     {
-        $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
         $this->autorizarPermiso($request, 'suscripcion.gestionar');
 
-        $query = ContratoServicio::with(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal'])
-            ->where('organizacion_id', $organizacionId);
-
-        if (! $personalActual->tieneAccesoATodasLasSedes()) {
-            $sedesPermitidas = $personalActual->sedeIdsPermitidas();
-            $query->where(static function ($q) use ($sedesPermitidas): void {
-                $q->whereNull('sede_id')
-                    ->orWhereIn('sede_id', $sedesPermitidas);
-            });
-        }
-
-        $contratos = $query->orderByDesc('id')->paginate($this->limitePorPagina($request));
-
-        return response()->json($contratos);
+        return response()->json($this->suscripcionService->listarContratos(
+            $organizacionId,
+            $personalActual,
+            $this->limitePorPagina($request),
+        ));
     }
 
     public function crearContrato(Request $request): JsonResponse
     {
-        $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarPermiso($request, 'suscripcion.gestionar');
 
         $data = $request->validate([
@@ -62,62 +48,24 @@ class SuscripcionController extends Controller
             'fundador' => ['nullable', 'boolean'],
         ]);
 
-        if ($data['modalidad'] === 'local' && empty($data['sede_id'])) {
-            return response()->json(['message' => 'La modalidad local requiere sede_id.'], 422);
-        }
-
-        if ($data['modalidad'] === 'nube' && ! empty($data['sede_id'])) {
-            return response()->json(['message' => 'La modalidad nube no debe incluir sede_id.'], 422);
-        }
-
         if (! empty($data['sede_id'])) {
             $this->autorizarSede($request, (int) $data['sede_id']);
         }
 
-        $oferta = OfertaComercial::findOrFail($data['oferta_inicial_id']);
-        if ($oferta->modalidad !== $data['modalidad']) {
-            return response()->json(['message' => 'La oferta seleccionada no coincide con la modalidad del contrato.'], 422);
+        try {
+            $contrato = $this->suscripcionService->crearContrato($organizacionId, $data, $this->hoyLima());
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        // Unicidad del diccionario: un contrato en nube por organización y un contrato local por sede.
-        $yaExiste = ContratoServicio::where('organizacion_id', $organizacionId)
-            ->where('modalidad', $data['modalidad'])
-            ->when(
-                $data['modalidad'] === 'local',
-                static fn ($q) => $q->where('sede_id', $data['sede_id'])
-            )
-            ->exists();
-
-        if ($yaExiste) {
-            return response()->json([
-                'message' => $data['modalidad'] === 'nube'
-                    ? 'La organización ya tiene un contrato en la nube.'
-                    : 'La sede ya tiene un contrato local.',
-            ], 422);
-        }
-
-        $fundador = ($data['modalidad'] === 'nube' && ! empty($data['fundador'])) ? 1 : 0;
-        $inicioPrueba = Carbon::parse($data['inicio_prueba'] ?? $this->hoyLima());
-        $finPruebaExclusivo = $inicioPrueba->copy()->addDays($data['dias_prueba'] ?? 14);
-
-        $contrato = ContratoServicio::create([
-            'organizacion_id' => $organizacionId,
-            'modalidad' => $data['modalidad'],
-            'sede_id' => $data['sede_id'] ?? null,
-            'oferta_inicial_id' => $oferta->id,
-            'inicio_prueba' => $inicioPrueba->toDateString(),
-            'fin_prueba_exclusivo' => $finPruebaExclusivo->toDateString(),
-            'fundador' => $fundador,
-        ]);
-
-        return response()->json($contrato->load(['sede', 'ofertaInicial.funciones']), 201);
+        return response()->json($contrato, 201);
     }
 
     public function registrarPeriodo(Request $request, int $id): JsonResponse
     {
-        $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarPermiso($request, 'suscripcion.gestionar');
-        $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
+        $contrato = $this->suscripcionService->obtenerContrato($organizacionId, $id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);
         }
@@ -130,80 +78,48 @@ class SuscripcionController extends Controller
             'comprobante' => ['required', 'string', 'max:120', 'unique:periodos_servicio,comprobante'],
         ]);
 
-        $oferta = OfertaComercial::findOrFail($data['oferta_id']);
-        if ($oferta->modalidad !== $contrato->modalidad) {
-            return response()->json(['message' => 'La oferta no corresponde a la modalidad del contrato.'], 422);
+        try {
+            $periodo = $this->suscripcionService->registrarPeriodo($contrato, $data, (int) $request->user()->id);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
-
-        // Los periodos de un mismo contrato no pueden solaparse.
-        $solapado = PeriodoServicio::where('contrato_id', $contrato->id)
-            ->where('fecha_inicio', '<', $data['fin_exclusivo'])
-            ->where('fin_exclusivo', '>', $data['fecha_inicio'])
-            ->exists();
-
-        if ($solapado) {
-            $ultimoFin = PeriodoServicio::where('contrato_id', $contrato->id)->max('fin_exclusivo');
-
-            return response()->json([
-                'message' => 'El periodo se solapa con otro ya registrado. El siguiente periodo libre empieza el '.$ultimoFin.'.',
-            ], 422);
-        }
-
-        // Los importes de suscripción se toman exclusivamente de la oferta oficial en servidor.
-        $periodo = PeriodoServicio::create([
-            'contrato_id' => $contrato->id,
-            'modalidad' => $contrato->modalidad,
-            'oferta_id' => $oferta->id,
-            'fecha_inicio' => $data['fecha_inicio'],
-            'fin_exclusivo' => $data['fin_exclusivo'],
-            'dia_facturacion' => $data['dia_facturacion'],
-            'alta_centimos' => $oferta->alta_centimos,
-            'cuota_centimos' => $oferta->mensualidad_centimos,
-            'moneda' => $oferta->moneda,
-            'comprobante' => trim($data['comprobante']),
-            'registrado_por' => $request->user()->id,
-            'registrado_en' => now()->toDateTimeString(),
-        ]);
 
         return response()->json($periodo, 201);
     }
 
     public function cancelarContrato(Request $request, int $id): JsonResponse
     {
-        $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarPermiso($request, 'suscripcion.gestionar');
-        $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
+        $contrato = $this->suscripcionService->obtenerContrato($organizacionId, $id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);
-        }
-
-        if ($contrato->fecha_cancelacion !== null) {
-            return response()->json(['message' => 'El contrato ya tiene una cancelación registrada.'], 422);
         }
 
         $data = $request->validate([
             'fecha_cancelacion' => ['nullable', 'date', 'after_or_equal:'.$contrato->inicio_prueba->toDateString()],
         ]);
 
-        // Solo deja de renovarse: los meses ya pagados (periodos_servicio) se conservan.
-        $contrato->update([
-            'fecha_cancelacion' => $data['fecha_cancelacion'] ?? $this->hoyLima(),
-        ]);
+        try {
+            $actualizado = $this->suscripcionService->cancelarContrato(
+                $contrato,
+                $data['fecha_cancelacion'] ?? null,
+                $this->hoyLima(),
+            );
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
-        return response()->json($contrato->fresh(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal']));
+        return response()->json($actualizado);
     }
 
     public function emitirLicenciaLocal(Request $request, int $id): JsonResponse
     {
-        $organizacionId = $request->attributes->get('organizacion_actual_id');
+        $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarPermiso($request, 'suscripcion.gestionar');
-        $contrato = ContratoServicio::where('organizacion_id', $organizacionId)->findOrFail($id);
+        $contrato = $this->suscripcionService->obtenerContrato($organizacionId, $id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);
-        }
-
-        if ($contrato->modalidad !== 'local') {
-            return response()->json(['message' => 'Solo los contratos locales emiten licencia local.'], 422);
         }
 
         $data = $request->validate([
@@ -216,16 +132,16 @@ class SuscripcionController extends Controller
             'numero_version' => ['required', 'integer', 'min:1'],
         ]);
 
-        $licencia = LicenciaLocal::updateOrCreate(
-            ['contrato_id' => $contrato->id],
-            [
-                'modalidad' => 'local',
-                'identificador_instalacion' => trim($data['identificador_instalacion']),
-                'numero_version' => $data['numero_version'],
-                'emitida_en' => now()->toDateTimeString(),
-            ]
-        );
+        try {
+            $resultado = $this->suscripcionService->emitirLicenciaLocal(
+                $contrato,
+                $data['identificador_instalacion'],
+                (int) $data['numero_version'],
+            );
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
-        return response()->json($licencia, 201);
+        return response()->json($resultado['licencia'], 201);
     }
 }

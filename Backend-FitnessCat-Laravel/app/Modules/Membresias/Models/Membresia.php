@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Modules\Membresias\Models;
+
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Organizacion\Models\Organizacion;
+use App\Modules\Organizacion\Models\Sede;
+use App\Modules\Socios\Models\Socio;
+use App\Modules\Ventas\Models\Pago;
+
+use App\Models\Concerns\PerteneceAOrganizacion;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Membresia extends Model
+{
+    use PerteneceAOrganizacion;
+
+    protected $table = 'membresias';
+
+    public $timestamps = false;
+
+    protected $fillable = [
+        'organizacion_id',
+        'sede_id',
+        'socio_id',
+        'plan_id',
+        'personal_id',
+        'fecha_inicio',
+        'fin_exclusivo',
+        'precio_centimos',
+        'cancelado_en',
+        'registrado_en',
+        'clave_solicitud',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'fecha_inicio' => 'date:Y-m-d',
+            'fin_exclusivo' => 'date:Y-m-d',
+            'precio_centimos' => 'integer',
+            'cancelado_en' => 'datetime',
+            'registrado_en' => 'datetime',
+        ];
+    }
+
+    public function organizacion(): BelongsTo
+    {
+        return $this->belongsTo(Organizacion::class, 'organizacion_id');
+    }
+
+    public function sede(): BelongsTo
+    {
+        return $this->belongsTo(Sede::class, 'sede_id');
+    }
+
+    public function socio(): BelongsTo
+    {
+        return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'plan_id');
+    }
+
+    public function personal(): BelongsTo
+    {
+        return $this->belongsTo(Personal::class, 'personal_id');
+    }
+
+    public function sedesPermitidas(): BelongsToMany
+    {
+        return $this->belongsToMany(Sede::class, 'membresias_sedes', 'membresia_id', 'sede_id')
+            ->withPivot(['id', 'organizacion_id']);
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(Pago::class, 'membresia_id');
+    }
+}
