@@ -137,23 +137,23 @@ const PHASES=[
 ]},
 {id:"f5",title:"Fase 5 · Inventario",desc:"Existencias y trazabilidad de movimientos.",ui:[
  {n:"Existencias",r:"/inventario",p:["inventario.ver","inventario.ingresar"],f:"inventario",e:["GET /inventario/existencias"],t:["existencias"],g:{
-  "UI":["Stock por producto y almacén","Filtros (almacén, categoría)","Indicador de bajo inventario (bajo_inventario)","Acceso rápido a registrar movimiento"]}},
+  "UI":["✓ Stock por producto y almacén","✓ Filtros (almacén, categoría)","✓ Indicador de bajo inventario (bajo_inventario)","✓ Acceso rápido a registrar movimiento"]}},
  {n:"Movimientos de inventario",r:"/inventario/movimientos",p:["inventario.ver","inventario.ingresar"],f:"movimientos_detallados",e:["GET /inventario/movimientos"],t:["movimientos_inventario"],g:{
-  "UI":["Bitácora con filtros (tipo, producto, fecha)","Tipos: apertura, ingreso, venta, reversión, merma, ajuste","Enlace a la venta origen"]}},
+  "UI":["✓ Bitácora con filtros (tipo, producto, fecha)","✓ Tipos: apertura, ingreso, venta, reversión, merma, ajuste","✓ Enlace a la venta origen"]}},
  {n:"Registrar movimiento",r:"/inventario/movimientos/nuevo",p:["inventario.ingresar"],f:"inventario",e:["POST /inventario/movimientos"],t:["movimientos_inventario","existencias"],g:{
-  "Formulario":["Tipo: apertura / ingreso / merma / ajuste","Producto y almacén","Cantidad (signo según tipo)","Nota obligatoria en 'ajuste'","Confirmación y actualización de existencias"]}}
+  "Formulario":["✓ Tipo: apertura / ingreso / merma / ajuste","✓ Producto y almacén","✓ Cantidad (signo según tipo)","✓ Nota obligatoria en 'ajuste'","✓ Confirmación y actualización de existencias"]}}
 ]},
 {id:"f6",title:"Fase 6 · Reportes y suscripción",desc:"Análisis de negocio y gestión de la licencia/contrato. Las pantallas cambian según FITNESSCAT_MODALIDAD.",ui:[
  {n:"Reporte de ventas",r:"/reportes/ventas",p:["ingresos.ver"],f:"ventas · reportes_detallados",e:["GET /reportes/ventas"],t:["ventas","detalles_venta","pagos"],g:{
-  "UI":["Filtros de rango de fechas, sede, método","Gráficos (por día, categoría, cajero)","Tabla detallada","Exportar CSV/Excel (exportacion)"]}},
+  "UI":["✓ Filtros de rango de fechas, sede, método","✓ Gráficos (por día, categoría, cajero)","✓ Tabla detallada","✓ Exportar CSV/Excel (exportacion)"]}},
  {n:"[Local] Estado de licencia",r:"/licencia",p:["suscripcion.gestionar"],t:["licencias_locales"],g:{
-  "UI":["Ver estado, vigencia y versión instalada","Cargar o renovar clave de licencia","Verificación de firma sin internet","Modo solo lectura cuando vence (sin bloquear todo)","Aviso de vencimiento próximo"]}},
+  "UI":["✓ Ver estado, vigencia y versión instalada","✓ Cargar o renovar clave de licencia","✓ Verificación de firma sin internet","✓ Modo solo lectura cuando vence (sin bloquear todo)","✓ Aviso de vencimiento próximo"]}},
  {n:"[Nube] Suscripción y contratos",r:"/suscripcion",p:["suscripcion.gestionar"],e:["GET /suscripcion/contratos","POST /suscripcion/contratos","PATCH /suscripcion/contratos/{id}/cancelar"],t:["contratos_servicio","ofertas_comerciales"],g:{
-  "UI":["Contrato vigente y oferta","Crear contrato (elegir oferta)","Cancelar contrato","Comparar/mejorar plan"]}},
+  "UI":["✓ Contrato vigente y oferta","✓ Crear contrato (elegir oferta)","✓ Cancelar contrato","✓ Comparar/mejorar plan"]}},
  {n:"[Nube] Periodos de servicio",r:"/suscripcion/{id}/periodos",p:["suscripcion.gestionar"],e:["POST /suscripcion/contratos/{id}/periodos"],t:["periodos_servicio"],g:{
-  "UI":["Historial de periodos pagados","Registrar periodo / pago de mensualidad","Fechas de vigencia y próximo vencimiento","Pasarela de pago y suspensión por impago (futuro)"]}},
+  "UI":["✓ Historial de periodos pagados","✓ Registrar periodo / pago de mensualidad","✓ Fechas de vigencia y próximo vencimiento","✓ Pasarela de pago y suspensión por impago (futuro)"]}},
  {n:"[Central] Emisión de licencias locales",r:"/suscripcion/{id}/licencia",p:["suscripcion.gestionar"],e:["POST /suscripcion/contratos/{id}/licencia-local"],t:["licencias_locales"],g:{
-  "UI":["Solo en tu instalación central (oculta en instalaciones locales)","Emitir licencia firmada con clave privada","Mostrar/copiar/descargar clave","Estado y expiración"]}}
+  "UI":["✓ Solo en tu instalación central (oculta en instalaciones locales)","✓ Emitir licencia firmada con clave privada","✓ Mostrar/copiar/descargar clave","✓ Estado y expiración"]}}
 ]},
 {id:"f7",title:"Fase 7 · Calidad y pendientes del modelo",desc:"Transversal + permisos/tablas sin endpoint aún (decidir alcance).",ui:[
  {n:"Calidad transversal",r:"—",g:{

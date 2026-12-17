@@ -113,6 +113,11 @@ final class Menu
                         continue;
                     }
 
+                    $modalidad = $vista['modalidad'] ?? null;
+                    if ($modalidad !== null && config('fitnesscat.modalidad') !== $modalidad) {
+                        continue;
+                    }
+
                     $funcion = $vista['funcion'] ?? null;
                     if ($funcion !== null && ! $this->plan->tieneFuncion((int) $organizacionId, $funcion)) {
                         continue;

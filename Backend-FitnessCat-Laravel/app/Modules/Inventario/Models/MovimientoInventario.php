@@ -2,10 +2,10 @@
 
 namespace App\Modules\Inventario\Models;
 
-use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Ventas\Models\DetalleVenta;
-
 use App\Models\Concerns\PerteneceAOrganizacion;
+use App\Modules\Organizacion\Models\Sede;
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Ventas\Models\DetalleVenta;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -59,5 +59,10 @@ class MovimientoInventario extends Model
     public function detalleVenta(): BelongsTo
     {
         return $this->belongsTo(DetalleVenta::class, 'detalle_venta_id');
+    }
+
+    public function personal(): BelongsTo
+    {
+        return $this->belongsTo(Personal::class, 'personal_id');
     }
 }

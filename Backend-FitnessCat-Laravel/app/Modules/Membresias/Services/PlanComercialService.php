@@ -23,7 +23,8 @@ class PlanComercialService
     }
 
     /**
-     * Obtiene los códigos de funciones habilitadas para una organización según sus contratos vigentes.
+     * Obtiene los códigos de funciones habilitadas para una organización según sus contratos vigentes
+     * o su clave local verificada offline en modalidad local.
      *
      * @return list<string>
      */
@@ -49,6 +50,13 @@ class PlanComercialService
 
             foreach ($ofertaActiva->funciones as $funcion) {
                 $funciones[$funcion->funcion] = true;
+            }
+        }
+
+        $licenciaVigente = $this->resolverLicenciaLocalVigente($organizacionId);
+        if ($licenciaVigente !== null && is_array($licenciaVigente['funciones'] ?? null)) {
+            foreach ($licenciaVigente['funciones'] as $fn) {
+                $funciones[(string) $fn] = true;
             }
         }
 
@@ -106,12 +114,34 @@ class PlanComercialService
             }
         }
 
+        $licenciaVigente = $this->resolverLicenciaLocalVigente($organizacionId);
+        if ($licenciaVigente !== null) {
+            $nivel = ! empty($licenciaVigente['nivel']) ? (string) $licenciaVigente['nivel'] : $nivel;
+            $modalidad = 'local';
+            $enPrueba = false;
+            foreach ($licenciaVigente['funciones'] ?? [] as $fn) {
+                $funciones[(string) $fn] = true;
+            }
+        }
+
         return [
             'nivel' => $nivel,
             'modalidad' => $modalidad,
             'en_prueba' => $enPrueba,
             'funciones' => array_keys($funciones),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function resolverLicenciaLocalVigente(int $organizacionId): ?array
+    {
+        if (config('fitnesscat.modalidad') !== 'local') {
+            return null;
+        }
+
+        return app(LicenciaLocalService::class)->licenciaFirmadaVigente($organizacionId);
     }
 
     private function resolverOfertaActivaContrato(ContratoServicio $contrato, string $hoy): ?OfertaComercial
