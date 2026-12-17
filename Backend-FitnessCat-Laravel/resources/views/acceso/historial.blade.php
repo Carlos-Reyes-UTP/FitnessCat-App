@@ -1,0 +1,74 @@
+@extends('layouts.app')
+@section('titulo', 'Historial de accesos')
+
+@section('encabezado')
+    <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
+        <div class="flex flex-col items-start gap-0.5">
+            <span class="text-caption font-caption text-subtext-color">Operación · Recepción</span>
+            <h1 class="text-headline-small font-headline-small text-default-font">Historial de accesos</h1>
+        </div>
+    </header>
+@endsection
+
+@section('contenido')
+    @include('partials.subnav-acceso')
+
+    <x-ui.table :headers="['Fecha y hora', 'Socio', 'Sede', 'Resultado', 'Detalle']">
+        <x-slot:filtros>
+            <form method="GET" action="{{ route('accesos.index') }}" class="flex flex-wrap items-center gap-2.5">
+                <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar socio..."
+                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none">
+                <input type="date" name="fecha" value="{{ $filtros['fecha'] }}"
+                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+
+                @if ($sedes->count() > 1)
+                    <select name="sede_id" onchange="this.form.submit()"
+                            class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+                        <option value="">Todas las sedes</option>
+                        @foreach ($sedes as $s)
+                            <option value="{{ $s->id }}" @selected((int) $filtros['sede_id'] === (int) $s->id)>{{ $s->nombre }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                <select name="resultado" onchange="this.form.submit()"
+                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+                    <option value="">Todos los resultados</option>
+                    <option value="permitido" @selected($filtros['resultado'] === 'permitido')>Permitido</option>
+                    <option value="rechazado" @selected($filtros['resultado'] === 'rechazado')>Rechazado</option>
+                </select>
+
+                <button type="submit" class="rounded-pill bg-surface-container px-4 py-1.5 text-caption font-caption text-default-font hover:bg-surface-high">Filtrar</button>
+            </form>
+        </x-slot:filtros>
+
+        @forelse ($registros as $a)
+            <tr>
+                <td class="px-6 py-4 font-mono text-caption text-default-font">{{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('d/m/Y H:i') }}</td>
+                <td class="px-6 py-4">
+                    <span class="text-body-bold font-body-bold text-default-font">{{ $a->socio?->nombre_completo }}</span>
+                    <span class="block font-mono text-caption text-subtext-color">N° {{ $a->socio?->numero_socio }}</span>
+                </td>
+                <td class="px-6 py-4 text-subtext-color">{{ $a->sede?->nombre }}</td>
+                <td class="px-6 py-4">
+                    @if ($a->resultado === 'permitido')
+                        <x-ui.badge tono="verde">Permitido</x-ui.badge>
+                    @else
+                        <x-ui.badge tono="rojo">Rechazado</x-ui.badge>
+                    @endif
+                </td>
+                <td class="px-6 py-4 text-caption font-caption text-subtext-color">{{ $a->motivo ?? ($a->membresia?->plan?->nombre ?? '—') }}</td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="5" class="p-6">
+                    <x-ui.empty-state icono="qr" titulo="Sin registros" descripcion="No hay registros de acceso con los filtros seleccionados." />
+                </td>
+            </tr>
+        @endforelse
+
+        <x-slot:pie>
+            <x-ui.pagination :paginator="$registros" />
+        </x-slot:pie>
+    </x-ui.table>
+@endsection

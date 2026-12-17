@@ -1,0 +1,203 @@
+@extends('layouts.app')
+@section('titulo', 'Membresías')
+
+@section('encabezado')
+    <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
+        <div class="flex flex-col items-start gap-0.5">
+            <span class="text-caption font-caption text-subtext-color">Comercial</span>
+            <h1 class="text-headline-small font-headline-small text-default-font">Membresías</h1>
+        </div>
+        @permiso('membresias.renovar')
+            <x-ui.button @click="$dispatch('abrir-modal', 'nueva-membresia')">Vender / Renovar</x-ui.button>
+        @endpermiso
+    </header>
+@endsection
+
+@section('contenido')
+    @include('partials.subnav-socios')
+
+    {{-- Filtros por vigencia --}}
+    <div class="flex w-full flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+            @foreach (['vigentes' => 'Vigentes', 'por_vencer' => 'Por vencer (7d)', 'vencidas' => 'Vencidas', 'canceladas' => 'Canceladas', 'todas' => 'Todas'] as $k => $lbl)
+                <a href="{{ route('membresias.index', array_merge($filtros, ['estado' => $k])) }}"
+                   @class([
+                       'rounded-pill px-4 py-1.5 text-caption font-caption transition',
+                       'bg-brand-primary text-on-brand-primary' => $filtros['estado'] === $k,
+                       'bg-surface-lowest text-subtext-color hover:bg-surface-container' => $filtros['estado'] !== $k,
+                   ])>
+                    {{ $lbl }}
+                </a>
+            @endforeach
+        </div>
+
+        <form method="GET" action="{{ route('membresias.index') }}" class="flex items-center gap-2">
+            <input type="hidden" name="estado" value="{{ $filtros['estado'] }}">
+            <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar socio..."
+                   class="rounded-pill border border-solid border-surface-high bg-surface-lowest px-4 py-1.5 text-caption font-caption text-default-font outline-none">
+            <button type="submit" class="rounded-pill bg-surface-container px-4 py-1.5 text-caption font-caption text-default-font cursor-pointer hover:bg-surface-high">Buscar</button>
+        </form>
+    </div>
+
+    {{-- Filas Bento Desplegables compactas --}}
+    <div class="w-full space-y-1.5 rounded-card bg-surface-lowest p-3.5">
+        @forelse ($membresias as $m)
+            @php
+                $inicioStr = $m->fecha_inicio->toDateString();
+                $finStr = $m->fin_exclusivo->toDateString();
+                $esVigente = $m->cancelado_en === null && $inicioStr <= $hoy && $finStr > $hoy;
+                $inicioFmt = \Illuminate\Support\Carbon::parse($m->fecha_inicio)->format('d/m/Y');
+                $finDate = \Illuminate\Support\Carbon::parse($m->fin_exclusivo)->subDay();
+                $finFmt = $finDate->format('d/m/Y');
+                $diasRestantes = $esVigente ? max(0, (int) \Illuminate\Support\Carbon::parse($hoy)->diffInDays($finDate, false) + 1) : 0;
+                $nombre = $m->socio?->nombre_completo ?? 'Socio';
+                $partes = preg_split('/\s+/', trim($nombre)) ?: [];
+                $iniciales = strtoupper(mb_substr($partes[0] ?? '?', 0, 1).mb_substr($partes[1] ?? '', 0, 1));
+            @endphp
+
+            <article x-data="{ abierto: false }" @class(['rounded-2xl bg-surface-low transition', 'fc-list-deferred' => $loop->index >= 8])>
+                <div class="flex items-center justify-between gap-3 px-4 py-2.5 mobile:flex-col mobile:items-start">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span @class([
+                            'grid size-8 shrink-0 place-items-center rounded-pill bg-surface-lowest text-[11px] font-body-bold text-default-font ring-2',
+                            'ring-success-text/70' => $esVigente,
+                            'ring-error-text/50' => $m->cancelado_en !== null,
+                            'ring-outline-variant' => ! $esVigente && $m->cancelado_en === null,
+                        ])>
+                            {{ $iniciales }}
+                        </span>
+                        <div class="min-w-0">
+                            <a href="{{ route('socios.show', $m->socio_id) }}" class="block truncate text-caption font-body-bold text-default-font hover:underline">
+                                {{ $nombre }} <span class="font-mono text-[11px] text-subtext-color">· N° {{ $m->socio?->numero_socio }}</span>
+                            </a>
+                            <p class="truncate text-[11px] text-subtext-color">
+                                {{ $m->plan?->nombre }} · {{ $inicioFmt }} → {{ $finFmt }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <x-ui.money :centimos="(int) $m->precio_centimos" class="text-body-bold font-body-bold text-default-font" />
+
+                        @if ($m->cancelado_en !== null)
+                            <x-ui.badge tono="rojo">Cancelada</x-ui.badge>
+                        @elseif ($esVigente)
+                            <x-ui.badge tono="verde">Vigente</x-ui.badge>
+                        @elseif ($inicioStr > $hoy)
+                            <x-ui.badge tono="azul">Programada</x-ui.badge>
+                        @else
+                            <x-ui.badge tono="gris">Vencida</x-ui.badge>
+                        @endif
+
+                        <button type="button"
+                                @click="abierto = !abierto"
+                                :aria-expanded="abierto"
+                                aria-label="Ver detalles de membresía"
+                                class="inline-flex size-8 items-center justify-center rounded-pill bg-surface-lowest text-subtext-color cursor-pointer transition hover:bg-surface-container hover:text-default-font">
+                            <span class="transition-transform duration-200" :class="abierto ? 'rotate-180' : ''">▾</span>
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Mini Bento desplegable --}}
+                <div x-show="abierto" x-cloak class="border-t border-solid border-surface-high px-5 py-4">
+                    <div class="grid gap-3 md:grid-cols-3">
+                        <div class="rounded-2xl bg-surface-lowest p-3.5">
+                            <p class="text-label-medium font-label-medium uppercase text-subtext-color">Vigencia</p>
+                            <p class="mt-1 font-mono text-caption text-default-font">{{ $inicioFmt }} al {{ $finFmt }}</p>
+                            @if ($esVigente)
+                                <p class="mt-0.5 text-caption font-caption text-success-text">{{ $diasRestantes }} días disponibles</p>
+                            @endif
+                        </div>
+
+                        <div class="rounded-2xl bg-surface-lowest p-3.5">
+                            <p class="text-label-medium font-label-medium uppercase text-subtext-color">Sedes y tarifa</p>
+                            <p class="mt-1 text-caption font-caption text-default-font">
+                                {{ $m->sedesPermitidas->pluck('nombre')->join(', ') ?: ($m->sede?->nombre ?? 'Sede principal') }}
+                            </p>
+                            <p class="mt-0.5 text-caption font-caption text-subtext-color">{{ $m->plan?->nombre }}</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-surface-lowest p-3.5">
+                            <a href="{{ route('socios.show', $m->socio_id) }}"
+                               class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font hover:bg-surface-container">
+                                Ver socio
+                            </a>
+                            @permiso('membresias.renovar')
+                                @if ($m->cancelado_en === null)
+                                    <form method="POST" action="{{ route('membresias.cancelar', $m->id) }}"
+                                          data-confirmar="Esta membresía dejará de estar vigente de inmediato."
+                                          data-confirmar-titulo="¿Cancelar membresía?"
+                                          data-confirmar-boton="Sí, cancelar">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="rounded-pill bg-error-bg px-3.5 py-1.5 text-caption font-caption text-error-text cursor-pointer hover:opacity-90">
+                                            Cancelar
+                                        </button>
+                                    </form>
+                                @endif
+                            @endpermiso
+                        </div>
+                    </div>
+                </div>
+            </article>
+        @empty
+            <x-ui.empty-state icono="card" titulo="Sin membresías en esta vista" descripcion="Cambia el filtro o vende una nueva membresía." />
+        @endforelse
+
+        @if ($membresias->hasPages())
+            <div class="border-t border-solid border-surface-high pt-3">
+                <x-ui.pagination :paginator="$membresias" />
+            </div>
+        @endif
+    </div>
+@endsection
+
+@permiso('membresias.renovar')
+    @push('modales')
+        <x-ui.modal id="nueva-membresia" titulo="Vender / Renovar Membresía" subtitulo="Si el socio ya tiene una vigente, los días nuevos se acumulan automáticamente" maxWidth="max-w-[480px]">
+            <form method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
+
+                <x-ui.select name="socio_id" label="Socio" required>
+                    @foreach ($socios as $s)
+                        <option value="{{ $s->id }}">#{{ $s->numero_socio }} · {{ $s->nombre_completo }}</option>
+                    @endforeach
+                </x-ui.select>
+
+                <x-ui.select name="plan_id" label="Tarifa del gimnasio" required>
+                    @foreach ($planes as $p)
+                        <option value="{{ $p->id }}">
+                            {{ $p->nombre }} · {{ \App\Support\Dinero::formato((int) $p->precio_centimos) }} ({{ $p->duracion }} {{ $p->unidad }})
+                        </option>
+                    @endforeach
+                </x-ui.select>
+
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <x-ui.input name="periodos" label="Periodos" type="number" min="1" max="36" value="1" required />
+                    <x-ui.input name="fecha_inicio" label="Inicio (opcional)" type="date" hint="Vacío = acumular días." />
+                </div>
+
+                @if ($sedes->count() > 1)
+                    <div>
+                        <p class="mb-1.5 text-body-bold font-body-bold text-default-font">Sedes habilitadas</p>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($sedes as $s)
+                                <label class="flex cursor-pointer items-center gap-2 rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+                                    <input type="checkbox" name="sede_ids[]" value="{{ $s->id }}" @checked((int) ($sedeActivaId ?? $sedes->first()?->id) === (int) $s->id) class="accent-brand-primary">
+                                    <span>{{ $s->nombre }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'nueva-membresia')">Cancelar</x-ui.button>
+                    <x-ui.button type="submit">Registrar membresía</x-ui.button>
+                </div>
+            </form>
+        </x-ui.modal>
+    @endpush
+@endpermiso
