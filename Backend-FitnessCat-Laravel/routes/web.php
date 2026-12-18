@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\OperacionesCajaController;
+use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AlmacenWebController;
 use App\Http\Controllers\Web\AreaWebController;
@@ -29,9 +31,15 @@ use App\Http\Controllers\Web\SocioWebController;
 use App\Http\Controllers\Web\SuscripcionWebController;
 use App\Http\Controllers\Web\TurnoCajaWebController;
 use App\Http\Controllers\Web\VentaWebController;
+use App\Http\Middleware\VerificarPersonalActivo;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
+Route::view('/invitacion', 'personal.consulta')->name('invitaciones.consulta');
+Route::view('/recuperar-contrasena', 'auth.recuperar')->name('password.request');
+Route::post('/recuperar-contrasena', [RecuperacionController::class, 'solicitar'])
+    ->middleware('throttle:recuperacion')->name('password.email');
+Route::view('/restablecer-contrasena', 'auth.restablecer')->name('password.reset');
 
 Route::get('/planes-saas', [OfertasWebController::class, 'index'])->name('planes.saas');
 
@@ -42,20 +50,27 @@ Route::middleware('guest')->group(function () {
         ->name('login.post');
 
     Route::get('/registro', [RegistroOrganizacionWebController::class, 'mostrar'])->name('registro');
+    Route::view('/registro/pendiente', 'auth.registro-pendiente')->name('registro.pendiente');
+    Route::view('/registro/verificar', 'auth.verificar-propietario')->name('registro.verificar');
+    Route::post('/registro/verificar', [RegistroOrganizacionWebController::class, 'verificar'])
+        ->middleware('throttle:verificar-propietario')->name('registro.confirmar');
+    Route::post('/registro/reenviar', [RegistroOrganizacionWebController::class, 'reenviar'])
+        ->middleware('throttle:reenviar-propietario')->name('registro.reenviar');
     Route::post('/registro', [RegistroOrganizacionWebController::class, 'registrar'])
         ->middleware('throttle:auth-register')
         ->name('registro.post');
 });
 
-Route::middleware('auth')->group(function () {
-    Route::post('/logout', [AuthWebController::class, 'logout'])->name('logout');
+Route::post('/logout', [AuthWebController::class, 'logout'])->middleware('auth')->name('logout');
+
+Route::middleware(['auth', VerificarPersonalActivo::class])->group(function () {
     Route::get('/organizaciones/seleccionar', [AuthWebController::class, 'seleccionarOrganizacion'])
         ->name('organizaciones.seleccionar');
     Route::post('/organizaciones/seleccionar', [AuthWebController::class, 'guardarOrganizacion'])
         ->name('organizaciones.guardar');
 });
 
-Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function () {
+Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'licencia.vigente'])->group(function () {
     Route::get('/buscar/productos', [BusquedaWebController::class, 'productos'])->middleware('throttle:120,1')->name('buscar.productos');
     Route::get('/buscar/socios', [BusquedaWebController::class, 'socios'])->middleware('throttle:120,1')->name('buscar.socios');
 
@@ -92,6 +107,9 @@ Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function 
         });
 
         Route::get('/personal', [PersonalWebController::class, 'index'])->name('personal.index');
+        Route::post('/personal/invitaciones', [InvitacionController::class, 'store'])->middleware('throttle:20,1')->name('invitaciones.store');
+        Route::post('/personal/invitaciones/{id}/reenviar', [InvitacionController::class, 'reenviar'])->whereNumber('id')->middleware('throttle:20,1')->name('invitaciones.reenviar');
+        Route::delete('/personal/invitaciones/{id}', [InvitacionController::class, 'cancelar'])->whereNumber('id')->name('invitaciones.cancelar');
         Route::post('/personal', [PersonalWebController::class, 'store'])->name('personal.store');
         Route::put('/personal/{id}', [PersonalWebController::class, 'update'])->name('personal.update');
         Route::patch('/personal/{id}/estado', [PersonalWebController::class, 'cambiarEstado'])->name('personal.estado');

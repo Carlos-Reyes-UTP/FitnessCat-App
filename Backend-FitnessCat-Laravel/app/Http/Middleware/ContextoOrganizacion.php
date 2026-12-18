@@ -44,7 +44,7 @@ class ContextoOrganizacion
 
             if (! $personal) {
                 if ($request->hasSession()) {
-                    $request->session()->forget('organizacion_id');
+                    $request->session()->forget(['organizacion_id', 'sede_activa_id']);
                 }
 
                 return $this->fallo($request, 'No tienes acceso activo a esta organización.', 403, 'organizaciones.seleccionar');

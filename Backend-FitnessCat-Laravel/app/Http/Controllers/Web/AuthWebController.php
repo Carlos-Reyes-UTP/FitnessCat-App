@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
 use App\Modules\Auth\Models\Usuario;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -29,21 +30,25 @@ class AuthWebController extends Controller
             'contrasena' => ['required', 'string', 'max:128'],
         ]);
 
-        $usuario = Usuario::where('correo', $data['correo'])->first();
+        $usuario = DB::transaction(function () use ($data, $request): Usuario {
+            $usuario = Usuario::where('correo', $data['correo'])->lockForUpdate()->first();
 
-        if (! $usuario || ! Hash::check($data['contrasena'], $usuario->contrasena)) {
-            throw ValidationException::withMessages(['correo' => 'Credenciales inválidas.']);
-        }
+            if (! $usuario || ! Hash::check($data['contrasena'], $usuario->contrasena)) {
+                throw ValidationException::withMessages(['correo' => 'Credenciales inválidas.']);
+            }
 
-        $activas = $usuario->personalActivo()->count();
+            $activas = $usuario->personalActivo()->count();
 
-        if ($activas === 0) {
-            throw ValidationException::withMessages([
-                'correo' => 'Tu cuenta no tiene una organización activa asignada.',
-            ]);
-        }
+            if ($activas === 0) {
+                throw ValidationException::withMessages([
+                    'correo' => 'Tu cuenta no tiene una organización activa asignada.',
+                ]);
+            }
 
-        Auth::login($usuario, $request->boolean('recordar'));
+            Auth::login($usuario, $request->boolean('recordar'));
+
+            return $usuario;
+        });
         $request->session()->regenerate();
         $request->session()->forget(['organizacion_id', 'sede_activa_id']);
 

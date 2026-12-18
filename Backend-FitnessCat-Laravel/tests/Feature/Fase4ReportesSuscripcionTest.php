@@ -17,7 +17,7 @@ class Fase4ReportesSuscripcionTest extends TestCase
         $this->assertNotNull($ofertaLocal);
 
         // 2. Setup organización
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Elena Dueña',
             'correo' => 'elena.fase4@fitnesscat.local',
             'contrasena' => 'Secreto123!',

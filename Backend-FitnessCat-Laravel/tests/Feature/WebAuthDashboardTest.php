@@ -14,7 +14,7 @@ class WebAuthDashboardTest extends TestCase
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
-        $this->postJson('/api/auth/register-organizacion', [
+        $this->registrarApiVerificado([
             'nombre' => 'Web Propietario',
             'correo' => 'web.test@fitnesscat.local',
             'contrasena' => 'Secreto123!',

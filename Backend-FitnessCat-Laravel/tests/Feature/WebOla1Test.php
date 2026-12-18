@@ -28,7 +28,7 @@ class WebOla1Test extends TestCase
 
         $this->get('/registro')->assertOk()->assertSee('Crea tu organización');
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => 'Carla Propietaria',
             'correo' => 'carla.ola1@fitnesscat.local',
             'contrasena' => 'Secreto123!',
@@ -51,7 +51,7 @@ class WebOla1Test extends TestCase
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => 'Usuario Perfil',
             'correo' => 'perfil.ola1@fitnesscat.local',
             'contrasena' => 'Secreto123!',
@@ -83,7 +83,7 @@ class WebOla1Test extends TestCase
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => 'Admin Sedes',
             'correo' => 'sedes.ola1@fitnesscat.local',
             'contrasena' => 'Secreto123!',
@@ -126,7 +126,7 @@ class WebOla1Test extends TestCase
 
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'basico')->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => 'Plan Basico',
             'correo' => 'plan.ola1@fitnesscat.local',
             'contrasena' => 'Secreto123!',
@@ -159,7 +159,7 @@ class WebOla1Test extends TestCase
         ]);
 
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => 'Owner A',
             'correo' => 'ownera.ola1@fitnesscat.local',
             'contrasena' => 'Secreto123!',

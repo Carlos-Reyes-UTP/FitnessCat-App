@@ -24,7 +24,7 @@ class WebFase5Test extends TestCase
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', $nivel)->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => "Owner {$sufijo}",
             'correo' => "owner.{$sufijo}@fitnesscat.local",
             'contrasena' => 'Secreto123!',

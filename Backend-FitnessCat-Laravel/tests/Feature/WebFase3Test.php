@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Membresias\Models\OfertaComercial;
-use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Membresias\Models\Plan;
+use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Socios\Models\Socio;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -19,7 +19,7 @@ class WebFase3Test extends TestCase
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => "Owner {$sufijo}",
             'correo' => "owner.{$sufijo}@fitnesscat.local",
             'contrasena' => 'Secreto123!',

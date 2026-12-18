@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'invitacion_horas' => max(1, (int) env('FITNESSCAT_INVITACION_HORAS', 48)),
+    'verificacion_propietario_horas' => max(1, (int) env('FITNESSCAT_VERIFICACION_PROPIETARIO_HORAS', 24)),
 
     /*
     | Modalidad de despliegue. El código es el mismo; solo cambia la configuración.

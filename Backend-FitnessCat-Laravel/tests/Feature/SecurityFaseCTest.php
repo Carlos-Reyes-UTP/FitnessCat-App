@@ -14,7 +14,7 @@ class SecurityFaseCTest extends TestCase
     {
         $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Base',
             'correo' => 'dueno.base@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',

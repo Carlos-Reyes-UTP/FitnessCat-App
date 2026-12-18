@@ -19,7 +19,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
 
         config(['fitnesscat.modalidad' => 'nube']);
         // 1. Registro sin oferta_id -> prueba gratuita por defecto = Nube + Plus (14 días)
-        $regPlus = $this->postJson('/api/auth/register-organizacion', [
+        $regPlus = $this->registrarApiVerificado([
             'nombre' => 'Dueño Plus',
             'correo' => 'dueno.plus@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -73,7 +73,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
 
         // 2. Plan Básico: operaciones diarias OK, bloquea funciones de Plus/Profesional (403)
         $this->app['auth']->forgetGuards();
-        $regBasico = $this->postJson('/api/auth/register-organizacion', [
+        $regBasico = $this->registrarApiVerificado([
             'nombre' => 'Dueño Basico',
             'correo' => 'dueno.basico@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -158,7 +158,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
         // 3. Profesional Local: permite roles personalizados, pero NO múltiples sedes (exclusivo Cloud)
         $this->app['auth']->forgetGuards();
         config(['fitnesscat.modalidad' => 'local']);
-        $regProLocal = $this->postJson('/api/auth/register-organizacion', [
+        $regProLocal = $this->registrarApiVerificado([
             'nombre' => 'Dueño Pro Local',
             'correo' => 'dueno.prolocal@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -187,7 +187,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
         // 4. Profesional Cloud: permite roles personalizados + múltiples sedes + reporte consolidado
         $this->app['auth']->forgetGuards();
         config(['fitnesscat.modalidad' => 'nube']);
-        $regProNube = $this->postJson('/api/auth/register-organizacion', [
+        $regProNube = $this->registrarApiVerificado([
             'nombre' => 'Dueño Pro Nube',
             'correo' => 'dueno.pronube@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -209,7 +209,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
 
     public function test_casos_leeme_v4_multiples_pos_compartiendo_almacen_y_permisos_por_area(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Elena Propietaria',
             'correo' => 'elena.v4pos@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -370,7 +370,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
         $ofertaBasico = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'basico')->firstOrFail();
 
         // 1. Arranca en prueba Plus y crea un segundo punto de venta
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Downgrade',
             'correo' => 'dueno.downgrade@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',

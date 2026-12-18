@@ -7,6 +7,7 @@ use App\Http\Requests\GuardarPersonalRequest;
 use App\Modules\Auth\Models\Rol;
 use App\Modules\Organizacion\Models\Area;
 use App\Modules\Personal\Models\Personal;
+use App\Modules\Personal\Services\InvitacionService;
 use App\Modules\Personal\Services\PersonalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class PersonalWebController extends Controller
 {
-    public function index(Request $request, PersonalService $servicio): View
+    public function index(Request $request, PersonalService $servicio, InvitacionService $invitaciones): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         /** @var Personal $personalActual */
@@ -58,6 +59,7 @@ class PersonalWebController extends Controller
             ->get()->filter(fn ($area) => $personalActual->gestionaPersonal($area->sede_id, $area->id));
 
         return view('personal.index', [
+            'invitaciones' => $invitaciones->abiertas($personalActual),
             'permiteGlobal' => $personalActual->gestionaPersonal(),
             'miembros' => $query->orderBy('id')->paginate(15)->withQueryString(),
             'roles' => Rol::where('organizacion_id', $organizacionId)->orderBy('id')->get(),

@@ -56,7 +56,7 @@ class SecurityAuthRateLimitTest extends TestCase
 
     public function test_cambiar_contrasena_bloquea_intentos_repetidos(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Usuario Limite',
             'correo' => 'limite.clave@fitnesscat.local',
             'contrasena' => 'Secreto123!',

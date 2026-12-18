@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Modules\Membresias\Services\PlanComercialService;
 use App\Modules\Ventas\Services\BitacoraService;
 use App\Support\Menu;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -63,6 +65,23 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(Login::class, static function (Login $evento): void {
+            if ($evento->guard === 'web' && request()->hasSession()) {
+                request()->session()->put('version_sesion', (int) $evento->user->version_sesion);
+            }
+        });
+
+        RateLimiter::for('recuperacion', static function (Request $request): array {
+            $correo = $request->input('correo');
+
+            return [
+                Limit::perMinute(3)->by('correo|'.hash('sha256', is_string($correo) ? strtolower(trim($correo)) : '')),
+                Limit::perMinute(10)->by('ip|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('restablecer', static fn (Request $request): Limit => Limit::perMinute(10)->by($request->ip()));
+
         Gate::define('administrar-plataforma', static fn ($usuario): bool => config('fitnesscat.modalidad') === 'nube'
             && in_array((int) $usuario->id, config('fitnesscat.administradores', []), true)
         );
@@ -88,7 +107,33 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        // Limita registro masivo de organizaciones y abuso de CPU en hashing bcrypt.
+        RateLimiter::for('reenviar-propietario', static function (Request $request): array {
+            $correo = $request->input('correo');
+
+            return [
+                Limit::perMinute(3)->by('correo|'.hash('sha256', is_string($correo) ? strtolower(trim($correo)) : '')),
+                Limit::perMinute(10)->by('ip|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('verificar-propietario', static function (Request $request): array {
+            $token = $request->input('token');
+
+            return [
+                Limit::perMinute(5)->by('token|'.hash('sha256', is_string($token) ? $token : '')),
+                Limit::perMinute(20)->by('ip|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('invitacion', function (Request $request): array {
+            $token = $request->json('token');
+
+            return [
+                Limit::perMinute(5)->by('enlace|'.hash('sha256', is_string($token) ? $token : '')),
+                Limit::perMinute(20)->by('origen|'.$request->ip()),
+            ];
+        });
+
         RateLimiter::for('auth-register', function (Request $request): Limit {
             return Limit::perMinute(5)->by('register|'.$request->ip());
         });

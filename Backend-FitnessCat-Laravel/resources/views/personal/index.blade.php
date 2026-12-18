@@ -7,12 +7,46 @@
             <span class="text-caption font-caption text-subtext-color">Equipo y Sedes</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Personal &amp; Equipo</h1>
         </div>
-        <x-ui.button @click="$dispatch('abrir-modal', 'nuevo-personal')">Nuevo colaborador</x-ui.button>
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="outlined" @click="$dispatch('abrir-modal', 'nuevo-personal')">Nuevo colaborador</x-ui.button>
+            <x-ui.button @click="$dispatch('abrir-modal', 'invitar-personal')">Invitar por correo</x-ui.button>
+        </div>
     </header>
 @endsection
 
 @section('contenido')
     @include('partials.subnav-equipo')
+
+    @if ($invitaciones->isNotEmpty())
+        <section class="w-full rounded-card bg-surface-lowest px-5 py-4">
+            <h2 class="text-body-bold font-body-bold">Invitaciones abiertas ({{ $invitaciones->count() }})</h2>
+            @foreach ($invitaciones as $invitacion)
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-surface-high pt-3">
+                    <div class="min-w-0 text-caption text-subtext-color">
+                        <p class="break-all font-body-bold text-default-font">{{ $invitacion->correo }}</p>
+                        @foreach ($invitacion->asignaciones as $fila)
+                            <p>{{ $roles->find($fila['rol_id'])?->nombre ?? 'Rol no disponible' }}
+                                · {{ $fila['sede_id'] ? ($sedes->find($fila['sede_id'])?->nombre ?? 'Sede no disponible') : 'Todas las sedes' }}
+                                @if ($fila['area_id']) · {{ $areas->find($fila['area_id'])?->nombre ?? 'Área no disponible' }} @endif
+                            </p>
+                        @endforeach
+                        <p>{{ ucfirst($invitacion->estado) }} · Vencimiento {{ $invitacion->vence_en->timezone('America/Lima')->format('d/m/Y H:i') }} (Lima)</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <form method="POST" action="{{ route('invitaciones.reenviar', $invitacion->id) }}">
+                            @csrf
+                            <x-ui.button type="submit" variant="secondary">Reenviar</x-ui.button>
+                        </form>
+                        <form method="POST" action="{{ route('invitaciones.cancelar', $invitacion->id) }}">
+                            @csrf
+                            @method('DELETE')
+                            <x-ui.button type="submit" variant="danger">Cancelar invitación</x-ui.button>
+                        </form>
+                    </div>
+                </div>
+            @endforeach
+        </section>
+    @endif
 
     {{-- Barra de búsqueda y filtros --}}
     <div class="w-full rounded-card bg-surface-lowest px-5 py-4">
@@ -157,13 +191,24 @@
 @endsection
 
 @push('modales')
+    <x-ui.modal id="invitar-personal" titulo="Invitar por correo" subtitulo="El enlace dura {{ config('fitnesscat.invitacion_horas') }} horas. La invitación no concede acceso.">
+        <form method="POST" action="{{ route('invitaciones.store') }}" class="flex flex-col gap-4">
+            @csrf
+            <x-ui.input id="correo-invitacion" name="correo" label="Correo del destinatario" type="email" required />
+            @include('personal.asignaciones', ['miembro' => null])
+            <div class="flex justify-end gap-2">
+                <x-ui.button variant="ghost" @click="$dispatch('cerrar-modal', 'invitar-personal')">Cancelar</x-ui.button>
+                <x-ui.button type="submit">Enviar invitación</x-ui.button>
+            </div>
+        </form>
+    </x-ui.modal>
     <x-ui.modal id="nuevo-personal" titulo="Agregar colaborador" subtitulo="Asigna roles por sede o área" maxWidth="max-w-[460px]">
         <form method="POST" action="{{ route('personal.store') }}" class="flex w-full flex-col gap-4">
             @csrf
             <x-ui.input name="nombre" label="Nombre completo" placeholder="Ej. Ana Ruiz" required />
             <x-ui.input name="correo" label="Correo electrónico" type="email" placeholder="ana@tugimnasio.com" required />
             <x-ui.input name="contrasena" label="Contraseña inicial" type="password"
-                        hint="Obligatoria si es un usuario nuevo (mín. 8 caracteres, mayús/minús/número/símbolo)." />
+                        hint="Solo para cuentas nuevas. Para vincular una cuenta existente, usa Invitar por correo." />
 
             @include('personal.asignaciones', ['miembro' => null])
             <div class="flex w-full items-center justify-end gap-3 pt-2">

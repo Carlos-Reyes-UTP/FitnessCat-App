@@ -3,11 +3,11 @@
 namespace App\Modules\Auth\Models;
 
 use App\Modules\Personal\Models\Personal;
-
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class Usuario extends Authenticatable
@@ -29,6 +29,7 @@ class Usuario extends Authenticatable
     ];
 
     protected $hidden = [
+        'version_sesion',
         'contrasena',
         'token_recuerdo',
     ];
@@ -36,11 +37,22 @@ class Usuario extends Authenticatable
     protected function casts(): array
     {
         return [
+            'version_sesion' => 'integer',
             'correo_verificado_en' => 'datetime',
             'contrasena' => 'hashed',
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(static function (Usuario $usuario): void {
+            if ($usuario->isDirty('correo')) {
+                $usuario->correo_verificado_en = null;
+                DB::table('password_reset_tokens')->where('usuario_id', $usuario->id)->delete();
+            }
+        });
     }
 
     public function getAuthPassword(): string

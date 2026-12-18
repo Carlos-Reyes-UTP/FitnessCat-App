@@ -15,7 +15,7 @@ class Fase2SociosMembresiasAccesoTest extends TestCase
         $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
         // 1. Crear organización con sede Central y sede Norte
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Ana Admin',
             'correo' => 'ana.fase2@fitnesscat.local',
             'contrasena' => 'Secreto123!',

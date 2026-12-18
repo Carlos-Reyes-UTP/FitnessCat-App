@@ -12,7 +12,7 @@ class SecurityTokenLifecycleTest extends TestCase
 
     public function test_cambiar_contrasena_revoca_otros_tokens_activos_y_conserva_el_actual(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Sofia Sesiones',
             'correo' => 'sofia.tokens@fitnesscat.local',
             'contrasena' => 'Secreto123!',
@@ -57,7 +57,7 @@ class SecurityTokenLifecycleTest extends TestCase
         $this->assertIsInt($expiracionMinutos);
         $this->assertGreaterThan(0, $expiracionMinutos);
 
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Mateo Expiracion',
             'correo' => 'mateo.expiracion@fitnesscat.local',
             'contrasena' => 'Secreto123!',

@@ -20,12 +20,23 @@ use App\Http\Controllers\Api\SocioController;
 use App\Http\Controllers\Api\SuscripcionController;
 use App\Http\Controllers\Api\TurnoCajaController;
 use App\Http\Controllers\Api\VentaController;
+use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\OperacionesCajaController;
+use App\Http\Controllers\RecuperacionController;
+use App\Http\Controllers\Web\RegistroOrganizacionWebController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/invitaciones/consultar', [InvitacionController::class, 'consultar'])->middleware('throttle:30,1');
+Route::post('/invitaciones/aceptar', [InvitacionController::class, 'aceptar'])->middleware('throttle:invitacion');
+Route::post('/invitaciones/rechazar', [InvitacionController::class, 'rechazar'])->middleware('throttle:invitacion');
 
 Route::get('/ofertas-comerciales', [SuscripcionController::class, 'ofertas']);
 
 Route::prefix('auth')->group(function () {
+    Route::post('/verificar-propietario', [AuthController::class, 'verificarPropietario'])->middleware('throttle:verificar-propietario');
+    Route::post('/reenviar-verificacion', [RegistroOrganizacionWebController::class, 'reenviar'])->middleware('throttle:reenviar-propietario');
+    Route::post('/recuperar-contrasena', [RecuperacionController::class, 'solicitar'])->middleware('throttle:recuperacion');
+    Route::post('/restablecer-contrasena', [RecuperacionController::class, 'restablecer'])->middleware('throttle:restablecer');
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:auth-login');
     Route::post('/register-organizacion', [AuthController::class, 'registerOrganizacion'])
@@ -87,6 +98,12 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
     Route::delete('/roles/{id}', [RolController::class, 'destroy'])
         ->middleware(['permiso:roles.gestionar', 'funcion:permisos_personalizados']);
 
+    Route::prefix('personal/invitaciones')->middleware('permiso:personal.gestionar,roles.gestionar')->group(function () {
+        Route::get('/', [InvitacionController::class, 'index']);
+        Route::post('/', [InvitacionController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/{id}/reenviar', [InvitacionController::class, 'reenviar'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::delete('/{id}', [InvitacionController::class, 'cancelar'])->whereNumber('id');
+    });
     Route::get('/personal', [PersonalController::class, 'index'])
         ->middleware('permiso:personal.gestionar,roles.gestionar');
     Route::post('/personal', [PersonalController::class, 'store'])

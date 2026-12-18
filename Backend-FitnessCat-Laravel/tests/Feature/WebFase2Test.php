@@ -2,13 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Organizacion\Models\Area;
+use App\Modules\Auth\Models\Rol;
 use App\Modules\Membresias\Models\OfertaComercial;
+use App\Modules\Organizacion\Models\Area;
 use App\Modules\Organizacion\Models\Organizacion;
+use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\PuntoVenta;
-use App\Modules\Auth\Models\Rol;
-use App\Modules\Organizacion\Models\Sede;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -20,7 +20,7 @@ class WebFase2Test extends TestCase
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', $nivel)->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => "Owner {$sufijo}",
             'correo' => "owner.{$sufijo}@fitnesscat.local",
             'contrasena' => 'Secreto123!',

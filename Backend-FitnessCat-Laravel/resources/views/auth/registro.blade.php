@@ -7,7 +7,7 @@
         <div class="mb-6 flex items-center justify-between">
             <div>
                 <h1 class="text-title-large font-title-large text-default-font">Crea tu organización</h1>
-                <p class="mt-0.5 text-caption font-caption text-subtext-color">Paso <span x-text="paso"></span> de 2 · 14 días de prueba sin tarjeta.</p>
+                <p class="mt-0.5 text-caption font-caption text-subtext-color">Paso <span x-text="paso"></span> de 2 · Tus 14 días de prueba empiezan al verificar tu correo.</p>
             </div>
             <div class="flex gap-1.5">
                 <span :class="paso >= 1 ? 'bg-brand-primary' : 'bg-surface-container'" class="h-1.5 w-8 rounded-pill transition"></span>
@@ -64,7 +64,7 @@
                         <x-ui.icon name="arrow_left" class="text-[16px]" />
                         <span>Atrás</span>
                     </x-ui.button>
-                    <x-ui.button type="submit">Crear gimnasio</x-ui.button>
+                    <x-ui.button type="submit">Enviar verificación</x-ui.button>
                 </div>
             </div>
         </form>

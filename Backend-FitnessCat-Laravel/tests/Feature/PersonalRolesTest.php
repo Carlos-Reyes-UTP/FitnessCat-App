@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\Personal\Models\Personal;
+use App\Modules\Personal\Services\PersonalService;
 use App\Modules\Ventas\Models\PuntoVenta;
 use App\Modules\Ventas\Services\TurnoCajaService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -11,7 +12,7 @@ use Tests\TestCase;
 
 class PersonalRolesTest extends TestCase
 {
-    use DatabaseTransactions, RegistraGymUi;
+    use DatabaseTransactions, LeeInvitaciones, RegistraGymUi;
 
     private Personal $titular;
 
@@ -76,6 +77,58 @@ class PersonalRolesTest extends TestCase
         $this->assertFalse($ana->refresh()->estaActivo());
         $this->assertCount(1, $ana->asignacionesRoles);
         $this->assertFalse($ana->usuario->tokens()->exists());
+    }
+
+    public function test_baja_parcial_limpia_el_contexto_web_y_conserva_el_otro_gimnasio(): void
+    {
+        $ana = $this->alta([$this->rol('Entrenador')]);
+        $this->app['auth']->shouldUse('web');
+        $this->post('/logout')->assertRedirect('/login');
+        $otra = $this->registrarPropietario('segunda');
+        $titular = Personal::where('organizacion_id', $otra->id)->sole();
+        $rol = DB::table('roles')->where('organizacion_id', $otra->id)->where('nombre', 'Vendedor')->value('id');
+        $servicio = app(PersonalService::class);
+        $this->post('/personal/invitaciones', [
+            'correo' => $this->datos['correo'], 'asignaciones' => [['rol_id' => $rol]],
+        ])->assertSessionHas('exito');
+        $this->postJson('/api/invitaciones/aceptar', [
+            'token' => $this->token($this->datos['correo']), 'contrasena_actual' => $this->datos['contrasena'],
+        ])->assertOk();
+        $otroVinculo = $ana->usuario->personal()->where('organizacion_id', $otra->id)->sole();
+        $this->post('/logout');
+        $this->actingAs($ana->usuario)->withSession([
+            'organizacion_id' => $ana->organizacion_id, 'sede_activa_id' => $this->sede,
+        ]);
+        $token = $ana->usuario->createToken('movil')->plainTextToken;
+        $servicio->cambiarEstado($this->titular, $ana->id, false);
+
+        $this->get('/dashboard')->assertRedirect(route('organizaciones.seleccionar'))
+            ->assertSessionMissing('organizacion_id')->assertSessionMissing('sede_activa_id');
+        $this->get('/organizaciones/seleccionar')->assertRedirect('/dashboard')
+            ->assertSessionHas('organizacion_id', $otra->id);
+        $this->get('/dashboard')->assertOk();
+        $this->post('/logout');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/organizacion', ['X-Organizacion-Id' => $ana->organizacion_id])->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/organizacion', ['X-Organizacion-Id' => $otra->id])->assertOk()->assertJsonPath('id', $otra->id);
+        $servicio->cambiarEstado($titular, $otroVinculo->id, false);
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/auth/me')->assertUnauthorized();
+    }
+
+    public function test_ultima_baja_cierra_la_sesion_web_y_revoca_recordarme(): void
+    {
+        $ana = $this->alta([$this->rol('Entrenador')]);
+        $this->app['auth']->shouldUse('web');
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/login', $this->datos + ['recordar' => true])->assertRedirect('/dashboard');
+        $this->assertNotEmpty($ana->usuario->fresh()->getRememberToken());
+        app(PersonalService::class)->cambiarEstado($this->titular, $ana->id, false);
+        $this->get('/dashboard')->assertRedirect('/login');
+        $this->assertGuest();
+        $this->assertNull($ana->usuario->fresh()->token_recuerdo);
     }
 
     public function test_turno_abierto_impide_baja_y_perdida_de_caja(): void

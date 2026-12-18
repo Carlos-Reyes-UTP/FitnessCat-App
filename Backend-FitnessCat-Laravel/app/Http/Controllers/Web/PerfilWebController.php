@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Auth\Services\ContrasenaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PerfilWebController extends Controller
@@ -38,7 +37,7 @@ class PerfilWebController extends Controller
         return back()->with('exito', 'Perfil actualizado correctamente.');
     }
 
-    public function cambiarContrasena(Request $request): RedirectResponse
+    public function cambiarContrasena(Request $request, ContrasenaService $servicio): RedirectResponse
     {
         $usuario = $request->user();
 
@@ -47,15 +46,9 @@ class PerfilWebController extends Controller
             'contrasena_nueva' => ['required', 'string', 'max:128', Password::defaults(), 'confirmed'],
         ]);
 
-        if (! Hash::check($data['contrasena_actual'], $usuario->contrasena)) {
-            throw ValidationException::withMessages([
-                'contrasena_actual' => 'La contraseña actual es incorrecta.',
-            ]);
-        }
-
-        $usuario->update([
-            'contrasena' => $data['contrasena_nueva'],
-        ]);
+        $version = $servicio->cambiar($usuario, $data['contrasena_actual'], $data['contrasena_nueva']);
+        $request->session()->regenerate(true);
+        $request->session()->put('version_sesion', $version);
 
         return back()->with('exito', 'Contraseña actualizada correctamente.');
     }

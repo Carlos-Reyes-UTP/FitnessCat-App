@@ -4,8 +4,10 @@ namespace App\Modules\Personal\Services;
 
 use App\Modules\Auth\Models\Rol;
 use App\Modules\Auth\Models\Usuario;
+use App\Modules\Auth\Services\ContrasenaService;
 use App\Modules\Organizacion\Models\Area;
 use App\Modules\Organizacion\Models\Organizacion;
+use App\Modules\Personal\Models\Invitacion;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\TurnoCaja;
 use App\Modules\Ventas\Services\BitacoraService;
@@ -36,9 +38,9 @@ class PersonalService
                     ->where(fn ($area) => $area->whereNull('area_id')->orWhereNotIn('area_id', $areas))));
     }
 
-    public function guardar(Personal $actor, ?int $id, array $datos, bool $permiteAreas, bool $formularioAnterior): Personal
+    public function guardar(Personal $actor, ?int $id, array $datos, bool $permiteAreas, bool $formularioAnterior, ?Usuario $destinatario = null): Personal
     {
-        return DB::transaction(function () use ($actor, $id, $datos, $permiteAreas, $formularioAnterior) {
+        return DB::transaction(function () use ($actor, $id, $datos, $permiteAreas, $formularioAnterior, $destinatario) {
             [$actor,$persona] = $this->bloquear($actor, $id);
             $org = $actor->organizacion_id;
             if ($formularioAnterior && $persona?->asignacionesRoles->count() > 1) {
@@ -46,25 +48,7 @@ class PersonalService
             }
 
             $anteriores = $persona?->asignacionesRoles ?? collect();
-            $roles = Rol::with('permisos')->where('organizacion_id', $org)->whereIn('id', array_column($datos['asignaciones'] ?? [], 'rol_id'))->get()->keyBy('id');
-            $filas = [];
-            foreach ($datos['asignaciones'] ?? $anteriores as $fila) {
-                $rol = isset($datos['asignaciones']) ? $roles->get($fila['rol_id']) : $fila->rol;
-                abort_unless($rol, 422);
-                $sede = isset($fila['sede_id']) ? (int) $fila['sede_id'] : null;
-                $area = isset($fila['area_id']) ? (int) $fila['area_id'] : null;
-                if ($area !== null && isset($datos['asignaciones'])) {
-                    abort_unless($permiteAreas, 403, 'El plan no permite roles por área.');
-                    if (! $sede || ! Area::where('organizacion_id', $org)->where('sede_id', $sede)->whereKey($area)->exists()) {
-                        throw ValidationException::withMessages(['asignaciones' => 'El área debe pertenecer a la sede seleccionada.']);
-                    }
-                }
-                $this->autorizarRol($actor, $rol, $sede, $area);
-                if ($rol->nombre === 'Propietario' && $sede !== null) {
-                    throw ValidationException::withMessages(['asignaciones' => 'El propietario debe tener alcance de organización.']);
-                }
-                $filas["{$rol->id}|{$sede}|{$area}"] = ['rol_id' => $rol->id, 'sede_id' => $sede, 'area_id' => $area];
-            }
+            $filas = $this->validarAsignaciones($actor, $datos['asignaciones'] ?? null, $permiteAreas, $anteriores);
 
             $adicionales = array_key_exists('sede_ids', $datos) ? ($datos['sede_ids'] ?? []) :
                 array_diff($persona?->sedes->modelKeys() ?? [], $anteriores->pluck('sede_id')->all());
@@ -73,7 +57,7 @@ class PersonalService
                 abort_unless($actor->gestionaPersonal((int) $extra), 403);
             }
             $sedes = array_unique(array_merge($sedes, $adicionales));
-            $persona ??= $this->crear($org, $datos);
+            $persona ??= $this->crear($org, $datos, $destinatario);
             $eraTitular = $persona->esPropietario() && $persona->estaActivo();
 
             // Conservar las asignaciones vigentes y respetar la FK a personal_sedes.
@@ -118,7 +102,7 @@ class PersonalService
             $this->validarTurnos($persona);
             BitacoraService::registrar($persona, $actor->id, $activo ? 'personal.reactivacion' : 'personal.baja');
             if (! $activo && $usuario->personalActivo()->doesntExist()) {
-                $usuario->tokens()->delete();
+                app(ContrasenaService::class)->revocar($usuario);
             }
 
             return $persona->load(self::RELACIONES);
@@ -148,6 +132,37 @@ class PersonalService
         return [$actor, $persona];
     }
 
+    public function bloquearInvitador(Personal $actor): Personal
+    {
+        return $this->bloquear($actor, null)[0];
+    }
+
+    public function validarAsignaciones(Personal $actor, ?array $asignaciones, bool $permiteAreas, iterable $anteriores = []): array
+    {
+        $org = $actor->organizacion_id;
+        $roles = Rol::with('permisos')->where('organizacion_id', $org)->whereIn('id', array_column($asignaciones ?? [], 'rol_id'))->get()->keyBy('id');
+        $filas = [];
+        foreach ($asignaciones ?? $anteriores as $fila) {
+            $rol = isset($asignaciones) ? $roles->get($fila['rol_id']) : $fila->rol;
+            abort_unless($rol, 422);
+            $sede = isset($fila['sede_id']) ? (int) $fila['sede_id'] : null;
+            $area = isset($fila['area_id']) ? (int) $fila['area_id'] : null;
+            if ($area !== null && isset($asignaciones)) {
+                abort_unless($permiteAreas, 403, 'El plan no permite roles por área.');
+                if (! $sede || ! Area::where('organizacion_id', $org)->where('sede_id', $sede)->whereKey($area)->exists()) {
+                    throw ValidationException::withMessages(['asignaciones' => 'El área debe pertenecer a la sede seleccionada.']);
+                }
+            }
+            $this->autorizarRol($actor, $rol, $sede, $area);
+            if ($rol->nombre === 'Propietario' && $sede !== null) {
+                throw ValidationException::withMessages(['asignaciones' => 'El propietario debe tener alcance de organización.']);
+            }
+            $filas["{$rol->id}|{$sede}|{$area}"] = ['rol_id' => $rol->id, 'sede_id' => $sede, 'area_id' => $area];
+        }
+
+        return $filas;
+    }
+
     private function autorizarRol(Personal $actor, Rol $rol, ?int $sede, ?int $area): void
     {
         abort_unless($actor->gestionaPersonal($sede, $area), 403);
@@ -161,16 +176,20 @@ class PersonalService
         }
     }
 
-    private function crear(int $org, array $datos): Personal
+    private function crear(int $org, array $datos, ?Usuario $usuario): Personal
     {
         $correo = strtolower(trim($datos['correo']));
-        $usuario = Usuario::whereRaw('lower(correo) = ?', [$correo])->lockForUpdate()->first();
         if (! $usuario) {
+            if (Usuario::whereRaw('lower(correo) = ?', [$correo])->exists()
+                || Invitacion::where('organizacion_id', $org)->where('correo', $correo)->whereNull('cancelada_en')->exists()) {
+                throw ValidationException::withMessages(['correo' => 'Usa una invitación por correo para que el destinatario confirme el vínculo.']);
+            }
             if (empty($datos['contrasena'])) {
                 throw ValidationException::withMessages(['contrasena' => 'La contraseña es obligatoria para un usuario nuevo.']);
             }
             $usuario = Usuario::create(['nombre' => $datos['nombre'], 'correo' => $correo, 'contrasena' => $datos['contrasena']]);
         }
+        abort_unless(strtolower($usuario->correo) === $correo, 403);
         if (Personal::where('organizacion_id', $org)->where('usuario_id', $usuario->id)->exists()) {
             throw ValidationException::withMessages(['correo' => 'Este usuario ya pertenece al personal de la organización.']);
         }

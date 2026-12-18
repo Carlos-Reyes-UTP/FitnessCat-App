@@ -12,7 +12,7 @@ class SecurityFaseDTest extends TestCase
 
     public function test_paginacion_acota_resultados_a_maximo_10_por_pagina(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Paginacion',
             'correo' => 'dueno.pag@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -70,7 +70,7 @@ class SecurityFaseDTest extends TestCase
 
     public function test_todos_los_endpoints_de_listado_devuelven_estructura_paginada_max_10(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Listados',
             'correo' => 'dueno.listados@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',

@@ -66,6 +66,7 @@
                            class="w-full rounded-[8px] border border-solid border-surface-high bg-surface-low px-3.5 py-2.5 text-body font-body text-default-font outline-none placeholder:text-[#a3a3a3] focus:border-brand-primary">
                 </div>
 
+                <a href="{{ route('password.request') }}" class="text-caption font-body-bold text-brand-primary hover:underline">¿Olvidaste tu contraseña?</a>
                 <label class="flex cursor-pointer items-center gap-2 text-caption font-caption text-subtext-color">
                     <input type="checkbox" name="recordar" value="1" class="size-4 rounded border-surface-high accent-brand-primary">
                     <span>Mantener sesión iniciada</span>
@@ -81,6 +82,7 @@
                class="flex h-10 w-full items-center justify-center rounded-[8px] border border-solid border-surface-high bg-surface-low px-5 text-caption font-caption text-default-font hover:bg-surface-container">
                 Registrar nueva organización (14 días gratis)
             </a>
+            <a href="{{ route('registro.pendiente') }}" class="text-caption font-body-bold text-brand-primary hover:underline">Reenviar verificación de registro</a>
         </div>
 
         <span class="w-full text-caption font-caption text-subtext-color">

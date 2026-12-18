@@ -12,7 +12,7 @@ class Fase3InventarioCajaVentasTest extends TestCase
     public function test_flujo_productos_almacen_inventario_caja_ventas_pagos_y_devoluciones(): void
     {
         // 1. Setup organización (prueba gratuita Plus)
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Luis Caja',
             'correo' => 'luis.fase3@fitnesscat.local',
             'contrasena' => 'Secreto123!',

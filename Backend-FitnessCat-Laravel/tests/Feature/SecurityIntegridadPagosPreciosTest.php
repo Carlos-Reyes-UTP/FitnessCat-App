@@ -11,7 +11,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
 
     public function test_pagos_exigen_importe_exacto_unico_y_rechazan_documentos_anulados_o_retirados(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Pagos',
             'correo' => 'dueno.pagos.int@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -212,7 +212,7 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
         $ofertaLocal = collect($ofertas)->firstWhere('modalidad', 'local');
         $this->assertNotNull($ofertaLocal);
 
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Suscripcion',
             'correo' => 'dueno.susc.precio@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',

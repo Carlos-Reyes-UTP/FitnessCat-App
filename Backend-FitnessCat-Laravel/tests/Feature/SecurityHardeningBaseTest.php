@@ -28,7 +28,7 @@ class SecurityHardeningBaseTest extends TestCase
 
     public function test_ruta_logo_rechaza_payloads_inseguros_y_acepta_rutas_seguras(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Logo',
             'correo' => 'logo.sec@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -95,7 +95,7 @@ class SecurityHardeningBaseTest extends TestCase
 
     public function test_politica_de_contrasenas_rechaza_claves_debiles_en_cambio_y_alta_de_personal(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Prueba Clave Fuerte',
             'correo' => 'clave.fuerte@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',

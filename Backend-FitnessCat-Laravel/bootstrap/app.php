@@ -5,6 +5,7 @@ use App\Http\Middleware\ContextoOrganizacion;
 use App\Http\Middleware\VerificarFuncionPlan;
 use App\Http\Middleware\VerificarModalidad;
 use App\Http\Middleware\VerificarPermiso;
+use App\Http\Middleware\VerificarVersionSesion;
 use App\Http\Middleware\VerificarVigenciaLicencia;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(CabecerasSeguridad::class);
+        $middleware->web(append: [VerificarVersionSesion::class]);
 
         $middleware->alias([
             'organizacion' => ContextoOrganizacion::class,
@@ -30,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['token', 'contrasena', 'contrasena_confirmation', 'contrasena_actual', 'contrasena_nueva', 'contrasena_nueva_confirmation']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

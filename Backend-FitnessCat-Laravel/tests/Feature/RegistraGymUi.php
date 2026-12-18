@@ -11,7 +11,7 @@ trait RegistraGymUi
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
-        $this->post('/registro', [
+        $this->registrarWebVerificado([
             'nombre' => "Owner {$sufijo}",
             'correo' => "owner.{$sufijo}@fitnesscat.local",
             'contrasena' => 'Secreto123!',

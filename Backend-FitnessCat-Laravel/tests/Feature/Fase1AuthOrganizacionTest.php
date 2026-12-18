@@ -15,7 +15,7 @@ class Fase1AuthOrganizacionTest extends TestCase
         $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
         // 1. Registro inicial de organización + propietario + sede + roles predeterminados
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Carlos Propietario',
             'correo' => 'carlos.test@fitnesscat.local',
             'contrasena' => 'Secreto123!',

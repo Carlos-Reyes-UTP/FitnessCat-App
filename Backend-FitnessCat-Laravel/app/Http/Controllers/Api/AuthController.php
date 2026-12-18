@@ -3,23 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ConfirmarPropietarioRequest;
 use App\Modules\Auth\Models\AsignacionRol;
-use App\Modules\Membresias\Models\ContratoServicio;
-use App\Modules\Membresias\Models\OfertaComercial;
-use App\Modules\Organizacion\Models\Organizacion;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Personal\Models\PersonalSede;
-use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Auth\Models\Usuario;
+use App\Modules\Auth\Services\ContrasenaService;
 use App\Modules\Membresias\Services\PlanComercialService;
+use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Organizacion\Services\RegistroOrganizacionService;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
-use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -35,29 +32,31 @@ class AuthController extends Controller
             'contrasena' => ['required', 'string', 'max:128'],
         ]);
 
-        $usuario = Usuario::where('correo', $data['correo'])->first();
+        return DB::transaction(function () use ($data) {
+            $usuario = Usuario::where('correo', $data['correo'])->lockForUpdate()->first();
 
-        if (! $usuario || ! Hash::check($data['contrasena'], $usuario->contrasena)) {
-            return response()->json(['message' => 'Credenciales inválidas.'], 401);
-        }
+            if (! $usuario || ! Hash::check($data['contrasena'], $usuario->contrasena)) {
+                return response()->json(['message' => 'Credenciales inválidas.'], 401);
+            }
 
-        $todosPersonal = $usuario->personal()->with($this->relacionesPersonal())->get();
-        $personalActivo = $todosPersonal->whereNull('desactivado_en')->values();
+            $todosPersonal = $usuario->personal()->with($this->relacionesPersonal())->get();
+            $personalActivo = $todosPersonal->whereNull('desactivado_en')->values();
 
-        if ($todosPersonal->isNotEmpty() && $personalActivo->isEmpty()) {
+            if ($todosPersonal->isNotEmpty() && $personalActivo->isEmpty()) {
+                return response()->json([
+                    'message' => 'Tu cuenta de personal está desactivada en todas las organizaciones.',
+                ], 403);
+            }
+
+            $token = $usuario->createToken('api-token')->plainTextToken;
+
             return response()->json([
-                'message' => 'Tu cuenta de personal está desactivada en todas las organizaciones.',
-            ], 403);
-        }
-
-        $token = $usuario->createToken('api-token')->plainTextToken;
-
-        return response()->json([
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'usuario' => $this->formatearUsuario($usuario),
-            'organizaciones' => $this->formatearMembresias($personalActivo),
-        ]);
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'usuario' => $this->formatearUsuario($usuario),
+                'organizaciones' => $this->formatearMembresias($personalActivo),
+            ]);
+        });
     }
 
     public function registerOrganizacion(Request $request): JsonResponse
@@ -75,11 +74,14 @@ class AuthController extends Controller
             'oferta_id' => ['nullable', 'integer', 'exists:ofertas_comerciales,id'],
         ]);
 
-        [$usuario, $personal] = $this->registroService->registrar(
-            $data,
-            $this->hoyLima(),
-            self::ZONA_HORARIA_NEGOCIO,
-        );
+        $this->registroService->solicitar($data);
+
+        return response()->json(['estado' => 'verificacion_pendiente', 'message' => 'Revisa tu correo para activar el gimnasio.'], 202);
+    }
+
+    public function verificarPropietario(ConfirmarPropietarioRequest $request): JsonResponse
+    {
+        [$usuario, $personal] = $this->registroService->confirmar($request->validated('token'), $request->validated('contrasena'));
         $personal->load($this->relacionesPersonal());
         $token = $usuario->createToken('api-token')->plainTextToken;
 
@@ -126,7 +128,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function cambiarContrasena(Request $request): JsonResponse
+    public function cambiarContrasena(Request $request, ContrasenaService $servicio): JsonResponse
     {
         $usuario = $request->user();
 
@@ -135,24 +137,7 @@ class AuthController extends Controller
             'contrasena_nueva' => ['required', 'string', 'max:128', Password::defaults(), 'confirmed'],
         ]);
 
-        if (! Hash::check($data['contrasena_actual'], $usuario->contrasena)) {
-            return response()->json(['message' => 'La contraseña actual es incorrecta.'], 422);
-        }
-
-        $tokenActual = $usuario->currentAccessToken();
-
-        DB::transaction(function () use ($usuario, $data, $tokenActual): void {
-            $usuario->update([
-                'contrasena' => $data['contrasena_nueva'],
-            ]);
-
-            // Revoca el resto de tokens activos para invalidar sesiones previas tras el cambio de clave.
-            $tokens = $usuario->tokens();
-            if ($tokenActual instanceof PersonalAccessToken) {
-                $tokens->whereKeyNot($tokenActual->getKey());
-            }
-            $tokens->delete();
-        });
+        $servicio->cambiar($usuario, $data['contrasena_actual'], $data['contrasena_nueva']);
 
         return response()->json(['message' => 'Contraseña actualizada correctamente.']);
     }

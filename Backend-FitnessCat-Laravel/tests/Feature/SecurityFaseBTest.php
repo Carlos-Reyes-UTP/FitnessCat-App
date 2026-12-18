@@ -7,11 +7,11 @@ use Tests\TestCase;
 
 class SecurityFaseBTest extends TestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTransactions, LeeInvitaciones;
 
     public function test_desactivar_personal_sin_otras_organizaciones_revoca_tokens_sanctum(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Revocacion',
             'correo' => 'dueno.rev@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -54,7 +54,7 @@ class SecurityFaseBTest extends TestCase
 
     public function test_desactivar_personal_mantiene_tokens_si_conserva_otra_organizacion_activa(): void
     {
-        $org1 = $this->postJson('/api/auth/register-organizacion', [
+        $org1 = $this->registrarApiVerificado([
             'nombre' => 'Dueño Uno',
             'correo' => 'dueno1.multi@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -62,7 +62,7 @@ class SecurityFaseBTest extends TestCase
             'organizacion_identificador' => 'gym-multi-1',
         ])->assertCreated();
 
-        $org2 = $this->postJson('/api/auth/register-organizacion', [
+        $org2 = $this->registrarApiVerificado([
             'nombre' => 'Dueño Dos',
             'correo' => 'dueno2.multi@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
@@ -94,13 +94,17 @@ class SecurityFaseBTest extends TestCase
         $rolRecep2 = collect($this->withToken($tokenDue2)->getJson('/api/roles')->assertOk()->json('data'))
             ->firstWhere('nombre', 'Recepcionista');
 
-        $this->withToken($tokenDue2)->postJson('/api/personal', [
-            'nombre' => 'Op Compartido',
+        $this->withToken($tokenDue2)->postJson('/api/personal/invitaciones', [
             'correo' => 'op.multi@fitnesscat.local',
             'asignaciones' => [
                 ['rol_id' => $rolRecep2['id'], 'sede_id' => $sede2Id],
             ],
         ])->assertCreated();
+
+        $this->postJson('/api/invitaciones/aceptar', [
+            'token' => $this->token('op.multi@fitnesscat.local'),
+            'contrasena_actual' => 'Operador9!',
+        ])->assertOk();
 
         $tokenOp = $this->postJson('/api/auth/login', [
             'correo' => 'op.multi@fitnesscat.local',
@@ -122,7 +126,7 @@ class SecurityFaseBTest extends TestCase
 
     public function test_sobrescribir_precios_requiere_permiso_precios_cambiar(): void
     {
-        $registro = $this->postJson('/api/auth/register-organizacion', [
+        $registro = $this->registrarApiVerificado([
             'nombre' => 'Dueño Precios',
             'correo' => 'dueno.precios@fitnesscat.local',
             'contrasena' => 'ClaveSegura9!',
