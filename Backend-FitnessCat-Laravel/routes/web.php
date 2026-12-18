@@ -4,6 +4,7 @@ use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AlmacenWebController;
 use App\Http\Controllers\Web\AreaWebController;
 use App\Http\Controllers\Web\AuthWebController;
+use App\Http\Controllers\Web\BusquedaWebController;
 use App\Http\Controllers\Web\CategoriaWebController;
 use App\Http\Controllers\Web\DashboardWebController;
 use App\Http\Controllers\Web\InventarioWebController;
@@ -53,6 +54,9 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function () {
+    Route::get('/buscar/productos', [BusquedaWebController::class, 'productos'])->middleware('throttle:120,1')->name('buscar.productos');
+    Route::get('/buscar/socios', [BusquedaWebController::class, 'socios'])->middleware('throttle:120,1')->name('buscar.socios');
+
     Route::post('/sedes/seleccionar', [AuthWebController::class, 'seleccionarSede'])->name('sedes.seleccionar');
 
     Route::get('/perfil', [PerfilWebController::class, 'mostrar'])->name('perfil');

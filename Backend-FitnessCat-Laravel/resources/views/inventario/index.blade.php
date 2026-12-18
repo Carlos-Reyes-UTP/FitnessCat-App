@@ -44,7 +44,7 @@
             || $filtros['sede_id'] !== '';
     @endphp
 
-    <x-ui.table :headers="['Producto', 'Categoría', 'Almacén', 'Stock', 'Estado / Mínimo', 'Vencimiento', 'Acciones']">
+    <x-ui.table label="Existencias" :headers="['Producto', 'Categoría', 'Almacén', 'Stock', 'Estado / Mínimo', 'Vencimiento', 'Acciones']">
         <x-slot:filtros>
             <form method="GET" action="{{ route('inventario.index') }}" class="flex flex-wrap items-center gap-2">
                 @if ($filtros['sede_id'] !== '')
@@ -197,6 +197,7 @@
                       x-data="{ tipo: @js(old('tipo', 'ingreso')), sentido: @js(old('sentido', 'entrada')) }"
                       class="space-y-4">
                     @csrf
+                    <x-ui.idempotency />
 
                     <x-ui.select id="rapido-tipo" name="tipo" label="Tipo de movimiento" x-model="tipo" required>
                         <option value="ingreso">Ingreso de mercadería (+)</option>
@@ -213,13 +214,7 @@
                         @endforeach
                     </x-ui.select>
 
-                    <x-ui.select id="rapido-producto_id" name="producto_id" label="Producto" required>
-                        @foreach ($productos as $producto)
-                            <option value="{{ $producto->id }}" @selected((string) old('producto_id') === (string) $producto->id)>
-                                {{ $producto->nombre }} ({{ $producto->sku }})
-                            </option>
-                        @endforeach
-                    </x-ui.select>
+                    <x-ui.combobox id="rapido-producto_id" name="producto_id" label="Producto" :endpoint="route('buscar.productos')" warehouse-field="almacen_id" :selected="$productoSeleccionado ? ['id' => $productoSeleccionado->id, 'label' => $productoSeleccionado->nombre] : null" required />
 
                     <div x-show="tipo === 'ajuste'" x-cloak>
                         <x-ui.select id="rapido-sentido"

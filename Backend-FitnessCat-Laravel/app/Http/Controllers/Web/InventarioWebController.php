@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventario\RegistrarMovimientoRequest;
 use App\Modules\Inventario\Models\Almacen;
 use App\Modules\Inventario\Models\Categoria;
-use App\Modules\Inventario\Models\Existencia;
 use App\Modules\Inventario\Models\MovimientoInventario;
 use App\Modules\Inventario\Models\Producto;
 use App\Modules\Inventario\Services\InventarioService;
 use App\Modules\Personal\Models\Personal;
+use App\Support\Idempotencia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -71,7 +71,7 @@ class InventarioWebController extends Controller
             'almacenes' => $almacenes,
             'almacenesIngreso' => $almacenesIngreso,
             'categorias' => Categoria::where('organizacion_id', $organizacionId)->orderBy('nombre')->get(),
-            'productos' => Producto::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->orderBy('nombre')->get(),
+            'productoSeleccionado' => Producto::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->find((int) $request->old('producto_id')),
             'incluyeBajoInventario' => $incluyeBajoInventario,
             'filtros' => $filtros,
         ]);
@@ -113,7 +113,7 @@ class InventarioWebController extends Controller
         return view('inventario.movimientos', [
             'movimientos' => $this->inventarioService->listarMovimientos($organizacionId, $sedesPermitidas, $filtros, 20),
             'almacenes' => $almacenes,
-            'productos' => Producto::where('organizacion_id', $organizacionId)->orderBy('nombre')->get(),
+            'productoSeleccionado' => Producto::where('organizacion_id', $organizacionId)->find($request->integer('producto_id')),
             'filtros' => $filtros,
         ]);
     }
@@ -138,23 +138,8 @@ class InventarioWebController extends Controller
             abort(403, 'No tienes permisos para ingresar inventario en ninguna sede.');
         }
 
-        $productos = Producto::where('organizacion_id', $organizacionId)
-            ->whereNull('retirado_en')
-            ->with('categoria')
-            ->orderBy('nombre')
-            ->get();
-
-        $stockActual = Existencia::where('organizacion_id', $organizacionId)
-            ->whereIn('almacen_id', $almacenes->pluck('id'))
-            ->get()
-            ->mapWithKeys(static fn (Existencia $ex): array => [
-                "{$ex->almacen_id}-{$ex->producto_id}" => [
-                    'cantidad' => (int) $ex->cantidad,
-                    'minimo' => (int) $ex->minimo,
-                    'fecha_vencimiento' => $ex->fecha_vencimiento?->format('Y-m-d'),
-                ],
-            ])
-            ->all();
+        $productoSeleccionado = Producto::where('organizacion_id', $organizacionId)->whereNull('retirado_en')
+            ->find((int) $request->old('producto_id', $request->integer('producto_id')));
 
         $tipoPre = $request->string('tipo')->toString();
         if (! in_array($tipoPre, MovimientoInventario::TIPOS_MANUALES, true)) {
@@ -163,8 +148,8 @@ class InventarioWebController extends Controller
 
         return view('inventario.crear-movimiento', [
             'almacenes' => $almacenes,
-            'productos' => $productos,
-            'stockActual' => $stockActual,
+            'productoSeleccionado' => $productoSeleccionado,
+            'hayProductos' => Producto::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->exists(),
             'preseleccion' => [
                 'producto_id' => $request->filled('producto_id') ? $request->integer('producto_id') : '',
                 'almacen_id' => $request->filled('almacen_id') ? $request->integer('almacen_id') : '',
@@ -188,7 +173,11 @@ class InventarioWebController extends Controller
         $this->autorizarPermiso($request, 'inventario.ingresar', (int) $data['sede_id']);
 
         try {
-            $this->inventarioService->registrarMovimientoManual($organizacionId, $personalActual, $data);
+            app(Idempotencia::class)->ejecutar($organizacionId, (int) $personalActual->id, 'movimiento', $data, function (string $claveSolicitud) use ($organizacionId, $personalActual, $data): int {
+                $resultado = $this->inventarioService->registrarMovimientoManual($organizacionId, $personalActual, array_replace($data, ['clave_solicitud' => $claveSolicitud]));
+
+                return (int) $resultado['movimiento']->id;
+            });
         } catch (InvalidArgumentException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }

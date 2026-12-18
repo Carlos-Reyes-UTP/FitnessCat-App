@@ -1,3 +1,4 @@
+import posCatalogo from '../components/pos';
 import Alpine from 'alpinejs';
 import temaStore from '../stores/tema';
 import paletaBusqueda from '../components/paleta';
@@ -10,6 +11,7 @@ window.Alpine = Alpine;
 Alpine.store('tema', temaStore);
 Alpine.data('paletaBusqueda', paletaBusqueda);
 Alpine.data('comboboxRemoto', comboboxRemoto);
+Alpine.data('posCatalogo', posCatalogo);
 Alpine.data('tablaDensidad', tablaDensidad);
 
 export function iniciarAlpine() {

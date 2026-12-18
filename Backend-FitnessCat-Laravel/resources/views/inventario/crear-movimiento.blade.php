@@ -18,11 +18,46 @@
              tipo: @js(old('tipo', $preseleccion['tipo'] ?: 'ingreso')),
              sentido: @js(old('sentido', 'entrada')),
              almacenId: @js((string) old('almacen_id', $preseleccion['almacen_id'] ?: ($almacenes->first()?->id ?? ''))),
-             productoId: @js((string) old('producto_id', $preseleccion['producto_id'] ?: ($productos->first()?->id ?? ''))),
+             productoId: @js((string) old('producto_id', $productoSeleccionado?->id ?? '')),
              cantidad: @js((int) old('cantidad', 1)),
-             stocks: @js($stockActual),
+             stocks: {},
              almacenesNombres: @js($almacenes->mapWithKeys(fn ($al) => [(string) $al->id => trim(($al->sede?->nombre ? $al->sede->nombre.' · ' : '').$al->nombre)])),
-             productosInfo: @js($productos->mapWithKeys(fn ($prod) => [(string) $prod->id => ['nombre' => $prod->nombre, 'sku' => $prod->sku]])),
+             producto: @js($productoSeleccionado?->only(['nombre', 'sku'])),
+             consultandoStock: false,
+             errorStock: '',
+             secuenciaStock: 0,
+             init() {
+                 this.$watch('almacenId', () => this.actualizarStock());
+                 this.$watch('productoId', () => this.actualizarStock());
+                 this.actualizarStock();
+             },
+             seleccionarProducto(item) {
+                 this.producto = item;
+                 this.productoId = item ? String(item.id) : '';
+             },
+             async actualizarStock() {
+                 const secuencia = ++this.secuenciaStock;
+                 this.consultandoStock = false;
+                 this.errorStock = '';
+                 if (!this.productoId || !this.almacenId) return;
+                 this.consultandoStock = true;
+                 try {
+                     const url = new URL(@js(route('buscar.productos')));
+                     url.searchParams.set('id', this.productoId);
+                     url.searchParams.set('almacen_id', this.almacenId);
+                     const respuesta = await fetch(url, { headers: { Accept: 'application/json' } });
+                     if (!respuesta.ok) throw new Error();
+                     const datos = await respuesta.json();
+                     if (secuencia !== this.secuenciaStock) return;
+                     const item = datos.data[0];
+                     if (!item) throw new Error();
+                     this.stocks[this.almacenId + '-' + this.productoId] = { cantidad: item.stock, minimo: item.minimo };
+                 } catch (_) {
+                     if (secuencia === this.secuenciaStock) this.errorStock = 'No se pudo consultar el stock. Vuelve a seleccionar el producto.';
+                 } finally {
+                     if (secuencia === this.secuenciaStock) this.consultandoStock = false;
+                 }
+             },
              registroActual() {
                  return this.stocks[`${this.almacenId}-${this.productoId}`] ?? null;
              },
@@ -59,13 +94,13 @@
                  return this.almacenesNombres[String(this.almacenId)] || '—';
              },
              productoSeleccionado() {
-                 return this.productosInfo[String(this.productoId)] || null;
+                 return this.producto;
              }
-         }">
+         }" @combobox-change="if ($event.detail.name === 'producto_id') seleccionarProducto($event.detail.item)">
         <div class="grid w-full grid-cols-12 items-start gap-6 mobile:grid-cols-1">
             <div class="col-span-7 mobile:col-span-1">
                 <x-ui.card titulo="Detalle del movimiento">
-                    @if ($productos->isEmpty())
+                    @if (! $hayProductos)
                         <x-ui.empty-state icono="box"
                                           titulo="Sin productos activos"
                                           descripcion="Necesitas al menos un producto activo en el catálogo para registrar movimientos de stock.">
@@ -76,6 +111,7 @@
                     @else
                         <form method="POST" action="{{ route('inventario.movimientos.store') }}" class="space-y-4">
                             @csrf
+                            <x-ui.idempotency />
 
                             <x-ui.select name="tipo" label="Tipo de movimiento" x-model="tipo" required>
                                 <option value="ingreso">Ingreso de mercadería (+)</option>
@@ -93,13 +129,7 @@
                                     @endforeach
                                 </x-ui.select>
 
-                                <x-ui.select name="producto_id" label="Producto" x-model="productoId" required>
-                                    @foreach ($productos as $producto)
-                                        <option value="{{ $producto->id }}" @selected((string) old('producto_id', $preseleccion['producto_id'] ?: ($productos->first()?->id ?? '')) === (string) $producto->id)>
-                                            {{ $producto->nombre }} ({{ $producto->sku }})
-                                        </option>
-                                    @endforeach
-                                </x-ui.select>
+                                <x-ui.combobox name="producto_id" label="Producto" :endpoint="route('buscar.productos')" warehouse-field="almacen_id" :selected="$productoSeleccionado ? ['id' => $productoSeleccionado->id, 'label' => $productoSeleccionado->nombre] : null" required />
                             </div>
 
                             <div x-show="tipo === 'ajuste'" x-cloak>
@@ -141,11 +171,12 @@
                                            placeholder="Detalla el motivo, guía de ingreso o referencia del ajuste..."
                                            ::required="tipo === 'ajuste'" />
 
+                            <p role="status" class="text-caption text-error-text" x-text="consultandoStock ? 'Consultando stock…' : errorStock"></p>
                             <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
                                 <x-ui.button variant="ghost" :href="route('inventario.index')">
                                     Volver a existencias
                                 </x-ui.button>
-                                <x-ui.button type="submit" ::disabled="stockResultante() < 0">
+                                <x-ui.button type="submit" ::disabled="stockResultante() < 0 || consultandoStock || !!errorStock">
                                     Confirmar y actualizar existencias
                                 </x-ui.button>
                             </div>

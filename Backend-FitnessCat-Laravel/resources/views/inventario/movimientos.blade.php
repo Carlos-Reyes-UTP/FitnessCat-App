@@ -58,17 +58,7 @@
                     @endforeach
                 </select>
 
-                <select name="producto_id"
-                        onchange="this.form.submit()"
-                        aria-label="Filtrar por producto"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
-                    <option value="">Todos los productos</option>
-                    @foreach ($productos as $producto)
-                        <option value="{{ $producto->id }}" @selected((int) $filtros['producto_id'] === (int) $producto->id)>
-                            {{ $producto->nombre }} ({{ $producto->sku }})
-                        </option>
-                    @endforeach
-                </select>
+                <div class="min-w-56"><x-ui.combobox name="producto_id" label="Producto" :endpoint="route('buscar.productos')" :params="['incluir_retirados' => 1]" :selected="$productoSeleccionado ? ['id' => $productoSeleccionado->id, 'label' => $productoSeleccionado->nombre] : null" /></div>
 
                 <select name="almacen_id"
                         onchange="this.form.submit()"

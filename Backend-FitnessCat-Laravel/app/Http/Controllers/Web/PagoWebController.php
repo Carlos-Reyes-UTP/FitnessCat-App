@@ -9,9 +9,9 @@ use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Pago;
 use App\Modules\Ventas\Models\TurnoCaja;
 use App\Modules\Ventas\Models\Venta;
+use App\Support\Idempotencia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -75,6 +75,7 @@ class PagoWebController extends Controller
         $personalActual = $request->attributes->get('personal_actual');
 
         $data = $request->validate([
+            'clave_solicitud' => ['nullable', 'string', 'max:120'],
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'documento' => ['required', 'string'], // formato "membresia:ID" o "venta:ID"
             'metodo' => ['required', 'string', 'max:50'],
@@ -88,9 +89,6 @@ class PagoWebController extends Controller
         $docId = (int) $m[2];
 
         $turno = TurnoCaja::with('puntoVenta')->where('organizacion_id', $organizacionId)->findOrFail($data['turno_caja_id']);
-        if ($turno->cerrado_en !== null) {
-            return back()->with('error', 'El turno de caja seleccionado está cerrado.');
-        }
 
         $pv = $turno->puntoVenta;
         $sedeId = (int) $turno->sede_id;
@@ -103,7 +101,10 @@ class PagoWebController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($organizacionId, $sedeId, $personalActual, $turno, $tipo, $docId, $data): void {
+            app(Idempotencia::class)->ejecutar($organizacionId, (int) $personalActual->id, 'cobro', $data, function (string $claveSolicitud) use ($organizacionId, $sedeId, $personalActual, $turno, $tipo, $docId, $data): int {
+                if (TurnoCaja::where('organizacion_id', $organizacionId)->lockForUpdate()->findOrFail($turno->id)->cerrado_en !== null) {
+                    throw new \RuntimeException('El turno de caja seleccionado está cerrado.');
+                }
                 if ($tipo === 'venta') {
                     $venta = Venta::where('organizacion_id', $organizacionId)->where('sede_id', $sedeId)->lockForUpdate()->findOrFail($docId);
                     if ($venta->anulado_en !== null) {
@@ -118,7 +119,7 @@ class PagoWebController extends Controller
                     $importe = (int) $membresia->precio_centimos;
                 }
 
-                Pago::create([
+                $pago = Pago::create([
                     'organizacion_id' => $organizacionId,
                     'sede_id' => $sedeId,
                     'personal_id' => $personalActual->id,
@@ -128,10 +129,12 @@ class PagoWebController extends Controller
                     'importe_centimos' => $importe,
                     'metodo' => $data['metodo'],
                     'pagado_en' => now(),
-                    'clave_solicitud' => Str::uuid()->toString(),
+                    'clave_solicitud' => $claveSolicitud,
                 ]);
+
+                return (int) $pago->id;
             });
-        } catch (\Throwable $e) {
+        } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 

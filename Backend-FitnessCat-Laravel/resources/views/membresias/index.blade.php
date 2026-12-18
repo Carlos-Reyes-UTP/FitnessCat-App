@@ -160,11 +160,7 @@
                 @csrf
                 <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
 
-                <x-ui.select name="socio_id" label="Socio" required>
-                    @foreach ($socios as $s)
-                        <option value="{{ $s->id }}">#{{ $s->numero_socio }} · {{ $s->nombre_completo }}</option>
-                    @endforeach
-                </x-ui.select>
+                <x-ui.combobox name="socio_id" label="Socio" :endpoint="route('buscar.socios')" :selected="$socioSeleccionado ? ['id' => $socioSeleccionado->id, 'label' => $socioSeleccionado->nombre_completo] : null" required />
 
                 <x-ui.select name="plan_id" label="Tarifa del gimnasio" required>
                     @foreach ($planes as $p)
