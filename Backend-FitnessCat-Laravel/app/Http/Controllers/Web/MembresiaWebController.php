@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Membresias\Models\MembresiaSede;
-use App\Modules\Personal\Models\Personal;
 use App\Modules\Membresias\Models\Plan;
+use App\Modules\Personal\Models\Personal;
 use App\Modules\Socios\Models\Socio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +50,7 @@ class MembresiaWebController extends Controller
 
         return view('membresias.index', [
             'membresias' => $query->orderByDesc('id')->paginate(15)->withQueryString(),
-            'socios' => Socio::where('organizacion_id', $organizacionId)->whereNull('desactivado_en')->orderBy('nombre_completo')->limit(200)->get(),
+            'socioSeleccionado' => Socio::where('organizacion_id', $organizacionId)->whereNull('desactivado_en')->find((int) $request->old('socio_id')),
             'planes' => Plan::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->orderBy('id')->get(),
             'sedes' => $request->attributes->get('sedes_disponibles', collect()),
             'sedeActivaId' => $request->attributes->get('sede_activa_id'),

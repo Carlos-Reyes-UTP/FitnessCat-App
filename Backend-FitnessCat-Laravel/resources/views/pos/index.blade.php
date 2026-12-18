@@ -20,50 +20,20 @@
         </div>
     </div>
 @else
-    <div x-data="{
-        q: '',
-        catId: '',
-        productos: @js($productos),
-        carrito: [],
-        agregar(p) {
-            if (p.stock <= 0) return;
-            const found = this.carrito.find(i => i.id === p.id);
-            if (found) {
-                if (found.cantidad < p.stock) found.cantidad++;
-            } else {
-                this.carrito.push({ id: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, stock: p.stock });
-            }
-        },
-        cambiar(id, delta) {
-            const item = this.carrito.find(i => i.id === id);
-            if (!item) return;
-            item.cantidad += delta;
-            if (item.cantidad <= 0) this.carrito = this.carrito.filter(i => i.id !== id);
-            if (item.cantidad > item.stock) item.cantidad = item.stock;
-        },
-        get total() { return this.carrito.reduce((s, i) => s + i.precio * i.cantidad, 0); },
-        fmt(c) { return 'S/ ' + (c / 100).toFixed(2); },
-        filtrados() {
-            return this.productos.filter(p => {
-                const matchQ = !this.q || p.nombre.toLowerCase().includes(this.q.toLowerCase()) || p.sku.toLowerCase().includes(this.q.toLowerCase());
-                const matchC = !this.catId || String(p.categoria_id) === String(this.catId);
-                return matchQ && matchC;
-            });
-        }
-    }" class="grid h-full grid-cols-12 gap-4 mobile:grid-cols-1">
+    <div x-data="posCatalogo(@js(['endpoint' => route('buscar.productos'), 'turno' => $turnoActivo->id]))" class="grid h-full grid-cols-12 gap-4 mobile:grid-cols-1">
         {{-- Catálogo táctil --}}
         <div class="col-span-8 flex flex-col gap-3 rounded-card bg-surface-lowest p-4 mobile:col-span-1">
             <div class="flex flex-wrap items-center gap-2">
-                <input type="search" x-model="q" placeholder="Buscar producto o código..."
+                <input type="search" x-model="q" @input="programar()" @keydown.enter.prevent="if (!$event.isComposing) buscarCodigo()" aria-label="Buscar producto o código" placeholder="Buscar producto o código..."
                        class="min-w-48 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-2 text-body font-body text-default-font outline-none focus:border-brand-primary">
 
-                <button type="button" @click="catId = ''"
+                <button type="button" @click="catId = ''; buscar()"
                         :class="catId === '' ? 'bg-brand-primary text-on-brand-primary' : 'bg-surface-low text-subtext-color'"
                         class="rounded-pill px-3.5 py-2 text-caption font-caption cursor-pointer">
                     Todos
                 </button>
                 @foreach ($categorias as $cat)
-                    <button type="button" @click="catId = '{{ $cat->id }}'"
+                    <button type="button" @click="catId = '{{ $cat->id }}'; buscar()"
                             :class="catId === '{{ $cat->id }}' ? 'bg-brand-primary text-on-brand-primary' : 'bg-surface-low text-subtext-color'"
                             class="rounded-pill px-3.5 py-2 text-caption font-caption cursor-pointer">
                         {{ $cat->nombre }}
@@ -71,8 +41,16 @@
                 @endforeach
             </div>
 
+            <p role="status" class="text-caption text-subtext-color" x-text="cargando ? 'Buscando…' : (error || (!productos.length ? 'Sin resultados' : ''))"></p>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="buscar(pagina - 1)" :disabled="cargando || pagina <= 1" class="rounded-pill bg-surface-low px-3 py-2 disabled:opacity-50">Anterior</button>
+                <span class="text-caption" x-text="'Página ' + pagina"></span>
+                <button type="button" @click="buscar(pagina + 1)" :disabled="cargando || !hayMas" class="rounded-pill bg-surface-low px-3 py-2 disabled:opacity-50">Siguiente</button>
+                <button type="button" x-show="error" @click="buscar()" class="rounded-pill bg-surface-low px-3 py-2">Reintentar</button>
+            </div>
+
             <div class="grid flex-1 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
-                <template x-for="p in filtrados()" :key="p.id">
+                <template x-for="p in productos" :key="p.id">
                     <button type="button" @click="agregar(p)" :disabled="p.stock <= 0"
                             class="flex flex-col justify-between rounded-card bg-surface-low p-4 text-left transition cursor-pointer hover:bg-surface-container disabled:opacity-45 disabled:cursor-not-allowed">
                         <div>
@@ -95,16 +73,13 @@
         <div class="col-span-4 flex flex-col justify-between rounded-card bg-surface-lowest p-5 mobile:col-span-1">
             <form method="POST" action="{{ route('pos.vender') }}" class="flex h-full flex-col justify-between gap-4">
                 @csrf
+                <x-ui.idempotency />
                 <input type="hidden" name="turno_caja_id" value="{{ $turnoActivo->id }}">
 
                 <div class="space-y-3">
                     <h2 class="text-title-medium font-title-medium text-default-font">Ticket de venta</h2>
 
-                    <x-ui.select name="socio_id" label="Cliente / Socio (opcional)" placeholder="Público general">
-                        @foreach ($socios as $s)
-                            <option value="{{ $s->id }}">#{{ $s->numero_socio }} · {{ $s->nombre_completo }}</option>
-                        @endforeach
-                    </x-ui.select>
+                    <x-ui.combobox name="socio_id" label="Cliente / Socio (opcional)" :endpoint="route('buscar.socios')" :selected="$socioSeleccionado ? ['id' => $socioSeleccionado->id, 'label' => $socioSeleccionado->nombre_completo] : null" />
 
                     <div class="max-h-64 space-y-2 overflow-y-auto pt-1">
                         <template x-for="(item, idx) in carrito" :key="item.id">

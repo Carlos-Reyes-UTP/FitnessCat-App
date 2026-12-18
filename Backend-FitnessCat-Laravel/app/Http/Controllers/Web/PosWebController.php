@@ -14,10 +14,9 @@ use App\Modules\Ventas\Models\Pago;
 use App\Modules\Ventas\Models\PuntoVentaProducto;
 use App\Modules\Ventas\Models\TurnoCaja;
 use App\Modules\Ventas\Models\Venta;
+use App\Support\Idempotencia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -40,43 +39,11 @@ class PosWebController extends Controller
             ? ($turnosAbiertos->firstWhere('id', $request->integer('turno_id')) ?? $turnosAbiertos->first())
             : $turnosAbiertos->first();
 
-        $productos = collect();
-        if ($turnoActivo) {
-            $pv = $turnoActivo->puntoVenta;
-            $query = Producto::with('categoria')
-                ->where('organizacion_id', $organizacionId)
-                ->whereNull('retirado_en');
-
-            if ($this->planTieneFuncion($request, 'productos_por_punto_venta')) {
-                $idsPermitidos = PuntoVentaProducto::where('organizacion_id', $organizacionId)
-                    ->where('punto_venta_id', $pv->id)
-                    ->pluck('producto_id');
-                $query->whereIn('id', $idsPermitidos);
-            }
-
-            $stockPorProducto = Existencia::where('organizacion_id', $organizacionId)
-                ->where('almacen_id', $pv->almacen_id)
-                ->pluck('cantidad', 'producto_id');
-
-            $productos = $query->orderBy('nombre')->get()->map(static function (Producto $p) use ($stockPorProducto): array {
-                return [
-                    'id' => $p->id,
-                    'sku' => $p->sku,
-                    'nombre' => $p->nombre,
-                    'categoria_id' => $p->categoria_id,
-                    'categoria' => $p->categoria?->nombre ?? 'General',
-                    'precio' => (int) $p->precio_centimos,
-                    'stock' => (int) ($stockPorProducto[$p->id] ?? 0),
-                ];
-            })->values();
-        }
-
         return view('pos.index', [
             'turnoActivo' => $turnoActivo,
             'turnosAbiertos' => $turnosAbiertos,
-            'productos' => $productos,
             'categorias' => Categoria::where('organizacion_id', $organizacionId)->orderBy('nombre')->get(),
-            'socios' => Socio::where('organizacion_id', $organizacionId)->whereNull('desactivado_en')->orderBy('nombre_completo')->limit(150)->get(),
+            'socioSeleccionado' => Socio::where('organizacion_id', $organizacionId)->whereNull('desactivado_en')->find((int) $request->old('socio_id')),
         ]);
     }
 
@@ -87,6 +54,7 @@ class PosWebController extends Controller
         $personalActual = $request->attributes->get('personal_actual');
 
         $data = $request->validate([
+            'clave_solicitud' => ['nullable', 'string', 'max:120'],
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'socio_id' => ['nullable', 'integer', Rule::exists('socios', 'id')->where('organizacion_id', $organizacionId)],
             'metodo' => ['required', 'string', 'max:50'],
@@ -106,24 +74,26 @@ class PosWebController extends Controller
         $areaId = (int) $pv->area_id;
         $this->autorizarPermiso($request, 'ventas.crear', $sedeId, $areaId);
 
-        if ($turno->cerrado_en !== null) {
-            return back()->with('error', 'El turno de caja ya está cerrado.');
-        }
-
         $cobraAhora = $personalActual->tienePermiso('ventas.cobrar', $sedeId, $areaId);
 
         try {
-            $venta = DB::transaction(function () use ($data, $organizacionId, $sedeId, $pv, $turno, $personalActual, $cobraAhora): Venta {
+            $ventaId = app(Idempotencia::class)->ejecutar($organizacionId, (int) $personalActual->id, 'venta', $data, function (string $claveSolicitud) use ($data, $organizacionId, $sedeId, $pv, $turno, $personalActual, $cobraAhora, $request): int {
+                if (TurnoCaja::where('organizacion_id', $organizacionId)->lockForUpdate()->findOrFail($turno->id)->cerrado_en !== null) {
+                    throw new \RuntimeException('El turno de caja ya está cerrado.');
+                }
                 $ahora = now();
                 $totalCentimos = 0;
                 $itemsPreparados = [];
                 $almacenId = (int) $pv->almacen_id;
-                $claveSolicitud = Str::uuid()->toString();
 
                 foreach ($data['items'] as $item) {
                     $producto = Producto::where('organizacion_id', $organizacionId)->findOrFail($item['producto_id']);
                     if ($producto->retirado_en !== null) {
                         throw new \RuntimeException("El producto {$producto->nombre} está retirado.");
+                    }
+
+                    if ($this->planTieneFuncion($request, 'productos_por_punto_venta') && ! PuntoVentaProducto::where('organizacion_id', $organizacionId)->where('punto_venta_id', $pv->id)->where('producto_id', $producto->id)->exists()) {
+                        throw new \RuntimeException('El producto no está habilitado en este punto de venta.');
                     }
 
                     $subtotal = $producto->precio_centimos * (int) $item['cantidad'];
@@ -202,12 +172,12 @@ class PosWebController extends Controller
                     ]);
                 }
 
-                return $venta;
+                return (int) $venta->id;
             });
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('ventas.show', $venta->id)->with('exito', "Venta #{$venta->id} registrada correctamente.");
+        return redirect()->route('ventas.show', $ventaId)->with('exito', "Venta #{$ventaId} registrada correctamente.");
     }
 }
