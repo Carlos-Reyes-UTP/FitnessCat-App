@@ -7,6 +7,7 @@ use App\Modules\Membresias\Models\Plan;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Socios\Models\Socio;
 use App\Support\Idempotencia;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +17,32 @@ class MembresiaService
     public const RELACIONES = ['socio', 'plan', 'sede', 'sedesPermitidas', 'pausas'];
 
     public function __construct(private readonly Idempotencia $solicitudes) {}
+
+    public function revisarVigencias(int $organizacionId): string
+    {
+        return DB::transaction(function () use ($organizacionId): string {
+            $hoy = now('America/Lima')->toDateString();
+            $totales = ['vigente' => 0, 'pausada' => 0, 'programada' => 0, 'vencida' => 0, 'cancelada' => 0];
+            $reanudadas = 0;
+            $pendientes = Membresia::where('organizacion_id', $organizacionId)
+                ->where(fn (Builder $q) => $q->whereNull('estado_vigencia')->orWhere('proximo_cambio', '<=', $hoy))
+                ->with('pausas')->lockForUpdate()->lazyById(250);
+
+            foreach ($pendientes as $membresia) {
+                $vigencia = $membresia->vigenciaEn($hoy);
+                $estado = $vigencia['estado_vigencia'];
+                if ($membresia->estado_vigencia === 'pausada' && $estado === 'vigente') {
+                    $reanudadas++;
+                }
+                $totales[$estado]++;
+                $membresia->forceFill($vigencia)->save();
+            }
+
+            return sprintf('%s · Revisadas %d · Vigentes %d (reanudadas %d) · Pausadas %d · Programadas %d · Vencidas %d · Canceladas %d',
+                $hoy, array_sum($totales), $totales['vigente'], $reanudadas, $totales['pausada'],
+                $totales['programada'], $totales['vencida'], $totales['cancelada']);
+        });
+    }
 
     /** @return array{Membresia,bool} */
     public function registrar(Personal $actor, array $datos): array
@@ -51,13 +78,15 @@ class MembresiaService
             if ($vigentes->where('fecha_inicio', '<', $fin)->where('fin_exclusivo', '>', $inicio)->exists()) {
                 throw ValidationException::withMessages(['fecha_inicio' => 'La membresía se cruza con otra. Deja la fecha vacía para acumular días.']);
             }
-            $m = Membresia::create([
+            $m = new Membresia([
                 'organizacion_id' => $org, 'socio_id' => $socio->id, 'plan_id' => $plan->id, 'sede_id' => $sede, 'personal_id' => $actor->id,
                 'fecha_inicio' => $inicio, 'fin_exclusivo' => $fin, 'clave_solicitud' => $clave, 'registrado_en' => now(),
                 'precio_centimos' => $datos['precio_centimos'] ?? $plan->precio_centimos * $datos['periodos'],
                 'sesiones' => $plan->sesiones === null ? null : $plan->sesiones * $datos['periodos'],
                 'hora_inicio' => $plan->hora_inicio, 'hora_fin' => $plan->hora_fin,
             ]);
+            $m->setRelation('pausas', collect());
+            $m->forceFill($m->vigenciaEn($hoy))->save();
             $m->sedesPermitidas()->attach($datos['sede_ids'], ['organizacion_id' => $org]);
 
             return $m->id;
@@ -85,7 +114,8 @@ class MembresiaService
     {
         return DB::transaction(function () use ($actor, $id) {
             $m = $this->bloquear($actor, $id);
-            $m->update(['cancelado_en' => now()]);
+            $m->cancelado_en = now();
+            $m->forceFill($m->vigenciaEn(now('America/Lima')->toDateString()))->save();
 
             return $m->load(self::RELACIONES);
         }, 3);
@@ -112,7 +142,9 @@ class MembresiaService
             }
             $m->pausas()->create(['organizacion_id' => $actor->organizacion_id, 'personal_id' => $actor->id, 'socio_id' => $m->socio_id,
                 'fecha_inicio' => $dia, 'fin_exclusivo' => $hoy->addDays($dias)->toDateString(), 'motivo' => $datos['motivo'], 'registrado_en' => now()]);
-            $m->update(['fin_exclusivo' => $fin]);
+            $m->fin_exclusivo = $fin;
+            $m->load('pausas');
+            $m->forceFill($m->vigenciaEn($dia))->save();
 
             return $m->load(self::RELACIONES);
         }, 3);

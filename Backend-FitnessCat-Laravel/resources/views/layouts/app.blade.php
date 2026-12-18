@@ -45,8 +45,13 @@
                     <div class="flex items-start gap-3">
                         <x-ui.icon name="warning" class="mt-0.5 flex-none text-[20px]" />
                         <div>
-                            <p class="text-body-bold font-body-bold">{{ $local ? 'Licencia local sin vigencia' : 'Suscripción sin vigencia' }} · Modo solo lectura</p>
-                            <p class="text-caption font-caption">Puedes consultar datos y reportes, pero los cambios están deshabilitados hasta renovar la licencia.</p>
+                            @if ($estadoLicencia['estado'] === 'suspendida')
+                                <p class="text-body-bold font-body-bold">Suscripción suspendida</p>
+                                <p class="text-caption font-caption">Consulta tu contrato y contacta con administración para recuperar el acceso.</p>
+                            @else
+                                <p class="text-body-bold font-body-bold">{{ $local ? 'Licencia local sin vigencia' : 'Suscripción sin vigencia' }} · Modo solo lectura</p>
+                                <p class="text-caption font-caption">Puedes consultar datos y reportes, pero los cambios están deshabilitados hasta renovar la licencia.</p>
+                            @endif
                         </div>
                     </div>
                     @permiso('suscripcion.gestionar')

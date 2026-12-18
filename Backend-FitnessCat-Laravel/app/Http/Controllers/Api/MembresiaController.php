@@ -37,7 +37,10 @@ class MembresiaController extends Controller
                 ->where('fin_exclusivo', '>', $hoy)->sinPausa($hoy);
         }
 
-        return response()->json($query->orderByDesc('id')->paginate($this->limitePorPagina($request)));
+        $pagina = $query->orderByDesc('id')->paginate($this->limitePorPagina($request));
+        $pagina->getCollection()->each->append('vigencia');
+
+        return response()->json($pagina);
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -50,21 +53,21 @@ class MembresiaController extends Controller
 
         $this->autorizarAlgunPermiso($request, ['membresias.renovar', 'membresias.cobrar', 'socios.asignados'], (int) $membresia->sede_id);
 
-        return response()->json($membresia);
+        return response()->json($membresia->append('vigencia'));
     }
 
     public function store(RegistrarMembresiaRequest $request, MembresiaService $servicio): JsonResponse
     {
         [$m,$nueva] = $servicio->registrar($request->attributes->get('personal_actual'), $request->validated());
 
-        return response()->json($m, $nueva ? 201 : 200);
+        return response()->json($m->append('vigencia'), $nueva ? 201 : 200);
     }
 
     public function cancelar(Request $request, MembresiaService $servicio, int $id): JsonResponse
     {
         $m = $servicio->cancelar($request->attributes->get('personal_actual'), $id);
 
-        return response()->json($m);
+        return response()->json($m->append('vigencia'));
     }
 
     public function pausar(Request $request, MembresiaService $servicio, int $id): JsonResponse
@@ -72,6 +75,6 @@ class MembresiaController extends Controller
         $datos = $request->validate(['dias' => ['required', 'integer', 'min:1', 'max:3650'], 'motivo' => ['required', 'string', 'max:255']]);
         $m = $servicio->pausar($request->attributes->get('personal_actual'), $id, $datos);
 
-        return response()->json($m,201);
+        return response()->json($m->append('vigencia'), 201);
     }
 }

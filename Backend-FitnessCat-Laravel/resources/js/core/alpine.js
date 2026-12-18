@@ -4,6 +4,7 @@ import temaStore from '../stores/tema';
 import paletaBusqueda from '../components/paleta';
 import comboboxRemoto from '../components/combobox';
 import tablaDensidad from '../components/table';
+import alertasCaja from '../components/alertas-caja';
 
 // Sin CDN: Alpine va empaquetado para que funcione offline (modalidad local).
 window.Alpine = Alpine;
@@ -13,6 +14,7 @@ Alpine.data('paletaBusqueda', paletaBusqueda);
 Alpine.data('comboboxRemoto', comboboxRemoto);
 Alpine.data('posCatalogo', posCatalogo);
 Alpine.data('tablaDensidad', tablaDensidad);
+Alpine.data('alertasCaja', alertasCaja);
 
 export function iniciarAlpine() {
     Alpine.start();

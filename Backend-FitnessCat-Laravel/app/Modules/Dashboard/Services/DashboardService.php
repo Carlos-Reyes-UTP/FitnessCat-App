@@ -69,10 +69,11 @@ class DashboardService
             ->selectRaw("count(*) filter (where resultado = 'permitido') as permitidos, count(*) filter (where resultado = 'rechazado') as rechazados")
             ->first();
 
-        $turnosAbiertos = TurnoCaja::where('organizacion_id', $organizacionId)
+        $turnosAbiertos = TurnoCaja::visibles($personalActual)->where('organizacion_id', $organizacionId)
             ->whereNull('cerrado_en')
             ->tap($filtrarSede)
-            ->count();
+            ->selectRaw('count(*) as total, count(alertado_en) as alertas')
+            ->first();
 
         $ventasHoy = Venta::where('organizacion_id', $organizacionId)
             ->whereNull('anulado_en')
@@ -100,7 +101,8 @@ class DashboardService
                 'permitidos' => (int) ($accesosHoy->permitidos ?? 0),
                 'rechazados' => (int) ($accesosHoy->rechazados ?? 0),
             ],
-            'turnos_abiertos' => $turnosAbiertos,
+            'turnos_abiertos' => (int) $turnosAbiertos->total,
+            'alertas_caja' => (int) $turnosAbiertos->alertas,
             'ventas_hoy' => ! $personalActual->tienePermiso('ingresos.ver', $sedeId) ? null : [
                 'cantidad' => (int) ($ventasHoy->cantidad ?? 0),
                 'total_centimos' => (int) ($ventasHoy->total_centimos ?? 0),
@@ -161,12 +163,9 @@ class DashboardService
             ->limit(6)
             ->get();
 
-        $turnoAbiertoActual = TurnoCaja::where('organizacion_id', $organizacionId)
+        $turnoAbiertoActual = TurnoCaja::visibles($personalActual)->where('organizacion_id', $organizacionId)
             ->whereNull('cerrado_en')
             ->tap($filtrarSede)
-            ->when(! $personalActual->cubrePermiso('ingresos.ver'), fn ($q) => $q->where(fn ($grupo) => $grupo
-                ->where('personal_id', $personalActual->id)
-                ->orWhere(fn ($otros) => $otros->tap($this->limitarIngresos($personalActual)))))
             ->orderByDesc('abierto_en')
             ->first();
 

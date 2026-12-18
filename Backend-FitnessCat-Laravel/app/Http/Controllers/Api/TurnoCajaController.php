@@ -31,7 +31,9 @@ class TurnoCajaController extends Controller
             $query->where('punto_venta_id', $pv->id);
         }
 
-        if ($request->boolean('abiertos', false)) {
+        if ($request->boolean('alertas')) {
+            $query->conAlertaActiva();
+        } elseif ($request->boolean('abiertos', false)) {
             $query->whereNull('cerrado_en');
         }
 

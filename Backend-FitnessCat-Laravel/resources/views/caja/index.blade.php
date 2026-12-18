@@ -21,7 +21,9 @@
 
     {{-- Turnos abiertos actualmente --}}
     @if ($turnosAbiertos->isNotEmpty())
-        <div class="grid w-full gap-4 md:grid-cols-2">
+        <div class="grid w-full gap-4 md:grid-cols-2" x-data="alertasCaja"
+             data-org="{{ request()->attributes->get('organizacion_actual_id') }}"
+             data-url="{{ route('caja.alertas', request()->only('sede_id'), false) }}">
             @foreach ($turnosAbiertos as $t)
                 @php
                     $actor = request()->attributes->get('personal_actual');
@@ -44,6 +46,17 @@
                         @endif
                     </div>
 
+                        <div role="alert" x-data="{ inicial: $el.dataset.inicial }" x-show="fecha({{ $t->id }}, inicial)"
+                             data-inicial="{{ $t->alertado_en?->copy()->timezone('America/Lima')->format('d/m/Y H:i') }}"
+                             @if (! $t->alertado_en) x-cloak @endif
+                             class="flex items-start gap-3 rounded-2xl bg-alert-bg p-3 text-alert-text">
+                            <x-ui.icon name="warning" class="flex-none text-[20px]" />
+                            <div>
+                                <p class="text-body-bold font-body-bold" x-text="'Turno prolongado · Revisar cierre'">{{ $t->alertado_en ? 'Turno prolongado · Revisar cierre' : '' }}</p>
+                                <p class="text-caption">Alerta por inactividad del <span x-text="fecha({{ $t->id }}, inicial)">{{ $t->alertado_en?->copy()->timezone('America/Lima')->format('d/m/Y H:i') }}</span> · {{ $t->sede?->nombre }}</p>
+                                <p class="text-caption">{{ $puedeCerrar ? 'Si terminaste tu turno, cuenta el efectivo y registra el cierre.' : 'Confirma con el cajero si terminó su turno. El cierre requiere su conteo.' }}</p>
+                            </div>
+                        </div>
                     @include('caja.operaciones')
                 </article>
 
@@ -87,6 +100,9 @@
                         {{ $t->personal?->usuario?->nombre }} · {{ \Illuminate\Support\Carbon::parse($t->abierto_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
                         @if ($t->cerrado_en)
                             → {{ \Illuminate\Support\Carbon::parse($t->cerrado_en)->timezone('America/Lima')->format('H:i') }}
+                            @if ($t->alertado_en)
+                                · Alerta resuelta al cierre
+                            @endif
                         @endif
                     </p>
                 </div>

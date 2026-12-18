@@ -15,7 +15,60 @@ use InvalidArgumentException;
 
 class SuscripcionService
 {
-    public function __construct(private readonly LicenciaFirmaService $firmaService) {}
+    public function __construct(
+        private readonly LicenciaFirmaService $firmaService,
+        private readonly LicenciaLocalService $licencias,
+    ) {}
+
+    public function revisarVencimientoSaas(int $organizacionId): string
+    {
+        if (config('fitnesscat.modalidad') !== 'nube') {
+            throw new InvalidArgumentException('La revisión de suscripciones requiere modalidad Nube.');
+        }
+
+        return DB::transaction(function () use ($organizacionId): string {
+            $contrato = ContratoServicio::where('organizacion_id', $organizacionId)
+                ->where('modalidad', 'nube')->lockForUpdate()->first();
+            if (! $contrato) {
+                return 'Sin contrato en Nube.';
+            }
+
+            $this->actualizarVigencia($contrato);
+            $fecha = $contrato->revisado_saas_en->copy()->timezone(PlanComercialService::ZONA_HORARIA_NEGOCIO)->toDateString();
+            $aviso = $contrato->aviso_saas ? ' · Vencimiento próximo' : '';
+            $fin = $contrato->vigencia_saas_hasta?->toDateString() ?? 'sin cobertura';
+
+            return "Contrato #{$contrato->id} al {$fecha} · {$contrato->estado_saas} · {$fin}{$aviso}";
+        });
+    }
+
+    /** El llamador mantiene el bloqueo del contrato hasta confirmar el pago o la revisión. */
+    private function actualizarVigencia(ContratoServicio $contrato): void
+    {
+        if ($contrato->modalidad !== 'nube' || config('fitnesscat.modalidad') !== 'nube') {
+            return;
+        }
+
+        $ahora = now();
+        $hoy = $ahora->copy()->timezone(PlanComercialService::ZONA_HORARIA_NEGOCIO)->toDateString();
+        $contrato->load('periodos');
+        $estado = $this->licencias->estadoContrato($contrato, $hoy, false);
+        $contrato->forceFill([
+            'estado_saas' => $estado['estado'],
+            'vigencia_saas_hasta' => $estado['expira_en'],
+            'aviso_saas' => $estado['aviso_vencimiento_proximo'],
+            'revisado_saas_en' => $ahora,
+        ])->save();
+    }
+
+    public function habilitarRenovacion(ContratoServicio $contrato): void
+    {
+        DB::transaction(function () use ($contrato): void {
+            $actual = ContratoServicio::lockForUpdate()->findOrFail($contrato->id);
+            $actual->update(['fecha_cancelacion' => null]);
+            $this->actualizarVigencia($actual);
+        }, 3);
+    }
 
     /**
      * @return Collection<int, OfertaComercial>
@@ -146,7 +199,7 @@ class SuscripcionService
             }
 
             // Los importes de suscripción se toman exclusivamente de la oferta oficial en servidor.
-            return PeriodoServicio::create([
+            $periodo = PeriodoServicio::create([
                 'contrato_id' => $contrato->id,
                 'modalidad' => $contrato->modalidad,
                 'oferta_id' => $oferta->id,
@@ -160,6 +213,9 @@ class SuscripcionService
                 'registrado_por' => $usuarioId,
                 'registrado_en' => now()->toDateTimeString(),
             ]);
+            $this->actualizarVigencia($contrato);
+
+            return $periodo;
         }, 3);
     }
 
@@ -175,6 +231,7 @@ class SuscripcionService
             $contrato->update([
                 'fecha_cancelacion' => $fechaCancelacion ?: $hoy,
             ]);
+            $this->actualizarVigencia($contrato);
 
             return $contrato->fresh(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal']);
         }, 3);

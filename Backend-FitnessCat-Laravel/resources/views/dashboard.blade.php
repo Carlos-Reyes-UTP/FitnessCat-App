@@ -14,6 +14,24 @@
 <div class="flex w-full flex-col items-start gap-6"
      @cambiar-vista-dashboard.window="vistaDashboard = $event.detail">
 
+    @permiso('caja.operar', 'ingresos.ver')
+        @funcion('cierre_caja')
+            <div role="alert" x-data="alertasCaja" data-url="{{ route('caja.alertas', ['sede_id' => $sedeActivaId], false) }}"
+                 data-org="{{ $personal->organizacion_id }}" data-total="{{ $resumen['alertas_caja'] }}"
+                 x-show="total > 0" @if (! $resumen['alertas_caja']) x-cloak @endif
+                 class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-alert-bg px-5 py-3.5 text-alert-text">
+                <div class="flex items-center gap-3">
+                    <x-ui.icon name="warning" class="flex-none text-[20px]" />
+                    <div>
+                        <p class="text-body-bold font-body-bold" x-text="titulo">{{ $resumen['alertas_caja'] ? 'Revisión de caja pendiente' : '' }}</p>
+                        <p class="text-caption" x-text="detalle"></p>
+                    </div>
+                </div>
+                <x-ui.button variant="outlined" :href="route('caja.index', ['sede_id' => $sedeActivaId])">Revisar caja</x-ui.button>
+            </div>
+        @endfuncion
+    @endpermiso
+
     {{-- ================= VISTA ADMIN (Subframe DashboardAdmin.tsx) ================= --}}
     <div x-show="vistaDashboard === 'admin'"
          @if (($resumen['vista_defecto'] ?? 'admin') !== 'admin') style="display: none" @endif

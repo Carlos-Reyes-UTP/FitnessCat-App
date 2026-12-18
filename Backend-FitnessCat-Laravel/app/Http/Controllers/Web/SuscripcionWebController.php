@@ -135,6 +135,21 @@ class SuscripcionWebController extends Controller
             $estadoVigencia = 'Cancelado';
         }
 
+        $hasta = $this->suscripcionService->calcularVigenciaHasta($contrato);
+        if ($contrato->modalidad === 'nube' && config('fitnesscat.modalidad') === 'nube') {
+            $plan = $this->planComercial->resumen($organizacionId);
+            $estadoVigencia = match ($plan['estado']) {
+                'gracia' => 'Periodo de gracia',
+                'solo_lectura' => 'Solo lectura',
+                'suspendida' => 'Suscripción suspendida',
+                'pendiente' => 'Pendiente de inicio',
+                default => $estadoVigencia,
+            };
+            $hasta = $plan['expira_en'];
+            $ofertaActiva = $contrato->periodos->filter(fn ($p) => $p->fecha_inicio->toDateString() <= $hoy)
+                ->sortByDesc('fin_exclusivo')->first()?->oferta ?? $contrato->ofertaInicial;
+        }
+
         $ofertaPreseleccionadaId = $request->filled('oferta_id')
             ? $request->integer('oferta_id')
             : ($ofertaActiva?->id ?? $contrato->oferta_inicial_id);
@@ -147,7 +162,7 @@ class SuscripcionWebController extends Controller
             'proximoFin' => $proximoFin,
             'vigenciaActual' => [
                 'estado' => $estadoVigencia,
-                'hasta' => $this->suscripcionService->calcularVigenciaHasta($contrato),
+                'hasta' => $hasta,
                 'oferta_nombre' => $ofertaActiva?->nombre ?? '—',
             ],
         ]);

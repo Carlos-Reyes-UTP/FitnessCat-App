@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -145,6 +146,9 @@ class SocioWebController extends Controller
 
         return view('socios.show', [
             'socio' => $socio,
+            'avisos' => DB::table('avisos_socios')->where('organizacion_id', $organizacionId)
+                ->where('socio_id', $id)->orderByDesc('actualizado_en')->orderByDesc('id')->limit(20)
+                ->get(['tipo', 'estado', 'intentos', 'actualizado_en', 'simulacion']),
             'membresiaVigente' => $membresiaVigente,
             'planes' => Plan::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->orderBy('id')->get(),
             'sedes' => $request->attributes->get('sedes_disponibles', collect()),

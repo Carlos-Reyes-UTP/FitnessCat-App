@@ -22,6 +22,16 @@
         $hoyLima = \Illuminate\Support\Carbon::now(\App\Modules\Membresias\Services\PlanComercialService::ZONA_HORARIA_NEGOCIO)->toDateString();
         $listaContratos = method_exists($contratos, 'getCollection') ? $contratos->getCollection() : collect($contratos);
         $ofertasMapa = collect($ofertasPorModalidad);
+        $estadoPlan = match ($plan['estado'] ?? '') {
+            'prueba' => 'Periodo de prueba activo',
+            'vigente' => 'Suscripción activa',
+            'gracia' => 'Periodo de gracia',
+            'solo_lectura' => 'Solo lectura',
+            'suspendida' => 'Suscripción suspendida',
+            'pendiente' => 'Pendiente de inicio',
+            'cancelada' => 'Suscripción cancelada',
+            default => 'Sin vigencia',
+        };
     @endphp
 
     {{-- Resumen del plan vigente actual --}}
@@ -33,11 +43,16 @@
                 </p>
                 <p class="text-caption font-caption text-subtext-color">
                     Modalidad activa: {{ ucfirst($plan['modalidad'] ?? config('fitnesscat.modalidad')) }}
-                    · {{ ! empty($plan['en_prueba']) ? 'Periodo de prueba activo' : (! empty($plan['nivel']) ? 'Suscripción activa' : 'Crea un contrato o registra un periodo para activar funciones') }}
+                    · {{ $estadoPlan }}
+                    @if ($plan['expira_en'] ?? null)
+                        · Fin de cobertura {{ \Illuminate\Support\Carbon::parse($plan['expira_en'])->format('d/m/Y') }}
+                    @endif
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                @if (! empty($plan['en_prueba']))
+                @if (! empty($plan['modo_solo_lectura']) || ($plan['estado'] ?? '') === 'gracia')
+                    <x-ui.badge tono="ambar">{{ $estadoPlan }}</x-ui.badge>
+                @elseif (! empty($plan['en_prueba']))
                     <x-ui.badge tono="azul">Prueba activa</x-ui.badge>
                 @elseif (! empty($plan['nivel']))
                     <x-ui.badge tono="verde">{{ ucfirst($plan['nivel']) }}</x-ui.badge>
@@ -73,7 +88,13 @@
 
                     $ofertaActual = $periodoActivo?->oferta ?? $contrato->ofertaInicial;
 
-                    if ($contrato->fecha_cancelacion !== null) {
+                    if ($contrato->modalidad === 'nube' && ! empty($plan['modo_solo_lectura'])) {
+                        $badgeLabel = $estadoPlan;
+                        $badgeTono = 'rojo';
+                    } elseif ($contrato->modalidad === 'nube' && $plan['estado'] === 'gracia') {
+                        $badgeLabel = $estadoPlan;
+                        $badgeTono = 'ambar';
+                    } elseif ($contrato->fecha_cancelacion !== null && ! $periodoActivo) {
                         $badgeLabel = 'Cancelado';
                         $badgeTono = 'rojo';
                     } elseif ($periodoActivo !== null) {

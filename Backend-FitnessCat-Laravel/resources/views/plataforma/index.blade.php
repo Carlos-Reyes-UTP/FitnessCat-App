@@ -57,14 +57,25 @@
             </header>
             @foreach ($org->contratosServicio as $contrato)
                 @php
-                    $actual = $contrato->periodos->first(fn($p) => $p->fecha_inicio->toDateString() <= $hoy && $p->fin_exclusivo->toDateString() > $hoy);
+                    $actual = $contrato->periodos->filter(fn($p) => $p->fecha_inicio->toDateString() <= $hoy)->sortByDesc('fin_exclusivo')->first();
                     $licencia = $contrato->licenciaLocal;
                     $fin = $actual?->fin_exclusivo ?? $contrato->fin_prueba_exclusivo;
                 @endphp
                 <details class="rounded-lg bg-surface-low p-4">
                     <summary class="cursor-pointer font-body-bold">
                         #{{ $contrato->id }} · {{ ($actual?->oferta ?? $contrato->ofertaInicial)->nombre }}
-                        · {{ $actual ? 'Pagado' : 'Prueba' }} hasta {{ $fin->copy()->subDay()->format('d/m/Y') }}
+                        @if ($contrato->modalidad === 'nube' && $contrato->revisado_saas_en)
+                            · Última revisión {{ $contrato->revisado_saas_en->copy()->timezone('America/Lima')->format('d/m/Y H:i') }}
+                            · {{ ucfirst(str_replace('_', ' ', $contrato->estado_saas)) }}
+                            @if ($contrato->vigencia_saas_hasta)
+                                · Fin de cobertura {{ $contrato->vigencia_saas_hasta->format('d/m/Y') }}
+                            @endif
+                            @if ($contrato->aviso_saas && ! $org->suspendida_en && $contrato->vigencia_saas_hasta->toDateString() >= $hoy)
+                                <x-ui.badge tono="ambar">Vencimiento próximo</x-ui.badge>
+                            @endif
+                        @else
+                            · {{ $actual ? 'Pagado' : 'Prueba' }} hasta {{ $fin->copy()->subDay()->format('d/m/Y') }}
+                        @endif
                         {{ $contrato->fecha_cancelacion ? ' · Renovación cancelada' : '' }}
                     </summary>
                     @if ($contrato->fecha_cancelacion)

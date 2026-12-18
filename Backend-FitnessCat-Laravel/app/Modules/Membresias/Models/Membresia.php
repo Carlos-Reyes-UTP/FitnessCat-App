@@ -23,6 +23,8 @@ class Membresia extends Model
 
     public $timestamps = false;
 
+    protected $hidden = ['estado_vigencia', 'proximo_cambio'];
+
     protected $fillable = [
         'organizacion_id',
         'sede_id',
@@ -96,7 +98,41 @@ class Membresia extends Model
 
     public function pausada(string $dia): bool
     {
-        return $this->pausas->contains(fn ($p) => $p->fecha_inicio <= $dia && $p->fin_exclusivo > $dia);
+        return $this->vigenciaEn($dia)['estado_vigencia'] === 'pausada';
+    }
+
+    /** @return array{estado_vigencia:string, proximo_cambio:?string} */
+    public function vigenciaEn(string $dia): array
+    {
+        if ($this->cancelado_en !== null) {
+            return ['estado_vigencia' => 'cancelada', 'proximo_cambio' => null];
+        }
+        $inicio = $this->fecha_inicio->toDateString();
+        $fin = $this->fin_exclusivo->toDateString();
+        if ($dia < $inicio) {
+            return ['estado_vigencia' => 'programada', 'proximo_cambio' => $inicio];
+        }
+        if ($dia >= $fin) {
+            return ['estado_vigencia' => 'vencida', 'proximo_cambio' => null];
+        }
+
+        $siguiente = $fin;
+        foreach ($this->pausas as $pausa) {
+            if ($pausa->fecha_inicio <= $dia && $dia < $pausa->fin_exclusivo) {
+                return ['estado_vigencia' => 'pausada', 'proximo_cambio' => min($fin, $pausa->fin_exclusivo)];
+            }
+            if ($pausa->fecha_inicio > $dia) {
+                $siguiente = min($siguiente, $pausa->fecha_inicio);
+            }
+        }
+
+        return ['estado_vigencia' => 'vigente', 'proximo_cambio' => $siguiente];
+    }
+
+    /** @return array{estado_vigencia:string, proximo_cambio:?string} */
+    public function getVigenciaAttribute(): array
+    {
+        return $this->vigenciaEn(now('America/Lima')->toDateString());
     }
 
     public function pagos(): HasMany

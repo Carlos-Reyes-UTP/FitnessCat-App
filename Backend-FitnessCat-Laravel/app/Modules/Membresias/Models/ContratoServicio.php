@@ -4,7 +4,6 @@ namespace App\Modules\Membresias\Models;
 
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
-
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,6 +33,9 @@ class ContratoServicio extends Model
             'fin_prueba_exclusivo' => 'date:Y-m-d',
             'fecha_cancelacion' => 'date:Y-m-d',
             'fundador' => 'integer',
+            'vigencia_saas_hasta' => 'date:Y-m-d',
+            'aviso_saas' => 'boolean',
+            'revisado_saas_en' => 'datetime',
         ];
     }
 

@@ -2,11 +2,11 @@
 
 **Corte del 18 de diciembre de 2026 · Entorno local**
 
-Se completó el alcance local de las fases **0, 1, 2, 5 y 6**. Las fases **3 y 4** tienen un núcleo operativo con reglas comerciales pendientes. La **7** está por comenzar y la **8** requiere priorización con el gimnasio piloto.
+Se completó el alcance local de las fases **0, 1, 2, 5, 6 y 7**. Las fases **3 y 4** tienen un núcleo operativo con reglas comerciales pendientes. La limpieza diaria de 7B.5 queda en simulación a la espera de la revisión del equipo.
 
-**Próxima entrega recomendada — 7A.** Probar primero que una tarea programada se puede reintentar sin duplicar efectos. Mientras tanto, definir las reglas de las fases 3 y 4 que afectan a 7B. El equipo puede avanzar en 7A sin decidir aún precios ni renovaciones.
+**Próxima decisión — fase 8.** Priorizar una función con el gimnasio piloto. En paralelo queda revisar la [política de conservación propuesta](limpieza-temporales-7B5.md) antes de autorizar borrados.
 
-Este informe sigue la numeración del plan de producto. El [plan técnico de entregas](plan-fitnesscat-fases.md) contiene las rutas de la API, los casos de prueba y el historial por entrega. Este corte actualiza los pendientes históricos de invitaciones y revisión visual de caja.
+Este informe sigue la numeración del plan de producto. El [plan técnico de entregas](plan-fitnesscat-fases.md) contiene las rutas de la API, los casos de prueba y el historial por entrega.
 
 ## Alcance implementado
 
@@ -19,6 +19,8 @@ Este informe sigue la numeración del plan de producto. El [plan técnico de ent
 | 4 · Membresías y acceso | Parcial | Renovación anticipada, pausas, horarios, aforo y control de sesiones de socios. | Resolver fechas y saldos cuando se superponen contratos o pausas. |
 | 5 · Auditoría de caja | Completa con dos responsables | Arqueo ciego, motivo de diferencia, aprobación independiente y bitácora. | Mantener el control en gimnasios atendidos por una sola persona. |
 | 6 · Cuentas | Completa en local | Alta verificada, invitaciones, bajas, recuperación y revocación de sesiones. | Garantizar un único uso por enlace y comprobar la entrega fuera del entorno local. |
+| 7 · Automatizaciones | Validada en Local y Nube simulada | Colas, contratos SaaS, membresías, avisos de socios, alertas de caja y limpieza. | Mantener operativos el programador y el trabajador. Acordar envíos y retención para el piloto. |
+| 8 · Piloto | Sin iniciar | La primera candidata es una venta con pago mixto y devolución por medio. | Elegir el alcance con el gimnasio y conciliar cada medio con caja. |
 
 ### Fase 6 por entrega
 
@@ -30,7 +32,7 @@ Este informe sigue la numeración del plan de producto. El [plan técnico de ent
 | 6D · Contraseñas | El enlace de recuperación dura 60 minutos. Restablecer la contraseña revoca los accesos anteriores. Cambiarla desde el perfil conserva el acceso que inició el cambio. |
 | 6E · Propietario | El gimnasio se crea al confirmar correo y contraseña. El enlace dura 24 horas y se puede reenviar tras 60 segundos. La fecha de confirmación en Lima cuenta como día 1. Desde el día 15 la prueba deja de autorizar escrituras. |
 
-## Evidencia de la última validación local
+## Evidencia de la validación integral al cierre de 6E
 
 - **PostgreSQL.** Se ensayó la restauración y se aplicaron las ocho migraciones pendientes. Quedaron 12 de 12 aplicadas. Se preservaron los datos previos de 40 tablas y 328 filas. La comparación posterior cubrió las 47 tablas finales.
 - **Regresión.** Pasaron 149 pruebas PHP con 2 529 aserciones por modalidad, tanto en Local como en Nube simulada. También pasaron 12 pruebas JavaScript, la compilación con Vite, Pint y la revisión de diferencias.
@@ -55,14 +57,14 @@ Las dificultades son estimaciones de complejidad técnica y de negocio. El orden
 
 ### Fase 7 · Automatizaciones
 
-El [archivo de consola](../Backend-FitnessCat-Laravel/routes/console.php) conserva el ejemplo inicial. Las validaciones al operar ya protegen varios flujos. Falta ejecutar tareas cuando nadie abre la aplicación.
+El [archivo de consola](../Backend-FitnessCat-Laravel/routes/console.php) programa la revisión cada minuto. La [guía de operación](plan-fitnesscat-fases.md#operación-de-7a) explica el arranque y la consulta de fallos.
 
-#### 7A · Programador y colas · Dificultad media
+#### 7A · Programador y colas · Completada en local
 
-1. Crear una tarea de prueba sin efectos comerciales y programarla con Laravel. Documentar cómo arrancar el programador y el trabajador de colas en Local y Nube.
-2. Identificar cada ejecución por organización, tarea y periodo. Impedir que dos trabajadores procesen el mismo efecto a la vez.
-3. Registrar inicio, fin, resultado, intentos y último error. Establecer límites de reintento y recuperar periodos omitidos tras un apagado.
-4. Probar dos organizaciones, dos ejecuciones simultáneas, medianoche en Lima, fallo transitorio y reinicio tras un día sin servicio.
+1. La comprobación diaria cuenta las sedes existentes al ejecutar. No reconstruye el número histórico de sedes ni altera datos comerciales.
+2. Una clave única por organización, tarea y día de Lima evita duplicados. El trabajador bloquea la fila y confirma el resultado junto con la operación en PostgreSQL.
+3. El historial conserva inicio, fin, resultado, intentos y clase del último error. Los trabajos pendientes persisten al apagar el equipo.
+4. Se comprobaron dos programadores y dos trabajadores en paralelo, el cambio de día, una interrupción de 35 días, fallos al encolar, reintentos y agotamiento de intentos. La migración 13 se revirtió y reaplicó en la base aislada. En la base local las tres organizaciones terminaron en un intento cada una.
 
 **Cierre de 7A.** Cada organización obtiene un solo resultado por periodo. Se puede consultar el último resultado, distinguir fallos pendientes y recuperar el trabajo atrasado sin repetir lo ya completado.
 
@@ -70,11 +72,28 @@ El [archivo de consola](../Backend-FitnessCat-Laravel/routes/console.php) conser
 
 | Orden | Entrega | Riesgo y prueba de aceptación |
 |---|---|---|
-| 1 | Contratos del software | Releer pagos y vigencia antes de actuar. Un pago reciente debe impedir una suspensión incorrecta. Depende de las reglas de la fase 3. |
-| 2 | Membresías | Reutilizar las reglas de la fase 4. Una renovación futura o una pausa debe respetarse al cambiar de día. |
-| 3 | Avisos | Definir destinatarios, canales y frecuencia. Evaluar de 10 a 15 días de inactividad como umbral configurable. Simular una caída del correo y comprobar que el reintento no repite avisos ya entregados. |
-| 4 | Turnos abiertos | Definir el tiempo de alerta y el responsable. Avisar una sola vez por periodo sin cerrar el turno ni inventar un conteo. |
-| 5 | Limpieza | Aprobar plazos de conservación para invitaciones, registros pendientes y solicitudes repetidas. Previsualizar qué se eliminaría y comprobar en una copia que cierres y bitácora se conservan. |
+| 1 | Contratos del software, completada | La revisión de Nube comprueba los pagos bajo bloqueo y conserva la suspensión manual. La administración muestra la última revisión y la cobertura. Quedan pendientes los correos comerciales al propietario. |
+| 2 | Membresías, completada | La revisión aplica inicios, retornos y vencimientos según la fecha de Lima. Se comprobó que un trabajo atrasado respeta las cancelaciones y renovaciones, conserva las sesiones consumidas y no amplía dos veces el periodo. |
+| 3 | Avisos de socios, completada en simulación | Correo de vencimiento o inactividad con historial en la ficha del socio. Se probó una interrupción y el reintento individual. Queda validar SMTP real con un destinatario autorizado antes de habilitar el piloto. |
+| 4 | Turnos abiertos, completada | Una alerta interna por turno tras 12 horas abierto y 60 minutos sin operaciones. Ambos umbrales son configurables. Solo el responsable o los supervisores con alcance pueden verla. El conteo físico y el cierre siguen a cargo del cajero. |
+| 5 | Limpieza, implementada en simulación | Se validó el borrado en la base aislada y se comprobó la conservación de cierres y bitácora. Falta acordar los plazos definitivos. |
+
+#### Validación integral de la fase 7 · 18 de diciembre de 2026
+
+En cada modalidad pasaron las **188 pruebas PHP con 3.237 aserciones**. El total incluye las 39 pruebas específicas de la fase 7 con 708 aserciones. También pasaron las 16 pruebas JavaScript, Vite y Pint.
+
+Se ejecutaron dos ciclos con el trabajador de PostgreSQL en la base aislada. Una membresía venció y quedó excluida de los avisos. Otro socio recibió un único aviso simulado. Se registró una alerta de caja y el enlace de recuperación caducado siguió presente tras la simulación. La cola terminó vacía. El contrato SaaS se revisó únicamente en Nube simulada.
+
+La base de trabajo tenía 18 migraciones aplicadas, cero tareas pendientes y cero trabajos fallidos al consultar el estado. Los avisos de socios y la limpieza continúan en simulación.
+
+#### Pendientes para el piloto
+
+| Decisión | Cómo comprobarla |
+|---|---|
+| Operación en servidor | Supervisar programador y trabajador, reiniciarlos y comprobar que se recuperan periodos sin duplicados. |
+| Correo de socios y propietarios | Validar SMTP con un destinatario autorizado y acordar umbrales de avisos. Los avisos comerciales al propietario siguen siendo internos. Falta decidir si se enviarán por correo e implementar ese canal si se aprueba. |
+| Turnos de caja | Confirmar con el gimnasio que 12 horas de apertura y 60 minutos de inactividad se ajustan a sus horarios. |
+| Retención | Revisar conteos, aprobar plazos y comprobar un respaldo restaurable antes de habilitar borrados. |
 
 ### Fase 8 · Funciones para el piloto
 
@@ -92,7 +111,7 @@ Elegir una función por entrega según frecuencia de uso, coste y dependencia de
 
 ## Cómo retomar el desarrollo
 
-1. Empezar por 7A y registrar las decisiones comerciales pendientes antes de activar 7B.
+1. Registrar las decisiones comerciales pendientes antes de activar cada automatización. Para envíos externos, añadir deduplicación por destinatario y evento. La transacción local no puede deshacer un correo ya enviado.
 2. Confirmar que PHPUnit apunta a una base aislada. El archivo `phpunit.xml` por sí solo no cambia la base. En el equipo actual PHP CLI requiere cargar Sodium para las pruebas de licencias.
 3. Por cada entrega, comprobar Local y Nube simulada, pruebas JavaScript y compilación cuando corresponda. Ensayar migraciones y reversión en una copia desechable.
 4. Registrar resultados, límites conocidos y decisiones antes de pasar a la siguiente entrega. Mantener credenciales, archivos de entorno y respaldos fuera del repositorio.

@@ -7,6 +7,7 @@ use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\PuntoVenta;
 use App\Modules\Ventas\Models\TurnoCaja;
 use App\Modules\Ventas\Services\TurnoCajaService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,6 +16,21 @@ use Illuminate\View\View;
 class TurnoCajaWebController extends Controller
 {
     public function __construct(private TurnoCajaService $servicio) {}
+
+    public function alertas(Request $request): JsonResponse
+    {
+        $actor = $request->attributes->get('personal_actual');
+        $consulta = TurnoCaja::visibles($actor)->conAlertaActiva()
+            ->where('organizacion_id', $actor->organizacion_id);
+        $this->aplicarFiltroSedesPermitidas($request, $consulta);
+
+        return response()->json([
+            'organizacion' => $actor->organizacion_id,
+            'turnos' => $consulta->get(['id', 'alertado_en'])->mapWithKeys(fn (TurnoCaja $turno): array => [
+                $turno->id => $turno->alertado_en->timezone('America/Lima')->format('d/m/Y H:i'),
+            ]),
+        ])->header('Cache-Control', 'private, no-store');
+    }
 
     public function index(Request $request): View
     {
@@ -40,6 +56,7 @@ class TurnoCajaWebController extends Controller
             ->where('organizacion_id', $organizacionId)
             ->whereNull('cerrado_en')
             ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+            ->orderByRaw('alertado_en asc nulls last')
             ->orderByDesc('abierto_en')
             ->get();
 

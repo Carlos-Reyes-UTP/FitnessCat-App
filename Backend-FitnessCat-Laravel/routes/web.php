@@ -218,6 +218,7 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
         Route::post('/caja/{id}/aprobar', [OperacionesCajaController::class, 'aprobar'])->middleware('permiso:ingresos.ver')->name('caja.aprobar');
         Route::get('/auditoria', [OperacionesCajaController::class, 'auditoria'])->middleware('permiso:ingresos.ver')->name('caja.auditoria');
         Route::get('/caja', [TurnoCajaWebController::class, 'index'])->name('caja.index');
+        Route::get('/caja/alertas', [TurnoCajaWebController::class, 'alertas'])->name('caja.alertas');
         Route::post('/caja/abrir', [TurnoCajaWebController::class, 'abrir'])
             ->middleware('permiso:caja.operar')
             ->name('caja.abrir');

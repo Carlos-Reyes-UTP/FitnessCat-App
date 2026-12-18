@@ -35,6 +35,7 @@ class TurnoCaja extends Model
     {
         return [
             'abierto_en' => 'datetime',
+            'alertado_en' => 'datetime',
             'apertura_centimos' => 'integer',
             'cerrado_en' => 'datetime',
             'conteo_centimos' => 'integer',
@@ -84,6 +85,11 @@ class TurnoCaja extends Model
     public function aprobacion(): HasOne
     {
         return $this->hasOne(AprobacionCaja::class, 'turno_caja_id');
+    }
+
+    public function scopeConAlertaActiva(Builder $query): void
+    {
+        $query->whereNull('cerrado_en')->whereNotNull('alertado_en');
     }
 
     public function scopeVisibles(Builder $query, Personal $actor): void

@@ -177,27 +177,48 @@ class LicenciaLocalService
         if (! $contrato) {
             return array_replace($base, ['modo_solo_lectura' => true]);
         }
+
+        return array_replace($base, $this->estadoContrato($contrato, $hoy, $esLocal));
+    }
+
+    /**
+     * @return array{estado:string, modo_solo_lectura:bool, expira_en:?string, aviso_vencimiento_proximo:bool, modalidad?:string, dias_restantes?:int, nivel?:string, funciones?:list<string>}
+     */
+    public function estadoContrato(ContratoServicio $contrato, string $hoy, bool $esLocal): array
+    {
         $periodo = $esLocal ? null : $contrato->periodos->filter(fn ($p) => $p->fecha_inicio->toDateString() <= $hoy)->sortByDesc('fin_exclusivo')->first();
         $cancelado = $contrato->fecha_cancelacion && $contrato->fecha_cancelacion->toDateString() <= $hoy;
         $fin = $periodo?->fin_exclusivo ?? $contrato->fin_prueba_exclusivo;
         $oferta = $periodo?->oferta ?? $contrato->ofertaInicial;
-        $dias = (int) Carbon::parse($hoy)->diffInDays($fin->copy()->subDay(), false);
         $estado = $periodo ? 'vigente' : 'prueba';
         if (! $periodo && ($cancelado || $contrato->inicio_prueba->toDateString() > $hoy)) {
-            return array_replace($base, ['estado' => $cancelado ? 'cancelada' : 'pendiente', 'modo_solo_lectura' => true]);
+            return ['estado' => $cancelado ? 'cancelada' : 'pendiente', 'modo_solo_lectura' => true,
+                'expira_en' => null, 'aviso_vencimiento_proximo' => false];
         }
+        // Las renovaciones sin interrupción extienden la cobertura, pero no adelantan el cambio de oferta.
+        if (! $esLocal && $fin->toDateString() > $hoy) {
+            foreach ($contrato->periodos->sortBy('fecha_inicio') as $futuro) {
+                if ($futuro->fecha_inicio->greaterThan($fin)) {
+                    break;
+                }
+                if ($futuro->fecha_inicio->toDateString() > $hoy && $futuro->fin_exclusivo->greaterThan($fin)) {
+                    $fin = $futuro->fin_exclusivo;
+                }
+            }
+        }
+        $dias = (int) Carbon::parse($hoy)->diffInDays($fin->copy()->subDay(), false);
         if ($dias < 0) {
             $gracia = $periodo && ! $cancelado ? config('fitnesscat.gracia_dias') : 0;
             $estado = $esLocal ? 'vencida' : (-$dias <= $gracia ? 'gracia' : (-$dias <= $gracia + config('fitnesscat.lectura_dias') ? 'solo_lectura' : 'suspendida'));
         }
 
-        return array_replace($base, [
+        return [
             'modalidad' => $contrato->modalidad,
             'estado' => $estado, 'modo_solo_lectura' => $dias < 0 && $estado !== 'gracia',
             'expira_en' => $fin->copy()->subDay()->toDateString(), 'dias_restantes' => $dias,
-            'aviso_vencimiento_proximo' => $dias >= 0 && $dias <= $umbralDias,
+            'aviso_vencimiento_proximo' => $dias >= 0 && $dias <= config('fitnesscat.aviso_vencimiento_dias', 7),
             'nivel' => $oferta->nivel, 'funciones' => $estado === 'suspendida' ? [] : $oferta->funciones->pluck('funcion')->all(),
-        ]);
+        ];
     }
 
     private function validarInstalacion(Organizacion $org, array $payload): void

@@ -61,7 +61,7 @@ class PlataformaController extends Controller
     public function renovar(Organizacion $organizacion, int $contrato): RedirectResponse
     {
         $actual = $this->servicio->obtenerContrato($organizacion->id, $contrato);
-        $actual->update(['fecha_cancelacion' => null]);
+        $this->servicio->habilitarRenovacion($actual);
 
         return back()->with('exito', 'Renovación habilitada. Se conservan los periodos y la fecha original de prueba.');
     }

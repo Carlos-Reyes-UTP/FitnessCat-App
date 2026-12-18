@@ -37,6 +37,8 @@ class MembresiaWebController extends Controller
         } elseif ($estado === 'por_vencer') {
             $limite = Carbon::parse($hoy)->addDays(7)->toDateString();
             $query->whereNull('cancelado_en')->where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy)->sinPausa($hoy)->where('fin_exclusivo', '<=', $limite);
+        } elseif ($estado === 'programadas') {
+            $query->whereNull('cancelado_en')->where('fecha_inicio', '>', $hoy);
         } elseif ($estado === 'pausadas') {
             $query->whereNull('cancelado_en')->whereHas('pausas', fn ($q) => $q->where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy));
         } elseif ($estado === 'vencidas') {
@@ -86,6 +88,6 @@ class MembresiaWebController extends Controller
         $datos = $request->validate(['dias' => ['required', 'integer', 'min:1', 'max:3650'], 'motivo' => ['required', 'string', 'max:255']]);
         $m = $servicio->pausar($request->attributes->get('personal_actual'), $id, $datos);
 
-        return back()->with('exito','Pausa registrada. Se amplió la vigencia de la membresía.');
+        return back()->with('exito', 'Pausa registrada. Se amplió la vigencia de la membresía.');
     }
 }

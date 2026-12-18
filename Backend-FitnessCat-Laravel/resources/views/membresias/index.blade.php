@@ -19,7 +19,7 @@
     {{-- Filtros por vigencia --}}
     <div class="flex w-full flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-            @foreach (['vigentes' => 'Vigentes', 'por_vencer' => 'Por vencer (7d)', 'pausadas' => 'Pausadas', 'vencidas' => 'Vencidas', 'canceladas' => 'Canceladas', 'todas' => 'Todas'] as $k => $lbl)
+            @foreach (['vigentes' => 'Vigentes', 'por_vencer' => 'Por vencer (7d)', 'pausadas' => 'Pausadas', 'programadas' => 'Programadas', 'vencidas' => 'Vencidas', 'canceladas' => 'Canceladas', 'todas' => 'Todas'] as $k => $lbl)
                 <a href="{{ route('membresias.index', array_merge($filtros, ['estado' => $k])) }}"
                    @class([
                        'rounded-pill px-4 py-1.5 text-caption font-caption transition',
@@ -43,9 +43,9 @@
     <div class="w-full space-y-1.5 rounded-card bg-surface-lowest p-3.5">
         @forelse ($membresias as $m)
             @php
-                $inicioStr = $m->fecha_inicio->toDateString();
-                $finStr = $m->fin_exclusivo->toDateString();
-                $esVigente = $m->cancelado_en === null && $inicioStr <= $hoy && $finStr > $hoy;
+                $vigencia = $m->vigenciaEn($hoy);
+                $estado = $vigencia['estado_vigencia'];
+                $esVigente = $estado === 'vigente';
                 $inicioFmt = \Illuminate\Support\Carbon::parse($m->fecha_inicio)->format('d/m/Y');
                 $finDate = \Illuminate\Support\Carbon::parse($m->fin_exclusivo)->subDay();
                 $finFmt = $finDate->format('d/m/Y');
@@ -76,16 +76,17 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2.5">
+                    <div class="flex flex-wrap items-center justify-end gap-2.5">
                         <x-ui.money :centimos="(int) $m->precio_centimos" class="text-body-bold font-body-bold text-default-font" />
 
                         @if ($m->cancelado_en !== null)
                             <x-ui.badge tono="rojo">Cancelada</x-ui.badge>
-                        @elseif ($esVigente && $m->pausada($hoy))
+                        @elseif ($estado === 'pausada')
                             <x-ui.badge tono="ambar">Pausada</x-ui.badge>
+                            <span class="text-caption text-subtext-color">Retorno {{ \Illuminate\Support\Carbon::parse($vigencia['proximo_cambio'])->format('d/m/Y') }}</span>
                         @elseif ($esVigente)
                             <x-ui.badge tono="verde">Vigente</x-ui.badge>
-                        @elseif ($inicioStr > $hoy)
+                        @elseif ($estado === 'programada')
                             <x-ui.badge tono="azul">Programada</x-ui.badge>
                         @else
                             <x-ui.badge tono="gris">Vencida</x-ui.badge>
@@ -107,7 +108,7 @@
                         <div class="rounded-2xl bg-surface-lowest p-3.5">
                             <p class="text-label-medium font-label-medium uppercase text-subtext-color">Vigencia</p>
                             <p class="mt-1 font-mono text-caption text-default-font">{{ $inicioFmt }} al {{ $finFmt }}</p>
-                            @if ($esVigente && !$m->pausada($hoy))
+                            @if ($esVigente)
                                 <p class="mt-0.5 text-caption font-caption text-success-text">{{ $diasRestantes }} días disponibles</p>
                             @endif
                         </div>
@@ -135,7 +136,7 @@
                                 Ver socio
                             </a>
                             @permiso('membresias.renovar')
-                                @if ($esVigente && !$m->pausada($hoy))
+                                @if ($esVigente)
                                     <details class="text-caption">
                                         <summary class="cursor-pointer font-body-bold">Pausar membresía</summary>
                                         <form method="POST" action="{{ route('membresias.pausar', $m->id) }}" class="mt-3 space-y-2">

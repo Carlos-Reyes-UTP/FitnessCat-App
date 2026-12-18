@@ -9,6 +9,17 @@ use Illuminate\Validation\ValidationException;
 
 class Idempotencia
 {
+    /** @var array<string,string> Operaciones cuyo resultado conserva una clave única por organización. */
+    public const RESULTADOS = [
+        'venta' => 'ventas',
+        'cobro' => 'pagos',
+        'devolucion' => 'devoluciones',
+        'caja.movimiento' => 'movimientos_caja',
+        'acceso.registrar' => 'registros_acceso',
+        'membresia.alta' => 'membresias',
+        'movimiento' => 'movimientos_inventario',
+    ];
+
     /**
      * The reservation and business operation commit together. A concurrent retry waits
      * on the unique reservation and then reads its completed result.
@@ -31,11 +42,15 @@ class Idempotencia
                 'personal_id' => $personalId, 'huella' => $huella, 'creado_en' => now(),
             ]);
             $solicitud = DB::table('solicitudes_idempotentes')->where($scope)->lockForUpdate()->first();
-            if ($solicitud->personal_id !== $personalId || ! hash_equals($solicitud->huella, $huella)) {
+            if (! $solicitud || $solicitud->personal_id !== $personalId || ! hash_equals($solicitud->huella, $huella)) {
                 throw ValidationException::withMessages(['clave_solicitud' => 'Esta solicitud ya se utilizó con otros datos. Recarga el formulario para iniciar una nueva operación.']);
             }
             if ($solicitud->resultado_id !== null) {
                 return [(int) $solicitud->resultado_id, false];
+            }
+            $tabla = self::RESULTADOS[$operacion] ?? null;
+            if ($tabla && DB::table($tabla)->where('organizacion_id', $organizacionId)->where('clave_solicitud', $clave)->exists()) {
+                throw ValidationException::withMessages(['clave_solicitud' => 'Esta clave corresponde a una operación anterior. Comprueba su resultado antes de repetirla.']);
             }
             $id = $accion($clave);
             DB::table('solicitudes_idempotentes')->where($scope)->update(['resultado_id' => $id]);

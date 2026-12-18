@@ -76,7 +76,7 @@
 @endsection
 
 @section('contenido')
-    <x-ui.tabs :tabs="['resumen' => 'Resumen y Carnet QR', 'membresias' => 'Historial de membresías', 'accesos' => 'Historial de accesos']" class="w-full">
+    <x-ui.tabs :tabs="['resumen' => 'Resumen y Carnet QR', 'membresias' => 'Historial de membresías', 'accesos' => 'Historial de accesos', 'avisos' => 'Avisos']" class="w-full">
         {{-- Pestaña 1: Superficie única de detalle + Credencial QR equilibrada --}}
         <div x-show="tab === 'resumen'" class="grid items-stretch gap-5 lg:grid-cols-12">
             {{-- Columna izquierda: 3 bandas separadas por divisores sutiles (sin tarjetas anidadas) --}}
@@ -271,6 +271,38 @@
                     @endforeach
                 </ul>
             @endif
+        </div>
+        <div x-show="tab === 'avisos'" x-cloak class="space-y-3">
+            <p class="text-caption text-subtext-color">
+                Últimos 20 avisos por correo · Hora de Lima
+                @if (! config('fitnesscat.avisos_socios_enviar'))
+                    · Simulación activa. Los mensajes se generan sin enviarlos al socio.
+                @endif
+            </p>
+            @if (! $socio->correo)
+                <p class="text-caption text-alert-text">Falta registrar el correo del socio.</p>
+            @endif
+            <ul class="overflow-hidden rounded-card bg-surface-lowest divide-y divide-surface-high/60">
+                @forelse ($avisos as $aviso)
+                    <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                        <div>
+                            <p class="text-body-bold font-body-bold text-default-font">
+                                {{ $aviso->tipo === 'vencimiento' ? 'Vencimiento de membresía' : 'Inactividad' }}
+                            </p>
+                            <p class="text-caption text-subtext-color">
+                                {{ \Illuminate\Support\Carbon::parse($aviso->actualizado_en, 'UTC')->timezone('America/Lima')->format('d/m/Y H:i') }}
+                                · {{ $aviso->intentos }} {{ $aviso->intentos === 1 ? 'intento' : 'intentos' }}
+                                @if ($aviso->simulacion) · Simulación @endif
+                            </p>
+                        </div>
+                        <x-ui.badge :tono="match ($aviso->estado) {
+                            'enviado' => 'verde', 'fallido' => 'rojo', 'simulado' => 'azul', 'omitido' => 'gris', default => 'ambar',
+                        }">{{ ucfirst($aviso->estado) }}</x-ui.badge>
+                    </li>
+                @empty
+                    <li class="p-5 text-caption text-subtext-color">Todavía no hay avisos para este socio.</li>
+                @endforelse
+            </ul>
         </div>
     </x-ui.tabs>
 @endsection
