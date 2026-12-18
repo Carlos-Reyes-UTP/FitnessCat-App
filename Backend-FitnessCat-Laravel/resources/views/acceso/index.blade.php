@@ -17,7 +17,9 @@
 
     {{-- Resultado grande PERMITIDO / RECHAZADO --}}
     @if ($ultimo)
-        @if ($ultimo['resultado'] === 'permitido')
+        @if ($ultimo['resultado'] === 'salida')
+            <p role="status" class="rounded-card bg-success-bg p-4 text-success-text">Salida registrada · {{ $ultimo['socio'] }} · {{ $ultimo['sede'] }}</p>
+        @elseif ($ultimo['resultado'] === 'permitido')
             <div class="card-enter flex w-full items-center justify-between gap-4 rounded-card bg-success-bg px-7 py-6 text-success-text mobile:flex-col mobile:items-start">
                 <div class="flex items-center gap-4">
                     <span class="grid size-14 shrink-0 place-items-center rounded-pill bg-surface-lowest text-success-text">
@@ -129,9 +131,14 @@
                  }
              }"
              x-on:beforeunload.window="detenerCamara()">
-            <x-ui.card titulo="Registrar ingreso" subtitulo="Escanea el carnet QR o escribe el número/nombre del socio">
+            <x-ui.card titulo="Registrar entrada o salida" subtitulo="Escanea el carnet QR o escribe el número/nombre del socio">
                 <form x-ref="formAcceso" method="POST" action="{{ route('acceso.registrar') }}" class="space-y-4">
                     @csrf
+                    <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
+                    <div class="flex gap-4 text-body-bold">
+                        <label><input type="radio" name="tipo" value="entrada" checked> Entrada</label>
+                        <label><input type="radio" name="tipo" value="salida"> Salida</label>
+                    </div>
                     @if ($sedes->count() > 1)
                         <x-ui.select name="sede_id" label="Sede de ingreso" :value="$sedeActivaId" required>
                             @foreach ($sedes as $s)
@@ -175,7 +182,7 @@
                         </button>
 
                         <x-ui.button type="submit" class="w-full py-3">
-                            <span>Validar ingreso</span>
+                            <span>Registrar acceso</span>
                         </x-ui.button>
                     </div>
                 </form>
@@ -184,6 +191,13 @@
 
         {{-- Últimos accesos de hoy --}}
         <div class="col-span-7 mobile:col-span-1">
+            <div class="mb-4 rounded-card bg-surface-lowest p-4">
+                <p class="font-body-bold">Aforo de hoy · {{ $aforo['total'] }} presentes</p>
+                @foreach ($sedes as $s)
+                    <p class="text-caption">{{ $s->nombre }} · {{ $aforo['sedes'][$s->id] ?? 0 }}</p>
+                @endforeach
+                <p class="text-caption text-subtext-color">Entradas sin salida desde medianoche, hora de Lima.</p>
+            </div>
             <x-ui.card titulo="Últimos ingresos de hoy" subtitulo="Actualizado tras cada validación">
                 @forelse ($recientes as $a)
                     <div class="mb-2 flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3 last:mb-0">
@@ -192,12 +206,15 @@
                                 {{ $a->socio?->nombre_completo }} (N° {{ $a->socio?->numero_socio }})
                             </p>
                             <p class="text-caption font-caption text-subtext-color">
-                                {{ $a->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('H:i') }}
+                                {{ $a->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('H:i') }}
                                 @if ($a->motivo) · {{ $a->motivo }} @endif
                             </p>
                         </div>
                         @if ($a->resultado === 'permitido')
                             <x-ui.badge tono="verde">Permitido</x-ui.badge>
+                            @if ($a->salida_en)
+                                <span class="text-caption">Salida {{ $a->salida_en->copy()->timezone('America/Lima')->format('H:i') }}</span>
+                            @endif
                         @else
                             <x-ui.badge tono="rojo">Rechazado</x-ui.badge>
                         @endif

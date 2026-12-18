@@ -140,6 +140,9 @@ Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function 
             Route::patch('/membresias/{id}/cancelar', [MembresiaWebController::class, 'cancelar'])
                 ->middleware('permiso:membresias.renovar')
                 ->name('membresias.cancelar');
+            Route::post('/membresias/{id}/pausas', [MembresiaWebController::class, 'pausar'])
+                ->middleware('permiso:membresias.renovar')
+                ->name('membresias.pausar');
         });
     });
 

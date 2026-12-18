@@ -57,12 +57,14 @@ class DashboardService
         $membresiasVigentes = Membresia::where('organizacion_id', $organizacionId)
             ->whereNull('cancelado_en')
             ->where('fecha_inicio', '<=', $hoy)
-            ->where('fin_exclusivo', '>', $hoy)
+            ->where('fin_exclusivo', '>', $hoy)->sinPausa($hoy)
             ->tap($filtrarSede)
             ->count();
 
         $accesosHoy = RegistroAcceso::where('organizacion_id', $organizacionId)
-            ->whereDate('ocurrido_en', $hoy)
+            ->where('ocurrido_en', '>=', Carbon::parse($hoy, 'America/Lima')->utc())
+            ->where('ocurrido_en', '<', Carbon::parse($hoy, 'America/Lima')->addDay()->utc())
+            ->when($personalActual->sedeIdsConPermiso('accesos.registrar') !== null, fn ($q) => $q->whereIn('sede_id', $personalActual->sedeIdsConPermiso('accesos.registrar')))
             ->tap($filtrarSede)
             ->selectRaw("count(*) filter (where resultado = 'permitido') as permitidos, count(*) filter (where resultado = 'rechazado') as rechazados")
             ->first();
@@ -134,7 +136,7 @@ class DashboardService
             ->where('organizacion_id', $organizacionId)
             ->whereNull('cancelado_en')
             ->where('fecha_inicio', '<=', $hoy)
-            ->where('fin_exclusivo', '>', $hoy)
+            ->where('fin_exclusivo', '>', $hoy)->sinPausa($hoy)
             ->where('fin_exclusivo', '<=', $hasta7Dias)
             ->tap($filtrarSede)
             ->orderBy('fin_exclusivo')
@@ -144,6 +146,7 @@ class DashboardService
         $accesosRecientes = RegistroAcceso::with(['socio', 'sede'])
             ->where('organizacion_id', $organizacionId)
             ->tap($filtrarSede)
+            ->when($personalActual->sedeIdsConPermiso('accesos.registrar') !== null, fn ($q) => $q->whereIn('sede_id', $personalActual->sedeIdsConPermiso('accesos.registrar')))
             ->orderByDesc('ocurrido_en')
             ->limit(8)
             ->get();

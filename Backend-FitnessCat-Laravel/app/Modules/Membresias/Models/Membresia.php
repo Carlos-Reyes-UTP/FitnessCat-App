@@ -2,13 +2,14 @@
 
 namespace App\Modules\Membresias\Models;
 
-use App\Modules\Personal\Models\Personal;
+use App\Models\Concerns\PerteneceAOrganizacion;
+use App\Modules\Acceso\Models\RegistroAcceso;
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
+use App\Modules\Personal\Models\Personal;
 use App\Modules\Socios\Models\Socio;
 use App\Modules\Ventas\Models\Pago;
-
-use App\Models\Concerns\PerteneceAOrganizacion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -30,7 +31,7 @@ class Membresia extends Model
         'personal_id',
         'fecha_inicio',
         'fin_exclusivo',
-        'precio_centimos',
+        'precio_centimos', 'sesiones', 'hora_inicio', 'hora_fin',
         'cancelado_en',
         'registrado_en',
         'clave_solicitud',
@@ -76,6 +77,26 @@ class Membresia extends Model
     {
         return $this->belongsToMany(Sede::class, 'membresias_sedes', 'membresia_id', 'sede_id')
             ->withPivot(['id', 'organizacion_id']);
+    }
+
+    public function entradas(): HasMany
+    {
+        return $this->hasMany(RegistroAcceso::class, 'membresia_id')->where('resultado', 'permitido');
+    }
+
+    public function scopeSinPausa(Builder $query, string $dia): void
+    {
+        $query->whereDoesntHave('pausas', fn ($q) => $q->where('fecha_inicio', '<=', $dia)->where('fin_exclusivo', '>', $dia));
+    }
+
+    public function pausas(): HasMany
+    {
+        return $this->hasMany(PausaMembresia::class, 'membresia_id');
+    }
+
+    public function pausada(string $dia): bool
+    {
+        return $this->pausas->contains(fn ($p) => $p->fecha_inicio <= $dia && $p->fin_exclusivo > $dia);
     }
 
     public function pagos(): HasMany

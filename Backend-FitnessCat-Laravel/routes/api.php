@@ -127,9 +127,13 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
         ->middleware(['permiso:membresias.renovar,membresias.cobrar,socios.asignados', 'funcion:membresias']);
     Route::patch('/membresias/{id}/cancelar', [MembresiaController::class, 'cancelar'])
         ->middleware(['permiso:membresias.renovar', 'funcion:membresias']);
+    Route::post('/membresias/{id}/pausas', [MembresiaController::class, 'pausar'])
+        ->middleware(['permiso:membresias.renovar', 'funcion:membresias']);
 
     // Control de acceso
     Route::get('/accesos', [AccesoController::class, 'index'])
+        ->middleware(['permiso:accesos.registrar', 'funcion:acceso']);
+    Route::get('/accesos/aforo', [AccesoController::class, 'aforo'])
         ->middleware(['permiso:accesos.registrar', 'funcion:acceso']);
     Route::post('/accesos/registrar', [AccesoController::class, 'registrar'])
         ->middleware(['permiso:accesos.registrar', 'funcion:acceso']);

@@ -96,7 +96,7 @@
             <ul class="w-full overflow-hidden rounded-card bg-surface-lowest divide-y divide-surface-high/60">
                 @foreach ($socios as $socio)
                     @php
-                        $membresiaActiva = $socio->membresias->first(fn ($m) => $m->cancelado_en === null && $m->fecha_inicio->toDateString() <= $hoy && $m->fin_exclusivo->toDateString() > $hoy);
+                        $membresiaActiva = $socio->membresias->first(fn ($m) => $m->cancelado_en === null && $m->fecha_inicio->toDateString() <= $hoy && $m->fin_exclusivo->toDateString() > $hoy && !$m->pausada($hoy));
                         $partes = preg_split('/\s+/', trim($socio->nombre_completo)) ?: [];
                         $iniciales = strtoupper(mb_substr($partes[0] ?? '?', 0, 1).mb_substr($partes[1] ?? '', 0, 1));
                         $datosSocio = [
@@ -326,6 +326,7 @@
 
                 <form method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
                     @csrf
+                    <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
                     <input type="hidden" name="socio_id" :value="socio?.id">
                     <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
 

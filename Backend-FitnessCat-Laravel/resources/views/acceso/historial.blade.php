@@ -44,7 +44,7 @@
 
         @forelse ($registros as $a)
             <tr>
-                <td class="px-6 py-4 font-mono text-caption text-default-font">{{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('d/m/Y H:i') }}</td>
+                <td class="px-6 py-4 font-mono text-caption text-default-font">{{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('d/m/Y H:i') }}</td>
                 <td class="px-6 py-4">
                     <span class="text-body-bold font-body-bold text-default-font">{{ $a->socio?->nombre_completo }}</span>
                     <span class="block font-mono text-caption text-subtext-color">N° {{ $a->socio?->numero_socio }}</span>
@@ -53,6 +53,9 @@
                 <td class="px-6 py-4">
                     @if ($a->resultado === 'permitido')
                         <x-ui.badge tono="verde">Permitido</x-ui.badge>
+                            @if ($a->salida_en)
+                                <span class="text-caption">Salida {{ $a->salida_en->copy()->timezone('America/Lima')->format('H:i') }}</span>
+                            @endif
                     @else
                         <x-ui.badge tono="rojo">Rechazado</x-ui.badge>
                     @endif

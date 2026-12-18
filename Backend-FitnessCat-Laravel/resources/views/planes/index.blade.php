@@ -70,7 +70,8 @@
                                 <x-ui.input name="duracion" label="Duración" type="number" min="1" :value="$plan->duracion" required />
                                 <x-ui.select name="unidad" label="Unidad" :value="$plan->unidad" :options="['dia' => 'Días', 'mes' => 'Meses']" required />
                             </div>
-                            <x-ui.input name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0"
+                            @include('planes.condiciones', ['tarifa' => $plan])
+                <x-ui.input name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0"
                                         :value="number_format($plan->precio_centimos / 100, 2, '.', '')" required />
                             <div class="flex justify-end gap-2 pt-2">
                                 <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'editar-plan-{{ $plan->id }}')">Cancelar</x-ui.button>
@@ -98,6 +99,7 @@
                     <x-ui.input name="duracion" label="Duración" type="number" min="1" value="1" required />
                     <x-ui.select name="unidad" label="Unidad" value="mes" :options="['dia' => 'Días', 'mes' => 'Meses']" required />
                 </div>
+                @include('planes.condiciones', ['tarifa' => null])
                 <x-ui.input name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0" placeholder="80.00" required />
                 <div class="flex justify-end gap-2 pt-2">
                     <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'nuevo-plan')">Cancelar</x-ui.button>

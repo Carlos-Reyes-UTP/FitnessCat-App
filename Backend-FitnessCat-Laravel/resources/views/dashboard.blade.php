@@ -208,7 +208,7 @@
                             </span>
                             <span class="text-caption font-caption text-subtext-color">
                                 {{ $a->resultado === 'rechazado' ? 'Motivo: '.($a->motivo ?? 'Rechazado').' · ' : '' }}
-                                {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('H:i') }}
+                                {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('H:i') }}
                             </span>
                         </div>
                         @if ($a->resultado === 'permitido')
@@ -323,7 +323,7 @@
                     <div class="flex w-full items-center justify-between rounded-2xl bg-surface-low px-4 py-3.5">
                         <div class="flex flex-col items-start gap-0.5">
                             <span class="text-body-bold font-body-bold text-default-font">{{ $a->socio?->nombre_completo ?? 'Socio' }} (#{{ $a->socio?->numero_socio }})</span>
-                            <span class="text-caption font-caption text-subtext-color">{{ $a->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('H:i') }}</span>
+                            <span class="text-caption font-caption text-subtext-color">{{ $a->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('H:i') }}</span>
                         </div>
                         @if ($a->resultado === 'permitido')
                             <span class="rounded-pill bg-success-bg px-2.5 py-1 text-caption font-caption text-success-text">Permitido</span>
@@ -350,6 +350,7 @@
                         maxWidth="max-w-[460px]">
                 <form method="POST" action="{{ route('dashboard.checkin') }}" class="flex w-full flex-col gap-4">
                     @csrf
+                    <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
                     @if ($sedesDisponibles->count() > 1)
                         <div class="flex w-full flex-wrap items-center gap-2">
                             @foreach ($sedesDisponibles as $sede)

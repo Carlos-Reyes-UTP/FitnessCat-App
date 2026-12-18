@@ -19,7 +19,7 @@
     {{-- Filtros por vigencia --}}
     <div class="flex w-full flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-            @foreach (['vigentes' => 'Vigentes', 'por_vencer' => 'Por vencer (7d)', 'vencidas' => 'Vencidas', 'canceladas' => 'Canceladas', 'todas' => 'Todas'] as $k => $lbl)
+            @foreach (['vigentes' => 'Vigentes', 'por_vencer' => 'Por vencer (7d)', 'pausadas' => 'Pausadas', 'vencidas' => 'Vencidas', 'canceladas' => 'Canceladas', 'todas' => 'Todas'] as $k => $lbl)
                 <a href="{{ route('membresias.index', array_merge($filtros, ['estado' => $k])) }}"
                    @class([
                        'rounded-pill px-4 py-1.5 text-caption font-caption transition',
@@ -81,6 +81,8 @@
 
                         @if ($m->cancelado_en !== null)
                             <x-ui.badge tono="rojo">Cancelada</x-ui.badge>
+                        @elseif ($esVigente && $m->pausada($hoy))
+                            <x-ui.badge tono="ambar">Pausada</x-ui.badge>
                         @elseif ($esVigente)
                             <x-ui.badge tono="verde">Vigente</x-ui.badge>
                         @elseif ($inicioStr > $hoy)
@@ -105,7 +107,7 @@
                         <div class="rounded-2xl bg-surface-lowest p-3.5">
                             <p class="text-label-medium font-label-medium uppercase text-subtext-color">Vigencia</p>
                             <p class="mt-1 font-mono text-caption text-default-font">{{ $inicioFmt }} al {{ $finFmt }}</p>
-                            @if ($esVigente)
+                            @if ($esVigente && !$m->pausada($hoy))
                                 <p class="mt-0.5 text-caption font-caption text-success-text">{{ $diasRestantes }} días disponibles</p>
                             @endif
                         </div>
@@ -116,6 +118,15 @@
                                 {{ $m->sedesPermitidas->pluck('nombre')->join(', ') ?: ($m->sede?->nombre ?? 'Sede principal') }}
                             </p>
                             <p class="mt-0.5 text-caption font-caption text-subtext-color">{{ $m->plan?->nombre }}</p>
+                            @if ($m->sesiones)
+                                <p class="text-caption">{{ max(0, $m->sesiones - $m->entradas_count) }} de {{ $m->sesiones }} sesiones disponibles</p>
+                            @endif
+                            @if ($m->hora_inicio)
+                                <p class="text-caption">Ingreso de {{ substr($m->hora_inicio,0,5) }} a {{ substr($m->hora_fin,0,5) }}</p>
+                            @endif
+                            @foreach ($m->pausas as $pausa)
+                                <p class="text-caption">Pausa desde {{ $pausa->fecha_inicio }} · Retorno {{ $pausa->fin_exclusivo }} · {{ $pausa->motivo }}</p>
+                            @endforeach
                         </div>
 
                         <div class="flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-surface-lowest p-3.5">
@@ -124,6 +135,17 @@
                                 Ver socio
                             </a>
                             @permiso('membresias.renovar')
+                                @if ($esVigente && !$m->pausada($hoy))
+                                    <details class="text-caption">
+                                        <summary class="cursor-pointer font-body-bold">Pausar membresía</summary>
+                                        <form method="POST" action="{{ route('membresias.pausar', $m->id) }}" class="mt-3 space-y-2">
+                                            @csrf
+                                            <x-ui.input name="dias" type="number" label="Días desde hoy" min="1" :max="config('fitnesscat.max_dias_pausa')" required />
+                                            <x-ui.input name="motivo" label="Motivo" maxlength="255" required />
+                                            <x-ui.button type="submit">Confirmar pausa</x-ui.button>
+                                        </form>
+                                    </details>
+                                @endif
                                 @if ($m->cancelado_en === null)
                                     <form method="POST" action="{{ route('membresias.cancelar', $m->id) }}"
                                           data-confirmar="Esta membresía dejará de estar vigente de inmediato."
@@ -158,6 +180,7 @@
         <x-ui.modal id="nueva-membresia" titulo="Vender / Renovar Membresía" subtitulo="Si el socio ya tiene una vigente, los días nuevos se acumulan automáticamente" maxWidth="max-w-[480px]">
             <form method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
                 @csrf
+                    <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
                 <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
 
                 <x-ui.combobox name="socio_id" label="Socio" :endpoint="route('buscar.socios')" :selected="$socioSeleccionado ? ['id' => $socioSeleccionado->id, 'label' => $socioSeleccionado->nombre_completo] : null" required />

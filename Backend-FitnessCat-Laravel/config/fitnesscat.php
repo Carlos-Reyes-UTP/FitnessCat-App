@@ -14,6 +14,8 @@ return [
     'gracia_dias' => max(0, (int) env('FITNESSCAT_GRACIA_DIAS', 3)),
     'lectura_dias' => max(0, (int) env('FITNESSCAT_LECTURA_DIAS', 7)),
 
+    'max_dias_pausa' => (int) env('FITNESSCAT_MAX_DIAS_PAUSA', 30),
+
     'moneda' => env('FITNESSCAT_MONEDA', 'PEN'),
 
     'zona_horaria' => env('FITNESSCAT_ZONA_HORARIA', 'America/Lima'),

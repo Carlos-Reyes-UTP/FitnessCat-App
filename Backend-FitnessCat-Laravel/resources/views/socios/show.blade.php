@@ -129,7 +129,7 @@
                     <div class="px-6 py-4">
                         <p class="text-caption font-caption text-subtext-color">Último ingreso</p>
                         <p class="mt-0.5 text-body-bold font-body-bold text-default-font tabular-nums">
-                            {{ $ultimoAcceso ? \Illuminate\Support\Carbon::parse($ultimoAcceso->ocurrido_en)->format('d/m/Y H:i') : 'Sin registros' }}
+                            {{ $ultimoAcceso ? \Illuminate\Support\Carbon::parse($ultimoAcceso->ocurrido_en)->timezone('America/Lima')->format('d/m/Y H:i') : 'Sin registros' }}
                         </p>
                     </div>
                     <div class="px-6 py-4">
@@ -228,7 +228,9 @@
                                 <x-ui.money :centimos="(int) $m->precio_centimos" class="text-body-bold font-body-bold text-default-font tabular-nums" />
                                 @if ($m->cancelado_en !== null)
                                     <x-ui.badge tono="rojo">Cancelada</x-ui.badge>
-                                @elseif ($esVigente)
+                                @elseif ($esVigente && $m->pausada($hoy))
+                            <x-ui.badge tono="ambar">Pausada</x-ui.badge>
+                        @elseif ($esVigente)
                                     <x-ui.badge tono="verde">Vigente</x-ui.badge>
                                 @elseif ($inicioStr > $hoy)
                                     <x-ui.badge tono="azul">Programada</x-ui.badge>
@@ -254,7 +256,7 @@
                         <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                             <div class="min-w-0">
                                 <p class="text-body-bold font-body-bold text-default-font tabular-nums">
-                                    {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('d/m/Y H:i') }}
+                                    {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
                                 </p>
                                 <p class="text-caption font-caption text-subtext-color">
                                     {{ $a->sede?->nombre ?? 'Sede' }} · {{ $a->motivo ?? ($a->membresia?->plan?->nombre ?? 'Validación QR') }}
@@ -297,6 +299,7 @@
         <x-ui.modal id="renovar-ficha" titulo="Renovar / Asignar Membresía" subtitulo="{{ $socio->nombre_completo }}">
             <form method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
                 @csrf
+                    <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
                 <input type="hidden" name="socio_id" value="{{ $socio->id }}">
                 <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
 
