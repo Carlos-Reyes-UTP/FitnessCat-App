@@ -7,9 +7,11 @@
             <span class="text-caption font-caption text-subtext-color">Mi gimnasio · Modalidad Nube</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Suscripción y contratos</h1>
         </div>
-        <x-ui.button @click="$dispatch('abrir-modal', 'nuevo-contrato')">
+        @can('administrar-plataforma')
+<x-ui.button @click="$dispatch('abrir-modal', 'nuevo-contrato')">
             Nuevo contrato
         </x-ui.button>
+@endcan
     </header>
 @endsection
 
@@ -62,8 +64,6 @@
         <div class="space-y-3">
             @forelse ($contratos as $contrato)
                 @php
-                    $periodosOrdenados = $contrato->periodos->sortByDesc('fin_exclusivo');
-                    $ultimoPeriodo = $periodosOrdenados->first();
                     $periodoActivo = $contrato->periodos->first(
                         fn ($p) => $p->fecha_inicio->toDateString() <= $hoyLima && $p->fin_exclusivo->toDateString() > $hoyLima
                     );
@@ -71,7 +71,7 @@
                         && $contrato->inicio_prueba->toDateString() <= $hoyLima
                         && $contrato->fin_prueba_exclusivo->toDateString() > $hoyLima;
 
-                    $ofertaActual = $periodoActivo?->oferta ?? $ultimoPeriodo?->oferta ?? $contrato->ofertaInicial;
+                    $ofertaActual = $periodoActivo?->oferta ?? $contrato->ofertaInicial;
 
                     if ($contrato->fecha_cancelacion !== null) {
                         $badgeLabel = 'Cancelado';
@@ -116,8 +116,8 @@
                         <p class="font-mono text-caption text-subtext-color">
                             Prueba: {{ $contrato->inicio_prueba?->format('d/m/Y') }} → {{ $contrato->fin_prueba_exclusivo?->format('d/m/Y') }}
                             · Periodos pagados: {{ $contrato->periodos->count() }}
-                            @if ($ultimoPeriodo)
-                                · Vigente hasta {{ $ultimoPeriodo->fin_exclusivo?->copy()->subDay()->format('d/m/Y') }}
+                            @if ($periodoActivo)
+                                · Vigente hasta {{ $periodoActivo->fin_exclusivo?->copy()->subDay()->format('d/m/Y') }}
                             @endif
                             @if ($contrato->fecha_cancelacion)
                                 · Cancelado el {{ $contrato->fecha_cancelacion->format('d/m/Y') }}
@@ -130,7 +130,7 @@
                             Periodos
                         </x-ui.button>
 
-                        @if ($contrato->modalidad === 'local' && Route::has('suscripcion.licencia'))
+                        @if ($contrato->modalidad === 'local' && auth()->user()->can('administrar-plataforma') && Route::has('suscripcion.licencia'))
                             <x-ui.button variant="outlined" :href="route('suscripcion.licencia', $contrato->id)">
                                 Licencia local
                             </x-ui.button>
@@ -154,7 +154,9 @@
                                   titulo="Sin contratos registrados"
                                   descripcion="Crea un contrato en modalidad Nube o Local para gestionar periodos y licencias.">
                     <x-slot:accion>
-                        <x-ui.button @click="$dispatch('abrir-modal', 'nuevo-contrato')">Crear contrato</x-ui.button>
+                        @can('administrar-plataforma')
+<x-ui.button @click="$dispatch('abrir-modal', 'nuevo-contrato')">Crear contrato</x-ui.button>
+@endcan
                     </x-slot:accion>
                 </x-ui.empty-state>
             @endforelse
@@ -230,6 +232,7 @@
                         </div>
 
                         <div class="mt-6 pt-4">
+                            @can('administrar-plataforma')
                             @if ($contratoMatch)
                                 <x-ui.button variant="outlined"
                                              :href="route('suscripcion.periodos', ['id' => $contratoMatch->id, 'oferta_id' => $oferta->id])"
@@ -244,6 +247,7 @@
                                     Crear contrato {{ $mod === 'nube' ? 'Nube' : 'Local' }}
                                 </x-ui.button>
                             @endif
+                            @endcan
                         </div>
                     </div>
                 @empty
@@ -258,6 +262,7 @@
     </div>
 @endsection
 
+@can('administrar-plataforma')
 @push('modales')
     <x-ui.modal id="nuevo-contrato"
                 titulo="Nuevo contrato de servicio"
@@ -355,3 +360,4 @@
         </form>
     </x-ui.modal>
 @endpush
+@endcan

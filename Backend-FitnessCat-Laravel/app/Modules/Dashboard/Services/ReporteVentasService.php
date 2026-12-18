@@ -6,6 +6,7 @@ use App\Modules\Ventas\Models\Venta;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -28,13 +29,15 @@ class ReporteVentasService
         bool $incluyeDetallados,
         ?string $metodo = null,
     ): array {
+        $inicioUtc = Carbon::parse($desde, 'America/Lima')->startOfDay()->utc();
+        $finUtc = Carbon::parse($hasta, 'America/Lima')->startOfDay()->addDay()->utc();
         $metodoNormalizado = $this->normalizarMetodo($metodo);
 
         $baseVentas = DB::table('ventas')
             ->where('organizacion_id', $organizacionId)
             ->whereNull('anulado_en')
-            ->whereDate('vendido_en', '>=', $desde)
-            ->whereDate('vendido_en', '<=', $hasta)
+            ->where('vendido_en', '>=', $inicioUtc)
+            ->where('vendido_en', '<', $finUtc)
             ->when($sedeId !== null, static fn (QueryBuilder $q) => $q->where('sede_id', $sedeId))
             ->when($sedesRestringidas !== null, static fn (QueryBuilder $q) => $q->whereIn('sede_id', $sedesRestringidas))
             ->when($metodoNormalizado !== null, function (QueryBuilder $q) use ($organizacionId, $metodoNormalizado): void {
@@ -51,8 +54,8 @@ class ReporteVentasService
             ->leftJoin('categorias as c', 'c.id', '=', 'p.categoria_id')
             ->where('v.organizacion_id', $organizacionId)
             ->whereNull('v.anulado_en')
-            ->whereDate('v.vendido_en', '>=', $desde)
-            ->whereDate('v.vendido_en', '<=', $hasta)
+            ->where('v.vendido_en', '>=', $inicioUtc)
+            ->where('v.vendido_en', '<', $finUtc)
             ->when($sedeId !== null, static fn (QueryBuilder $q) => $q->where('v.sede_id', $sedeId))
             ->when($sedesRestringidas !== null, static fn (QueryBuilder $q) => $q->whereIn('v.sede_id', $sedesRestringidas))
             ->when($metodoNormalizado !== null, function (QueryBuilder $q) use ($organizacionId, $metodoNormalizado): void {
@@ -64,8 +67,8 @@ class ReporteVentasService
             ->get();
 
         $tendenciaDiaria = (clone $baseVentas)
-            ->groupByRaw('date(vendido_en)')
-            ->selectRaw('date(vendido_en) as fecha, count(*) as transacciones, sum(total_centimos) as total_centimos')
+            ->groupByRaw("date(vendido_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')")
+            ->selectRaw("date(vendido_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima') as fecha, count(*) as transacciones, sum(total_centimos) as total_centimos")
             ->orderBy('fecha')
             ->get();
 
@@ -75,8 +78,8 @@ class ReporteVentasService
                 ->join('productos as p', 'p.id', '=', 'd.producto_id')
                 ->where('v.organizacion_id', $organizacionId)
                 ->whereNull('v.anulado_en')
-                ->whereDate('v.vendido_en', '>=', $desde)
-                ->whereDate('v.vendido_en', '<=', $hasta)
+                ->where('v.vendido_en', '>=', $inicioUtc)
+                ->where('v.vendido_en', '<', $finUtc)
                 ->when($sedeId !== null, static fn (QueryBuilder $q) => $q->where('v.sede_id', $sedeId))
                 ->when($sedesRestringidas !== null, static fn (QueryBuilder $q) => $q->whereIn('v.sede_id', $sedesRestringidas))
                 ->when($metodoNormalizado !== null, function (QueryBuilder $q) use ($organizacionId, $metodoNormalizado): void {
@@ -94,8 +97,8 @@ class ReporteVentasService
                 ->join('puntos_venta as pv', 'pv.id', '=', 'v.punto_venta_id')
                 ->where('v.organizacion_id', $organizacionId)
                 ->whereNull('v.anulado_en')
-                ->whereDate('v.vendido_en', '>=', $desde)
-                ->whereDate('v.vendido_en', '<=', $hasta)
+                ->where('v.vendido_en', '>=', $inicioUtc)
+                ->where('v.vendido_en', '<', $finUtc)
                 ->when($sedeId !== null, static fn (QueryBuilder $q) => $q->where('v.sede_id', $sedeId))
                 ->when($sedesRestringidas !== null, static fn (QueryBuilder $q) => $q->whereIn('v.sede_id', $sedesRestringidas))
                 ->when($metodoNormalizado !== null, function (QueryBuilder $q) use ($organizacionId, $metodoNormalizado): void {
@@ -113,8 +116,8 @@ class ReporteVentasService
                 ->join('usuarios as u', 'u.id', '=', 'per.usuario_id')
                 ->where('v.organizacion_id', $organizacionId)
                 ->whereNull('v.anulado_en')
-                ->whereDate('v.vendido_en', '>=', $desde)
-                ->whereDate('v.vendido_en', '<=', $hasta)
+                ->where('v.vendido_en', '>=', $inicioUtc)
+                ->where('v.vendido_en', '<', $finUtc)
                 ->when($sedeId !== null, static fn (QueryBuilder $q) => $q->where('v.sede_id', $sedeId))
                 ->when($sedesRestringidas !== null, static fn (QueryBuilder $q) => $q->whereIn('v.sede_id', $sedesRestringidas))
                 ->when($metodoNormalizado !== null, function (QueryBuilder $q) use ($organizacionId, $metodoNormalizado): void {
@@ -211,13 +214,15 @@ class ReporteVentasService
         string $hasta,
         ?string $metodo,
     ): EloquentBuilder {
+        $inicioUtc = Carbon::parse($desde, 'America/Lima')->startOfDay()->utc();
+        $finUtc = Carbon::parse($hasta, 'America/Lima')->startOfDay()->addDay()->utc();
         $metodoNormalizado = $this->normalizarMetodo($metodo);
 
         return Venta::with(['sede', 'puntoVenta', 'personal.usuario', 'socio', 'detalles', 'pagos'])
             ->where('organizacion_id', $organizacionId)
             ->whereNull('anulado_en')
-            ->whereDate('vendido_en', '>=', $desde)
-            ->whereDate('vendido_en', '<=', $hasta)
+            ->where('vendido_en', '>=', $inicioUtc)
+            ->where('vendido_en', '<', $finUtc)
             ->when($sedeId !== null, static fn (EloquentBuilder $q) => $q->where('sede_id', $sedeId))
             ->when($sedesRestringidas !== null, static fn (EloquentBuilder $q) => $q->whereIn('sede_id', $sedesRestringidas))
             ->when($metodoNormalizado !== null, static function (EloquentBuilder $q) use ($organizacionId, $metodoNormalizado): void {

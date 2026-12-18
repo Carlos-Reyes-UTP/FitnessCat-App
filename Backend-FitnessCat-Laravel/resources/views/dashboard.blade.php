@@ -116,10 +116,12 @@
                        :detalle="$resumen['accesos_hoy']['permitidos'].' permitidos · '.$resumen['accesos_hoy']['rechazados'].' rechazados'"
                        detalleTono="texto" />
 
-            <x-ui.stat titulo="Ventas hoy"
-                       :valor="\App\Support\Dinero::formato($resumen['ventas_hoy']['total_centimos'])"
-                       :detalle="$resumen['turnos_abiertos'].' turnos de caja abiertos'"
-                       detalleTono="verde" />
+            @if ($resumen['ventas_hoy'] !== null)
+                <x-ui.stat titulo="Ventas hoy"
+                           :valor="\App\Support\Dinero::formato($resumen['ventas_hoy']['total_centimos'])"
+                           :detalle="$resumen['turnos_abiertos'].' turnos de caja abiertos'"
+                           detalleTono="verde" />
+            @endif
         </div>
 
         {{-- Grid inferior 2 columnas --}}
@@ -191,7 +193,7 @@
                                 Turno #{{ $resumen['turno_abierto_actual']->id }} abierto
                             </span>
                             <span class="text-caption font-caption text-subtext-color">
-                                Apertura {{ \App\Support\Dinero::formato((int) $resumen['turno_abierto_actual']->monto_apertura_centimos) }}
+                                Apertura {{ \App\Support\Dinero::formato((int) $resumen['turno_abierto_actual']->apertura_centimos) }}
                             </span>
                         </div>
                         <span class="rounded-pill bg-success-bg px-2.5 py-1 text-caption font-caption text-success-text">En curso</span>
@@ -206,7 +208,7 @@
                             </span>
                             <span class="text-caption font-caption text-subtext-color">
                                 {{ $a->resultado === 'rechazado' ? 'Motivo: '.($a->motivo ?? 'Rechazado').' · ' : '' }}
-                                {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('H:i') }}
+                                {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('H:i') }}
                             </span>
                         </div>
                         @if ($a->resultado === 'permitido')
@@ -259,7 +261,7 @@
                         Turno #{{ $resumen['turno_abierto_actual']->id }} abierto · Caja activa
                     </span>
                     <span class="text-caption font-caption text-outline-variant">
-                        Apertura {{ \App\Support\Dinero::formato((int) $resumen['turno_abierto_actual']->monto_apertura_centimos) }}
+                        Apertura {{ \App\Support\Dinero::formato((int) $resumen['turno_abierto_actual']->apertura_centimos) }}
                     </span>
                 @else
                     <span class="text-body-bold font-body-bold text-on-brand-primary">
@@ -282,10 +284,12 @@
                        :detalle="$resumen['accesos_hoy']['permitidos'].' permitidos · '.$resumen['accesos_hoy']['rechazados'].' rechazados'"
                        detalleTono="verde" />
 
-            <x-ui.stat titulo="Ventas del turno"
-                       :valor="\App\Support\Dinero::formato($resumen['ventas_hoy']['total_centimos'])"
-                       :detalle="$resumen['ventas_hoy']['cantidad'].' tickets emitidos'"
-                       detalleTono="texto" />
+            @if ($resumen['ventas_hoy'] !== null)
+                <x-ui.stat titulo="Ventas del turno"
+                           :valor="\App\Support\Dinero::formato($resumen['ventas_hoy']['total_centimos'])"
+                           :detalle="$resumen['ventas_hoy']['cantidad'].' tickets emitidos'"
+                           detalleTono="texto" />
+            @endif
 
             <x-ui.stat titulo="Turnos abiertos"
                        :valor="$resumen['turnos_abiertos']"
@@ -294,22 +298,24 @@
         </div>
 
         <div class="grid w-full grid-cols-2 items-stretch gap-6 mobile:grid-cols-1">
-            <div class="flex flex-col items-start gap-4 rounded-card bg-surface-lowest px-6 py-6">
-                <span class="text-title-medium font-title-medium text-default-font">Ventas recientes del turno</span>
-                @forelse ($resumen['ventas_recientes'] as $v)
-                    <div class="flex w-full items-center justify-between rounded-2xl bg-surface-low px-4 py-3.5">
-                        <div class="flex flex-col items-start gap-0.5">
-                            <span class="text-body-bold font-body-bold text-default-font">{{ $v->puntoVenta?->nombre ?? 'Punto de venta' }}</span>
-                            <span class="text-caption font-caption text-subtext-color">{{ \Illuminate\Support\Carbon::parse($v->vendido_en)->format('H:i') }}</span>
+            @if ($resumen['ventas_hoy'] !== null)
+                <div class="flex flex-col items-start gap-4 rounded-card bg-surface-lowest px-6 py-6">
+                    <span class="text-title-medium font-title-medium text-default-font">Ventas recientes del turno</span>
+                    @forelse ($resumen['ventas_recientes'] as $v)
+                        <div class="flex w-full items-center justify-between rounded-2xl bg-surface-low px-4 py-3.5">
+                            <div class="flex flex-col items-start gap-0.5">
+                                <span class="text-body-bold font-body-bold text-default-font">{{ $v->puntoVenta?->nombre ?? 'Punto de venta' }}</span>
+                                <span class="text-caption font-caption text-subtext-color">{{ \Illuminate\Support\Carbon::parse($v->vendido_en)->format('H:i') }}</span>
+                            </div>
+                            <span class="rounded-pill bg-success-bg px-2.5 py-1 text-caption font-caption text-success-text">
+                                {{ \App\Support\Dinero::formato((int) $v->total_centimos) }}
+                            </span>
                         </div>
-                        <span class="rounded-pill bg-success-bg px-2.5 py-1 text-caption font-caption text-success-text">
-                            {{ \App\Support\Dinero::formato((int) $v->total_centimos) }}
-                        </span>
-                    </div>
-                @empty
-                    <x-ui.empty-state icono="receipt" titulo="Sin ventas hoy" descripcion="Las ventas registradas en el turno aparecerán aquí." />
-                @endforelse
-            </div>
+                    @empty
+                        <x-ui.empty-state icono="receipt" titulo="Sin ventas hoy" descripcion="Las ventas registradas en el turno aparecerán aquí." />
+                    @endforelse
+                </div>
+            @endif
 
             <div class="flex flex-col items-start gap-4 rounded-card bg-surface-lowest px-6 py-6">
                 <span class="text-title-medium font-title-medium text-default-font">Últimos accesos QR registrados</span>
@@ -317,7 +323,7 @@
                     <div class="flex w-full items-center justify-between rounded-2xl bg-surface-low px-4 py-3.5">
                         <div class="flex flex-col items-start gap-0.5">
                             <span class="text-body-bold font-body-bold text-default-font">{{ $a->socio?->nombre_completo ?? 'Socio' }} (#{{ $a->socio?->numero_socio }})</span>
-                            <span class="text-caption font-caption text-subtext-color">{{ $a->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->format('H:i') }}</span>
+                            <span class="text-caption font-caption text-subtext-color">{{ $a->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($a->ocurrido_en)->timezone('America/Lima')->format('H:i') }}</span>
                         </div>
                         @if ($a->resultado === 'permitido')
                             <span class="rounded-pill bg-success-bg px-2.5 py-1 text-caption font-caption text-success-text">Permitido</span>
@@ -344,6 +350,7 @@
                         maxWidth="max-w-[460px]">
                 <form method="POST" action="{{ route('dashboard.checkin') }}" class="flex w-full flex-col gap-4">
                     @csrf
+                    <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
                     @if ($sedesDisponibles->count() > 1)
                         <div class="flex w-full flex-wrap items-center gap-2">
                             @foreach ($sedesDisponibles as $sede)

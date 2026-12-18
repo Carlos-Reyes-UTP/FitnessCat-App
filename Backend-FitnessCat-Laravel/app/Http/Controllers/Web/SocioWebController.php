@@ -23,7 +23,7 @@ class SocioWebController extends Controller
         $hoy = $this->hoyLima();
 
         $query = Socio::with(['membresias' => static function ($q): void {
-            $q->with(['plan', 'sedesPermitidas'])->orderByDesc('fin_exclusivo');
+            $q->with(['plan', 'sedesPermitidas', 'pausas'])->orderByDesc('fin_exclusivo');
         }])->where('organizacion_id', $organizacionId);
 
         if ($request->filled('q')) {
@@ -45,11 +45,11 @@ class SocioWebController extends Controller
         $vigencia = $request->string('vigencia', 'todos')->toString();
         if ($vigencia === 'vigente') {
             $query->whereHas('membresias', static function ($m) use ($hoy): void {
-                $m->whereNull('cancelado_en')->where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy);
+                $m->whereNull('cancelado_en')->where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy)->sinPausa($hoy);
             });
         } elseif ($vigencia === 'sin_membresia') {
             $query->whereDoesntHave('membresias', static function ($m) use ($hoy): void {
-                $m->whereNull('cancelado_en')->where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy);
+                $m->whereNull('cancelado_en')->where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy)->sinPausa($hoy);
             });
         }
 
@@ -135,12 +135,12 @@ class SocioWebController extends Controller
         $hoy = $this->hoyLima();
 
         $socio = Socio::with([
-            'membresias' => static fn ($q) => $q->with(['plan', 'sede', 'sedesPermitidas'])->orderByDesc('id'),
+            'membresias' => static fn ($q) => $q->with(['plan', 'sede', 'sedesPermitidas', 'pausas'])->orderByDesc('id'),
             'registrosAcceso' => static fn ($q) => $q->with(['sede', 'membresia.plan'])->orderByDesc('ocurrido_en')->limit(20),
         ])->where('organizacion_id', $organizacionId)->findOrFail($id);
 
         $membresiaVigente = $socio->membresias->first(static function ($m) use ($hoy): bool {
-            return $m->cancelado_en === null && $m->fecha_inicio->toDateString() <= $hoy && $m->fin_exclusivo->toDateString() > $hoy;
+            return $m->cancelado_en === null && $m->fecha_inicio->toDateString() <= $hoy && $m->fin_exclusivo->toDateString() > $hoy && ! $m->pausada($hoy);
         });
 
         return view('socios.show', [

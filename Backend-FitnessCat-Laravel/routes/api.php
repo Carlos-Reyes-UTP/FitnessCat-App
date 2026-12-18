@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\SocioController;
 use App\Http\Controllers\Api\SuscripcionController;
 use App\Http\Controllers\Api\TurnoCajaController;
 use App\Http\Controllers\Api\VentaController;
+use App\Http\Controllers\OperacionesCajaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/ofertas-comerciales', [SuscripcionController::class, 'ofertas']);
@@ -39,7 +40,7 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', 'organizacion'])->group(function () {
+Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(function () {
     // Organización, Sedes, Áreas, Almacenes y Puntos de Venta
     Route::get('/organizacion', [OrganizacionController::class, 'show']);
     Route::put('/organizacion', [OrganizacionController::class, 'update'])
@@ -127,9 +128,13 @@ Route::middleware(['auth:sanctum', 'organizacion'])->group(function () {
         ->middleware(['permiso:membresias.renovar,membresias.cobrar,socios.asignados', 'funcion:membresias']);
     Route::patch('/membresias/{id}/cancelar', [MembresiaController::class, 'cancelar'])
         ->middleware(['permiso:membresias.renovar', 'funcion:membresias']);
+    Route::post('/membresias/{id}/pausas', [MembresiaController::class, 'pausar'])
+        ->middleware(['permiso:membresias.renovar', 'funcion:membresias']);
 
     // Control de acceso
     Route::get('/accesos', [AccesoController::class, 'index'])
+        ->middleware(['permiso:accesos.registrar', 'funcion:acceso']);
+    Route::get('/accesos/aforo', [AccesoController::class, 'aforo'])
         ->middleware(['permiso:accesos.registrar', 'funcion:acceso']);
     Route::post('/accesos/registrar', [AccesoController::class, 'registrar'])
         ->middleware(['permiso:accesos.registrar', 'funcion:acceso']);
@@ -159,6 +164,9 @@ Route::middleware(['auth:sanctum', 'organizacion'])->group(function () {
         ->middleware(['permiso:inventario.ingresar', 'funcion:inventario']);
 
     // Caja, Ventas, Pagos y Devoluciones
+    Route::post('/caja/turnos/{id}/movimientos', [OperacionesCajaController::class, 'movimiento'])->middleware(['permiso:caja.operar', 'funcion:cierre_caja']);
+    Route::post('/caja/turnos/{id}/aprobar', [OperacionesCajaController::class, 'aprobar'])->middleware(['permiso:ingresos.ver', 'funcion:cierre_caja']);
+    Route::get('/auditoria', [OperacionesCajaController::class, 'auditoria'])->middleware(['permiso:ingresos.ver', 'funcion:cierre_caja']);
     Route::get('/caja/turnos', [TurnoCajaController::class, 'index'])
         ->middleware(['permiso:caja.operar,ingresos.ver', 'funcion:cierre_caja']);
     Route::post('/caja/turnos/abrir', [TurnoCajaController::class, 'abrir'])

@@ -24,10 +24,6 @@ class VerificarVigenciaLicencia
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (config('fitnesscat.modalidad') !== 'local') {
-            return $next($request);
-        }
-
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         if (! $organizacionId) {
             return $next($request);
@@ -40,6 +36,10 @@ class VerificarVigenciaLicencia
             return $next($request);
         }
 
+        if ($estado['estado'] === 'suspendida' && ! $request->routeIs('suscripcion.index', 'suscripcion.periodos', 'sedes.seleccionar') && ! ($request->isMethod('GET') && $request->is('api/suscripcion/contratos'))) {
+            abort(403, 'Servicio suspendido. Consulta tu suscripción para reactivarlo.');
+        }
+
         if (in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             return $next($request);
         }
@@ -49,12 +49,12 @@ class VerificarVigenciaLicencia
             return $next($request);
         }
 
-        $mensaje = 'Licencia local vencida: el sistema está en modo solo lectura. Carga una licencia renovada para registrar cambios.';
+        $mensaje = 'El servicio está en modo solo lectura. Renueva la suscripción o carga una licencia válida.';
 
         if ($request->is('api/*') || $request->expectsJson()) {
             return response()->json(['message' => $mensaje], 403);
         }
 
-        return back()->withInput()->with('error', $mensaje);
+        return back()->with('error', $mensaje);
     }
 }

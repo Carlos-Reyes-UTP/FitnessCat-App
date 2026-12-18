@@ -25,7 +25,7 @@ class SuscripcionController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
 
         return response()->json($this->suscripcionService->listarContratos(
             $organizacionId,
@@ -36,8 +36,9 @@ class SuscripcionController extends Controller
 
     public function crearContrato(Request $request): JsonResponse
     {
+        abort_unless($request->user()->can('administrar-plataforma'), 403);
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
 
         $data = $request->validate([
             'modalidad' => ['required', Rule::in(OfertaComercial::MODALIDADES)],
@@ -63,8 +64,9 @@ class SuscripcionController extends Controller
 
     public function registrarPeriodo(Request $request, int $id): JsonResponse
     {
+        abort_unless($request->user()->can('administrar-plataforma'), 403);
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
         $contrato = $this->suscripcionService->obtenerContrato($organizacionId, $id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);
@@ -90,7 +92,7 @@ class SuscripcionController extends Controller
     public function cancelarContrato(Request $request, int $id): JsonResponse
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
         $contrato = $this->suscripcionService->obtenerContrato($organizacionId, $id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);
@@ -115,8 +117,9 @@ class SuscripcionController extends Controller
 
     public function emitirLicenciaLocal(Request $request, int $id): JsonResponse
     {
+        abort_unless($request->user()->can('administrar-plataforma'), 403);
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
         $contrato = $this->suscripcionService->obtenerContrato($organizacionId, $id);
         if ($contrato->sede_id !== null) {
             $this->autorizarSede($request, (int) $contrato->sede_id);

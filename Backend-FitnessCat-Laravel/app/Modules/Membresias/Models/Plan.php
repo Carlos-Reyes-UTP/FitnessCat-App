@@ -2,9 +2,8 @@
 
 namespace App\Modules\Membresias\Models;
 
-use App\Modules\Organizacion\Models\Organizacion;
-
 use App\Models\Concerns\PerteneceAOrganizacion;
+use App\Modules\Organizacion\Models\Organizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,7 +23,7 @@ class Plan extends Model
         'nombre',
         'duracion',
         'unidad',
-        'precio_centimos',
+        'precio_centimos', 'sesiones', 'hora_inicio', 'hora_fin',
         'retirado_en',
     ];
 

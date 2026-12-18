@@ -53,6 +53,7 @@
             @else
                 <form method="POST" action="{{ route('devoluciones.store') }}" class="space-y-4">
                     @csrf
+                    <x-ui.idempotency />
                     <x-ui.select name="turno_caja_id" label="Turno de caja" required>
                         @foreach ($turnosAbiertos as $t)
                             <option value="{{ $t->id }}">Turno #{{ $t->id }} · {{ $t->puntoVenta?->nombre }}</option>

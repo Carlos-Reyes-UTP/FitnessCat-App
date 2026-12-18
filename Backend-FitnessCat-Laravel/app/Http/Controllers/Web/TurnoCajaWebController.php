@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\PuntoVenta;
 use App\Modules\Ventas\Models\TurnoCaja;
+use App\Modules\Ventas\Services\TurnoCajaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,13 +14,15 @@ use Illuminate\View\View;
 
 class TurnoCajaWebController extends Controller
 {
+    public function __construct(private TurnoCajaService $servicio) {}
+
     public function index(Request $request): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['caja.operar', 'ingresos.ver']);
 
-        $query = TurnoCaja::with(['sede', 'puntoVenta.area', 'personal.usuario', 'cerradoPor.usuario'])
-            ->withSum('pagos', 'importe_centimos')
+        $query = TurnoCaja::visibles($request->attributes->get('personal_actual'))->with(['movimientos', 'aprobacion', 'sede', 'puntoVenta.area', 'personal.usuario', 'cerradoPor.usuario'])
+            ->conImportes()
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
@@ -32,8 +35,8 @@ class TurnoCajaWebController extends Controller
             ->where('activo', true);
         $this->aplicarFiltroSedesPermitidas($request, $puntosVentaQuery);
 
-        $turnosAbiertos = TurnoCaja::with(['sede', 'puntoVenta.area', 'personal.usuario'])
-            ->withSum('pagos', 'importe_centimos')
+        $turnosAbiertos = TurnoCaja::visibles($request->attributes->get('personal_actual'))->with(['movimientos', 'aprobacion', 'sede', 'puntoVenta.area', 'personal.usuario'])
+            ->conImportes()
             ->where('organizacion_id', $organizacionId)
             ->whereNull('cerrado_en')
             ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
@@ -72,24 +75,7 @@ class TurnoCajaWebController extends Controller
 
         $this->autorizarPermiso($request, 'caja.operar', $sedeId, (int) $puntoVenta->area_id);
 
-        if (TurnoCaja::where('organizacion_id', $organizacionId)->where('punto_venta_id', $puntoVenta->id)->whereNull('cerrado_en')->exists()) {
-            return back()->with('error', 'Ya existe un turno de caja abierto en este punto de venta.');
-        }
-
-        if (! $this->planTieneFuncion($request, 'multiples_puntos_venta')) {
-            if (TurnoCaja::where('organizacion_id', $organizacionId)->where('sede_id', $sedeId)->whereNull('cerrado_en')->exists()) {
-                return back()->with('error', 'Tu licencia actual permite un solo turno abierto a la vez por sede.');
-            }
-        }
-
-        TurnoCaja::create([
-            'organizacion_id' => $organizacionId,
-            'sede_id' => $sedeId,
-            'punto_venta_id' => $puntoVenta->id,
-            'personal_id' => $personalActual->id,
-            'abierto_en' => now(),
-            'apertura_centimos' => (int) round(((float) $data['apertura']) * 100),
-        ]);
+        $turno = $this->servicio->abrir($personalActual, $puntoVenta, (int) round(((float) $data['apertura']) * 100), $this->planTieneFuncion($request, 'multiples_puntos_venta'));
 
         return back()->with('exito', "Turno de caja abierto en {$puntoVenta->nombre}.");
     }
@@ -103,20 +89,13 @@ class TurnoCajaWebController extends Controller
         $turno = TurnoCaja::with('puntoVenta')->where('organizacion_id', $organizacionId)->findOrFail($id);
         $this->autorizarPermiso($request, 'caja.operar', (int) $turno->sede_id, (int) $turno->puntoVenta->area_id);
 
-        if ($turno->cerrado_en !== null) {
-            return back()->with('error', 'Este turno ya fue cerrado.');
-        }
-
         $data = $request->validate([
-            'conteo' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            'observacion' => ['nullable', 'string', 'max:500'],
+            'conteo' => ['required', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999'],
         ]);
 
-        $turno->update([
-            'cerrado_en' => now(),
-            'conteo_centimos' => (int) round(((float) $data['conteo']) * 100),
-            'cerrado_por' => $personalActual->id,
-        ]);
+        $turno = $this->servicio->cerrar($turno, $personalActual, (int) round(((float) $data['conteo']) * 100), $data['observacion'] ?? null);
 
-        return back()->with('exito', "Turno #{$turno->id} cerrado y arqueo guardado.");
+        return back()->with('exito', $turno->diferencia_centimos ? "Turno #{$turno->id} cerrado. Diferencia pendiente de aprobación." : "Turno #{$turno->id} cerrado y arqueo guardado.");
     }
 }

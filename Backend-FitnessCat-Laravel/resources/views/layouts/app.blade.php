@@ -31,22 +31,29 @@
         <div class="w-full">
             <x-ui.flash />
             @php
+                $local = config('fitnesscat.modalidad') === 'local';
                 $estadoLicencia = request()->attributes->get('estado_licencia');
             @endphp
+            @can('administrar-plataforma')
+                <a class="text-brand-primary font-body-bold" href="{{ route('plataforma.index') }}">Administración comercial</a>
+            @endcan
+            @if (($estadoLicencia['estado'] ?? '') === 'gracia')
+                <p role="alert">Tu periodo de servicio terminó. Renueva durante los días de gracia para evitar el modo de solo lectura.</p>
+            @endif
             @if (is_array($estadoLicencia) && ! empty($estadoLicencia['modo_solo_lectura']))
                 <div class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-error-bg px-5 py-3.5 text-error-text" role="alert">
                     <div class="flex items-start gap-3">
                         <x-ui.icon name="warning" class="mt-0.5 flex-none text-[20px]" />
                         <div>
-                            <p class="text-body-bold font-body-bold">Licencia local vencida · Modo solo lectura</p>
+                            <p class="text-body-bold font-body-bold">{{ $local ? 'Licencia local sin vigencia' : 'Suscripción sin vigencia' }} · Modo solo lectura</p>
                             <p class="text-caption font-caption">Puedes consultar datos y reportes, pero los cambios están deshabilitados hasta renovar la licencia.</p>
                         </div>
                     </div>
                     @permiso('suscripcion.gestionar')
                         @if (Route::has('licencia.index'))
-                            <a href="{{ route('licencia.index') }}"
+                            <a href="{{ route($local ? 'licencia.index' : 'suscripcion.index') }}"
                                class="rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-error-text transition hover:opacity-90">
-                                Cargar licencia
+                                {{ $local ? 'Cargar licencia' : 'Ver suscripción' }}
                             </a>
                         @endif
                     @endpermiso
@@ -56,15 +63,15 @@
                     <div class="flex items-start gap-3">
                         <x-ui.icon name="warning" class="mt-0.5 flex-none text-[20px]" />
                         <div>
-                            <p class="text-body-bold font-body-bold">Tu licencia local vence pronto</p>
+                            <p class="text-body-bold font-body-bold">{{ $local ? 'Tu licencia local vence pronto' : 'Tu suscripción vence pronto' }}</p>
                             <p class="text-caption font-caption">Quedan {{ $estadoLicencia['dias_restantes'] ?? 0 }} días (vence el {{ $estadoLicencia['expira_en'] ?? '—' }}).</p>
                         </div>
                     </div>
                     @permiso('suscripcion.gestionar')
                         @if (Route::has('licencia.index'))
-                            <a href="{{ route('licencia.index') }}"
+                            <a href="{{ route($local ? 'licencia.index' : 'suscripcion.index') }}"
                                class="rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-alert-text transition hover:opacity-90">
-                                Renovar licencia
+                                {{ $local ? 'Renovar licencia' : 'Ver suscripción' }}
                             </a>
                         @endif
                     @endpermiso

@@ -2,12 +2,11 @@
 
 namespace App\Modules\Acceso\Models;
 
-use App\Modules\Personal\Models\Personal;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Organizacion\Models\Sede;
+use App\Modules\Personal\Models\Personal;
 use App\Modules\Socios\Models\Socio;
-
-use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -30,12 +29,13 @@ class RegistroAcceso extends Model
         'ocurrido_en',
         'clave_solicitud',
         'resultado',
-        'motivo',
+        'motivo', 'salida_en', 'salida_personal_id',
     ];
 
     protected function casts(): array
     {
         return [
+            'salida_en' => 'datetime',
             'ocurrido_en' => 'datetime',
         ];
     }

@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Acceso\Models\RegistroAcceso;
 use App\Modules\Acceso\Services\AccesoService;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -22,13 +21,15 @@ class AccesoWebController extends Controller
         $sedesDisponibles = $request->attributes->get('sedes_disponibles', collect());
         $sedeActivaId = $request->attributes->get('sede_activa_id') ?? $sedesDisponibles->first()?->id;
 
-        $query = RegistroAcceso::with(['socio', 'sede', 'membresia.plan'])
-            ->where('organizacion_id', $organizacionId)
-            ->whereDate('ocurrido_en', $this->hoyLima());
-
-        $this->aplicarFiltroSedesPermitidas($request, $query);
+        $actor = $request->attributes->get('personal_actual');
+        $sedesDisponibles = $sedesDisponibles->filter(fn ($s) => $actor->tienePermiso('accesos.registrar', $s->id));
+        if (! $sedesDisponibles->contains('id', $sedeActivaId)) {
+            $sedeActivaId = $sedesDisponibles->first()?->id;
+        }
+        $query = $this->accesoService->historial($actor, null, $this->hoyLima())->with(['socio', 'sede', 'membresia.plan']);
 
         return view('acceso.index', [
+            'aforo' => $this->accesoService->aforo($actor),
             'recientes' => $query->orderByDesc('ocurrido_en')->limit(12)->get(),
             'sedes' => $sedesDisponibles,
             'sedeActivaId' => $sedeActivaId ? (int) $sedeActivaId : null,
@@ -43,17 +44,19 @@ class AccesoWebController extends Controller
 
         $data = $request->validate([
             'sede_id' => ['required', 'integer', Rule::exists('sedes', 'id')->where('organizacion_id', $organizacionId)],
+            'clave_solicitud' => ['nullable', 'string', 'max:120'],
+            'tipo' => ['sometimes', 'in:entrada,salida'],
             'busqueda' => ['required', 'string', 'max:120'],
         ]);
 
         $this->autorizarPermiso($request, 'accesos.registrar', (int) $data['sede_id']);
 
         $res = $this->accesoService->registrarPorBusqueda(
-            $organizacionId,
             $personalActual,
             (int) $data['sede_id'],
             $data['busqueda'],
-            $this->hoyLima(),
+            $data['clave_solicitud'] ?? null,
+            $data['tipo'] ?? 'entrada',
         );
 
         if (! $res['encontrado']) {
@@ -66,7 +69,7 @@ class AccesoWebController extends Controller
         $registro = $res['registro'];
 
         return back()->with('ultimo_acceso', [
-            'resultado' => $registro->resultado,
+            'resultado' => $registro->tipo === 'salida' ? 'salida' : $registro->resultado,
             'socio' => $registro->socio?->nombre_completo,
             'numero_socio' => $registro->socio?->numero_socio,
             'sede' => $registro->sede?->nombre,
@@ -81,17 +84,8 @@ class AccesoWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarPermiso($request, 'accesos.registrar');
 
-        $query = RegistroAcceso::with(['socio', 'sede', 'membresia.plan'])
-            ->where('organizacion_id', $organizacionId);
-
-        $this->aplicarFiltroSedesPermitidas($request, $query);
-
-        if ($request->filled('fecha')) {
-            $query->whereDate('ocurrido_en', $request->string('fecha')->toString());
-        }
-        if ($request->filled('sede_id')) {
-            $query->where('sede_id', $request->integer('sede_id'));
-        }
+        $filtros = $request->validate(['fecha' => ['nullable', 'date_format:Y-m-d'], 'sede_id' => ['nullable', 'integer']]);
+        $query = $this->accesoService->historial($request->attributes->get('personal_actual'), $request->integer('sede_id') ?: null, $filtros['fecha'] ?? null)->with(['socio', 'sede', 'membresia.plan']);
         if ($request->filled('resultado')) {
             $query->where('resultado', $request->string('resultado')->toString());
         }

@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Modules\Membresias\Services\PlanComercialService;
+use App\Modules\Ventas\Services\BitacoraService;
 use App\Support\Menu;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -61,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('administrar-plataforma', static fn ($usuario): bool => config('fitnesscat.modalidad') === 'nube'
+            && in_array((int) $usuario->id, config('fitnesscat.administradores', []), true)
+        );
+        BitacoraService::escuchar();
         $this->registrarVistas();
 
         // Política de contraseñas robustas aplicada de forma uniforme en registros, altas y cambios de clave.

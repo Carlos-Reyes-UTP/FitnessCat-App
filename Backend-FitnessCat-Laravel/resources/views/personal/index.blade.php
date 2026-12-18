@@ -60,7 +60,6 @@
         <div class="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($miembros as $m)
                 @php
-                    $asignacionPrincipal = $m->asignacionesRoles->first();
                     $nombre = $m->usuario?->nombre ?? 'Colaborador';
                     $partes = preg_split('/\s+/', trim($nombre)) ?: [];
                     $iniciales = strtoupper(mb_substr($partes[0] ?? '?', 0, 1).mb_substr($partes[1] ?? '', 0, 1));
@@ -96,7 +95,7 @@
                         <div class="flex flex-wrap gap-1.5">
                             @foreach ($m->asignacionesRoles as $asig)
                                 <x-ui.badge tono="azul">
-                                    {{ $asig->rol?->nombre }}
+                                    {{ $asig->rol?->nombre }} @if (!$asig->sede_id) · Global @endif
                                     @if ($asig->sede && $sedes->count() > 1) · {{ $asig->sede->codigo }} @endif
                                     @if ($asig->area) · {{ $asig->area->nombre }} @endif
                                 </x-ui.badge>
@@ -122,6 +121,7 @@
                             Editar
                         </button>
                         <form method="POST" action="{{ route('personal.estado', $m->id) }}">
+                            <input type="hidden" name="activo" value="{{ $m->estaActivo() ? 0 : 1 }}">
                             @csrf
                             @method('PATCH')
                             <button type="submit"
@@ -137,34 +137,7 @@
                         <form method="POST" action="{{ route('personal.update', $m->id) }}" class="space-y-4">
                             @csrf
                             @method('PUT')
-                            <x-ui.select name="rol_id" label="Rol en el gimnasio" :value="$asignacionPrincipal?->rol_id" required>
-                                @foreach ($roles as $r)
-                                    <option value="{{ $r->id }}" @selected((int) $asignacionPrincipal?->rol_id === (int) $r->id)>{{ $r->nombre }}</option>
-                                @endforeach
-                            </x-ui.select>
-
-                            <div>
-                                <p class="mb-1.5 text-body-bold font-body-bold text-default-font">Sedes habilitadas</p>
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($sedes as $s)
-                                        <label class="flex cursor-pointer items-center gap-2 rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
-                                            <input type="checkbox" name="sede_ids[]" value="{{ $s->id }}"
-                                                   @checked($m->sedes->contains('id', $s->id))
-                                                   class="accent-brand-primary">
-                                            <span>{{ $s->nombre }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </div>
-
-                            @if ($incluyeAreas && $areas->isNotEmpty())
-                                <x-ui.select name="area_id" label="Área específica (opcional)" :value="$asignacionPrincipal?->area_id" placeholder="Toda la sede">
-                                    @foreach ($areas as $a)
-                                        <option value="{{ $a->id }}" @selected((int) $asignacionPrincipal?->area_id === (int) $a->id)>{{ $a->nombre }}</option>
-                                    @endforeach
-                                </x-ui.select>
-                            @endif
-
+                            @include('personal.asignaciones', ['miembro' => $m])
                             <div class="flex justify-end gap-2 pt-2">
                                 <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'editar-personal-{{ $m->id }}')">Cancelar</x-ui.button>
                                 <x-ui.button type="submit">Guardar</x-ui.button>
@@ -184,7 +157,7 @@
 @endsection
 
 @push('modales')
-    <x-ui.modal id="nuevo-personal" titulo="Agregar colaborador" subtitulo="Asigna su rol y la sede donde trabajará" maxWidth="max-w-[460px]">
+    <x-ui.modal id="nuevo-personal" titulo="Agregar colaborador" subtitulo="Asigna roles por sede o área" maxWidth="max-w-[460px]">
         <form method="POST" action="{{ route('personal.store') }}" class="flex w-full flex-col gap-4">
             @csrf
             <x-ui.input name="nombre" label="Nombre completo" placeholder="Ej. Ana Ruiz" required />
@@ -192,32 +165,7 @@
             <x-ui.input name="contrasena" label="Contraseña inicial" type="password"
                         hint="Obligatoria si es un usuario nuevo (mín. 8 caracteres, mayús/minús/número/símbolo)." />
 
-            <x-ui.select name="rol_id" label="Rol en el gimnasio" required>
-                @foreach ($roles as $r)
-                    <option value="{{ $r->id }}">{{ $r->nombre }}</option>
-                @endforeach
-            </x-ui.select>
-
-            <div>
-                <p class="mb-1.5 text-body-bold font-body-bold text-default-font">Sedes autorizadas</p>
-                <div class="flex flex-wrap gap-2">
-                    @foreach ($sedes as $s)
-                        <label class="flex cursor-pointer items-center gap-2 rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
-                            <input type="checkbox" name="sede_ids[]" value="{{ $s->id }}" @checked($sedes->count() === 1) class="accent-brand-primary">
-                            <span>{{ $s->nombre }} ({{ $s->codigo }})</span>
-                        </label>
-                    @endforeach
-                </div>
-            </div>
-
-            @if ($incluyeAreas && $areas->isNotEmpty())
-                <x-ui.select name="area_id" label="Área (opcional)" placeholder="Toda la sede">
-                    @foreach ($areas as $a)
-                        <option value="{{ $a->id }}">{{ $a->nombre }}</option>
-                    @endforeach
-                </x-ui.select>
-            @endif
-
+            @include('personal.asignaciones', ['miembro' => null])
             <div class="flex w-full items-center justify-end gap-3 pt-2">
                 <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'nuevo-personal')">Cancelar</x-ui.button>
                 <x-ui.button type="submit">Guardar colaborador</x-ui.button>

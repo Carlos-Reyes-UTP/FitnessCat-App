@@ -17,9 +17,9 @@
         <div class="flex items-center gap-2">
             <x-ui.button variant="outlined" type="button" onclick="window.print()">Imprimir ticket</x-ui.button>
             @permiso('ventas.anular')
-                @if ($venta->anulado_en === null)
+                @if ($venta->anulado_en === null && $venta->turnoCaja->cerrado_en === null)
                     <form method="POST" action="{{ route('ventas.anular', $venta->id) }}"
-                          data-confirmar="El stock de los productos se devolverá automáticamente al almacén."
+                          data-confirmar="Se repondrá el stock. Si hay un pago vigente, registra también su devolución antes de cerrar caja."
                           data-confirmar-titulo="¿Anular esta venta?"
                           data-confirmar-boton="Sí, anular venta">
                         @csrf

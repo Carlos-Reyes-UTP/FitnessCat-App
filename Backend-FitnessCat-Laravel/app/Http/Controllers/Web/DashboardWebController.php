@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Inventario\Models\Producto;
 use App\Modules\Acceso\Services\AccesoService;
 use App\Modules\Dashboard\Services\DashboardService;
+use App\Modules\Inventario\Models\Producto;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -55,6 +55,8 @@ class DashboardWebController extends Controller
         $this->autorizarFuncionPlan($request, 'acceso');
 
         $data = $request->validate([
+            'clave_solicitud' => ['nullable', 'string', 'max:120'],
+
             'busqueda' => ['required', 'string', 'max:100'],
         ]);
 
@@ -75,11 +77,11 @@ class DashboardWebController extends Controller
         }
 
         $res = $this->accesoService->registrarPorBusqueda(
-            $organizacionId,
             $personalActual,
             (int) $sedeActivaId,
             $data['busqueda'],
-            $this->hoyLima(),
+            $data['clave_solicitud'] ?? null,
+
         );
 
         if (! $res['encontrado']) {

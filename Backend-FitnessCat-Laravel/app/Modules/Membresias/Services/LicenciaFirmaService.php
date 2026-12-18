@@ -17,8 +17,15 @@ class LicenciaFirmaService
      */
     public function firmar(array $payload): string
     {
+        if (config('fitnesscat.modalidad') !== 'nube') {
+            throw new \InvalidArgumentException('La emisión solo está disponible en la central.');
+        }
         $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        $firma = sodium_crypto_sign_detached($json, $this->clavePrivada());
+        $privada = $this->clavePrivada();
+        if (! hash_equals($this->clavePublica(), sodium_crypto_sign_publickey_from_secretkey($privada))) {
+            throw new \InvalidArgumentException('Las claves de emisión y verificación no corresponden.');
+        }
+        $firma = sodium_crypto_sign_detached($json, $privada);
 
         return self::PREFIJO.'.'.$this->b64UrlEncode($json).'.'.$this->b64UrlEncode($firma);
     }
@@ -42,7 +49,12 @@ class LicenciaFirmaService
             return ['valida' => false, 'error' => 'La clave de licencia está corrupta o incompleta.'];
         }
 
-        if (! sodium_crypto_sign_verify_detached($firma, $json, $this->clavePublica())) {
+        try {
+            $publica = $this->clavePublica();
+        } catch (\RuntimeException|\InvalidArgumentException $e) {
+            return ['valida' => false, 'error' => $e->getMessage()];
+        }
+        if (! sodium_crypto_sign_verify_detached($firma, $json, $publica)) {
             return ['valida' => false, 'error' => 'La firma digital de la licencia no es válida.'];
         }
 
@@ -69,10 +81,14 @@ class LicenciaFirmaService
 
         return $tieneOrg
             && ! empty($payload['identificador_instalacion'])
-            && isset($payload['numero_version'])
+            && is_string($payload['identificador_instalacion'])
+            && is_int($payload['numero_version'] ?? null) && $payload['numero_version'] > 0
             && ! empty($payload['nivel'])
             && $tieneFunciones
-            && ! empty($payload['expira_en']);
+            && array_is_list($payload['funciones'])
+            && count(array_filter($payload['funciones'], 'is_string')) === count($payload['funciones'])
+            && is_string($payload['expira_en'] ?? null)
+            && ($fecha = \DateTimeImmutable::createFromFormat('!Y-m-d', $payload['expira_en'])) && $fecha->format('Y-m-d') === $payload['expira_en'];
     }
 
     private function clavePublica(): string
@@ -82,7 +98,7 @@ class LicenciaFirmaService
         if (is_string($configurada) && trim($configurada) !== '') {
             $decodificada = base64_decode(trim($configurada), true);
             if ($decodificada === false || strlen($decodificada) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
-                throw new \RuntimeException('La clave pública Ed25519 configurada no es válida.');
+                throw new \InvalidArgumentException('La clave pública Ed25519 configurada no es válida.');
             }
 
             return $decodificada;
@@ -98,7 +114,7 @@ class LicenciaFirmaService
         if (is_string($configurada) && trim($configurada) !== '') {
             $decodificada = base64_decode(trim($configurada), true);
             if ($decodificada === false || strlen($decodificada) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
-                throw new \RuntimeException('La clave privada Ed25519 configurada no es válida.');
+                throw new \InvalidArgumentException('La clave privada Ed25519 configurada no es válida.');
             }
 
             return $decodificada;
@@ -109,6 +125,9 @@ class LicenciaFirmaService
 
     private function parDerivadoDesarrollo(): string
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \InvalidArgumentException('Configura las claves Ed25519 del servicio de licencias.');
+        }
         $semillaBase = (string) config('app.key', 'fitnesscat-dev-key');
         $seed = hash('sha256', 'fitnesscat-licencia|'.$semillaBase, true);
 

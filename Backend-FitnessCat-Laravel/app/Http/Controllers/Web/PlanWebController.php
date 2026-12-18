@@ -34,6 +34,9 @@ class PlanWebController extends Controller
         $data = $request->validate([
             'nombre' => ['required', 'string', 'max:255'],
             'duracion' => ['required', 'integer', 'min:1', 'max:3650'],
+            'sesiones' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'hora_inicio' => ['nullable', 'required_with:hora_fin', 'date_format:H:i'],
+            'hora_fin' => ['nullable', 'required_with:hora_inicio', 'date_format:H:i', 'after:hora_inicio'],
             'unidad' => ['required', Rule::in(Plan::UNIDADES)],
             'precio' => ['required', 'numeric', 'min:0', 'max:999999'],
         ]);
@@ -42,6 +45,7 @@ class PlanWebController extends Controller
             'organizacion_id' => $organizacionId,
             'nombre' => trim($data['nombre']),
             'duracion' => (int) $data['duracion'],
+            'sesiones' => $data['sesiones'] ?? null, 'hora_inicio' => $data['hora_inicio'] ?? null, 'hora_fin' => $data['hora_fin'] ?? null,
             'unidad' => $data['unidad'],
             'precio_centimos' => (int) round(((float) $data['precio']) * 100),
         ]);
@@ -59,6 +63,9 @@ class PlanWebController extends Controller
         $data = $request->validate([
             'nombre' => ['required', 'string', 'max:255'],
             'duracion' => ['required', 'integer', 'min:1', 'max:3650'],
+            'sesiones' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'hora_inicio' => ['nullable', 'required_with:hora_fin', 'date_format:H:i'],
+            'hora_fin' => ['nullable', 'required_with:hora_inicio', 'date_format:H:i', 'after:hora_inicio'],
             'unidad' => ['required', Rule::in(Plan::UNIDADES)],
             'precio' => ['required', 'numeric', 'min:0', 'max:999999'],
         ]);
@@ -66,6 +73,7 @@ class PlanWebController extends Controller
         $plan->update([
             'nombre' => trim($data['nombre']),
             'duracion' => (int) $data['duracion'],
+            'sesiones' => $data['sesiones'] ?? null, 'hora_inicio' => $data['hora_inicio'] ?? null, 'hora_fin' => $data['hora_fin'] ?? null,
             'unidad' => $data['unidad'],
             'precio_centimos' => (int) round(((float) $data['precio']) * 100),
         ]);

@@ -3,17 +3,17 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Inventario\Models\Existencia;
-use App\Modules\Inventario\Models\MovimientoInventario;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\Venta;
+use App\Modules\Ventas\Services\VentaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class VentaWebController extends Controller
 {
+    public function __construct(private VentaService $servicio) {}
+
     public function index(Request $request): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
@@ -48,7 +48,7 @@ class VentaWebController extends Controller
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
 
-        $venta = Venta::with(['sede', 'puntoVenta.area', 'socio', 'personal.usuario', 'anuladoPor.usuario', 'detalles.producto', 'pagos.devolucion'])
+        $venta = Venta::with(['sede', 'puntoVenta.area', 'turnoCaja', 'socio', 'personal.usuario', 'anuladoPor.usuario', 'detalles.producto', 'pagos.devolucion'])
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
 
@@ -63,50 +63,13 @@ class VentaWebController extends Controller
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
 
-        $venta = Venta::with(['detalles', 'puntoVenta'])
+        $venta = Venta::with('puntoVenta')
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
 
         $this->autorizarPermiso($request, 'ventas.anular', (int) $venta->sede_id, (int) $venta->puntoVenta->area_id);
 
-        if ($venta->anulado_en !== null) {
-            return back()->with('error', 'Esta venta ya fue anulada.');
-        }
-
-        DB::transaction(function () use ($venta, $organizacionId, $personalActual): void {
-            $ahora = now();
-
-            $venta->update([
-                'anulado_en' => $ahora,
-                'anulado_por' => $personalActual->id,
-            ]);
-
-            foreach ($venta->detalles as $detalle) {
-                $existencia = Existencia::where('organizacion_id', $organizacionId)
-                    ->where('sede_id', $venta->sede_id)
-                    ->where('almacen_id', $detalle->almacen_id)
-                    ->where('producto_id', $detalle->producto_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($existencia) {
-                    $existencia->increment('cantidad', $detalle->cantidad);
-                }
-
-                MovimientoInventario::create([
-                    'organizacion_id' => $organizacionId,
-                    'sede_id' => $venta->sede_id,
-                    'personal_id' => $personalActual->id,
-                    'producto_id' => $detalle->producto_id,
-                    'almacen_id' => $detalle->almacen_id,
-                    'detalle_venta_id' => $detalle->id,
-                    'variacion' => $detalle->cantidad,
-                    'tipo' => 'reversion',
-                    'ocurrido_en' => $ahora,
-                    'clave_solicitud' => $venta->clave_solicitud.'-REV-'.$detalle->id,
-                ]);
-            }
-        });
+        $this->servicio->anular($personalActual, $venta);
 
         return back()->with('exito', "Venta #{$venta->id} anulada y stock revertido al almacén.");
     }

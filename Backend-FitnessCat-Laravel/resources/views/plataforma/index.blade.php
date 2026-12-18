@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FitnessCat · Administración comercial</title>
+    @vite(['resources/css/app.css','resources/js/app.js'])
+</head>
+<body class="bg-background text-default-font font-body">
+<main class="mx-auto max-w-6xl space-y-6 px-5 py-8">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-caption text-subtext-color">FitnessCat · Plataforma</p>
+            <h1 class="text-title-large font-title-large">Administración comercial</h1>
+        </div>
+        <a class="underline" href="{{ url('/dashboard') }}">Volver al panel</a>
+    </header>
+    @if ($errors->any() || session('error') || session('exito'))
+        <p role="status" class="rounded-card bg-surface-lowest p-4">{{ $errors->first() ?: (session('error') ?: session('exito')) }}</p>
+    @endif
+    <div class="grid gap-4 md:grid-cols-3">
+        <x-ui.stat titulo="Organizaciones" :valor="$total" />
+        <x-ui.stat titulo="Suspendidas en nube" :valor="$suspendidas" />
+        <x-ui.stat titulo="Cuotas de periodos vigentes" :valor="$cuotas->map(fn($c) => $c->moneda.' '.number_format($c->total/100,2))->join(' · ') ?: '—'" />
+    </div>
+    @php
+        $campo = 'rounded-lg border bg-surface-lowest p-2 text-body';
+        $fila = 'flex flex-wrap items-end gap-3 py-3';
+    @endphp
+    <details class="rounded-card bg-surface-lowest p-5">
+        <summary class="cursor-pointer font-body-bold">Tarifas por plan · Publicar nueva revisión</summary>
+        @foreach ($ofertas as $o)
+            <form method="POST" class="{{ $fila }}" action="{{ route('plataforma.revision',$o) }}">
+                @csrf
+                <span class="grow">{{ $o->nombre }} · v{{ $o->revision }} · {{ $o->moneda }}</span>
+                <label>Alta en céntimos <input class="{{ $campo }} w-28" required type="number" min="0" name="alta_centimos" value="{{ $o->alta_centimos }}"></label>
+                <label>Mes en céntimos <input class="{{ $campo }} w-28" required type="number" min="1" name="mensualidad_centimos" value="{{ $o->mensualidad_centimos }}"></label>
+                <x-ui.button type="submit" variant="outlined">Publicar</x-ui.button>
+            </form>
+        @endforeach
+    </details>
+    <form class="flex gap-3">
+        <input class="{{ $campo }} grow" name="q" value="{{ $busqueda }}" aria-label="Buscar gimnasio" placeholder="Nombre o identificador del gimnasio">
+        <x-ui.button type="submit">Buscar</x-ui.button>
+    </form>
+    @forelse ($organizaciones as $org)
+        <article class="space-y-4 rounded-card bg-surface-lowest p-5">
+            <header class="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 class="text-title-medium font-title-medium">{{ $org->nombre }}</h2>
+                    <p class="text-caption text-subtext-color">{{ $org->identificador }} · {{ $org->suspendida_en ? 'Suspendida en nube' : 'Sin suspensión manual' }}</p>
+                </div>
+                <form method="POST" action="{{ route('plataforma.estado',$org) }}">
+                    @csrf @method('PATCH')
+                    <input type="hidden" name="suspender" value="{{ $org->suspendida_en ? 0 : 1 }}">
+                    <x-ui.button type="submit" variant="outlined">{{ $org->suspendida_en ? 'Reactivar nube' : 'Suspender nube' }}</x-ui.button>
+                </form>
+            </header>
+            @foreach ($org->contratosServicio as $contrato)
+                @php
+                    $actual = $contrato->periodos->first(fn($p) => $p->fecha_inicio->toDateString() <= $hoy && $p->fin_exclusivo->toDateString() > $hoy);
+                    $licencia = $contrato->licenciaLocal;
+                    $fin = $actual?->fin_exclusivo ?? $contrato->fin_prueba_exclusivo;
+                @endphp
+                <details class="rounded-lg bg-surface-low p-4">
+                    <summary class="cursor-pointer font-body-bold">
+                        #{{ $contrato->id }} · {{ ($actual?->oferta ?? $contrato->ofertaInicial)->nombre }}
+                        · {{ $actual ? 'Pagado' : 'Prueba' }} hasta {{ $fin->copy()->subDay()->format('d/m/Y') }}
+                        {{ $contrato->fecha_cancelacion ? ' · Renovación cancelada' : '' }}
+                    </summary>
+                    @if ($contrato->fecha_cancelacion)
+                        <form method="POST" class="{{ $fila }}" action="{{ route('plataforma.renovar',[$org,$contrato]) }}">
+                            @csrf @method('PATCH')
+                            <x-ui.button type="submit" variant="outlined">Habilitar renovación</x-ui.button>
+                        </form>
+                    @endif
+                    @foreach ($contrato->periodos as $p)
+                        <p class="mt-2 text-caption">{{ $p->comprobante }} · {{ $p->oferta->nombre }} · {{ $p->fecha_inicio->format('d/m/Y') }} al {{ $p->fin_exclusivo->copy()->subDay()->format('d/m/Y') }} · {{ $p->moneda }} {{ number_format($p->cuota_centimos/100,2) }}</p>
+                    @endforeach
+                    <form class="{{ $fila }}" method="POST" action="{{ route('plataforma.periodo',[$org,$contrato]) }}">
+                        @csrf
+                        <select class="{{ $campo }}" name="oferta_id" aria-label="Plan del periodo">
+                            @foreach ($ofertas->where('modalidad',$contrato->modalidad) as $o)
+                                <option value="{{ $o->id }}">{{ $o->nombre }} · {{ $o->moneda }} {{ number_format($o->mensualidad_centimos/100,2) }}</option>
+                            @endforeach
+                        </select>
+                        <label>Inicio <input class="{{ $campo }}" type="date" name="fecha_inicio" required></label>
+                        <label>Fin exclusivo <input class="{{ $campo }}" type="date" name="fin_exclusivo" required></label>
+                        <input class="{{ $campo }}" name="comprobante" placeholder="Comprobante" required>
+                        <x-ui.button type="submit">Registrar periodo pagado</x-ui.button>
+                    </form>
+                    @if ($contrato->modalidad === 'local')
+                        <form class="{{ $fila }}" method="POST" action="{{ route('plataforma.emitir',[$org,$contrato]) }}">
+                            @csrf
+                            <label>Instalación <input class="{{ $campo }}" name="instalacion" required value="{{ $licencia?->identificador_instalacion }}"></label>
+                            <label>Versión <input class="{{ $campo }} w-20" type="number" min="1" name="version" value="{{ ($licencia?->numero_version ?? 0)+1 }}" required></label>
+                            <x-ui.button type="submit">Emitir y descargar .lic</x-ui.button>
+                        </form>
+                        @if ($licencia && !$licencia->revocada_en)
+                            <form class="{{ $fila }}" method="POST" action="{{ route('plataforma.revocar',[$org,$contrato]) }}">
+                                @csrf @method('DELETE')
+                                <x-ui.button type="submit" variant="outlined">Revocar descarga</x-ui.button>
+                                <span>Las copias offline siguen vigentes hasta su vencimiento.</span>
+                            </form>
+                        @endif
+                    @endif
+                </details>
+            @endforeach
+            <details>
+                <summary class="cursor-pointer">Crear contrato</summary>
+                <form class="{{ $fila }}" method="POST" action="{{ route('plataforma.contrato',$org) }}">
+                    @csrf
+                    <select class="{{ $campo }}" name="oferta_inicial_id" aria-label="Plan inicial">
+                        @foreach ($ofertas as $o)
+                            <option value="{{ $o->id }}">{{ $o->nombre }}</option>
+                        @endforeach
+                    </select>
+                    <select class="{{ $campo }}" name="sede_id" aria-label="Sede para contrato local">
+                        <option value="">Sin sede · Nube</option>
+                        @foreach ($org->sedes as $sede)
+                            <option value="{{ $sede->id }}">{{ $sede->nombre }}</option>
+                        @endforeach
+                    </select>
+                    <x-ui.button type="submit">Crear contrato</x-ui.button>
+                </form>
+            </details>
+        </article>
+    @empty
+        <p>No hay gimnasios que coincidan con la búsqueda.</p>
+    @endforelse
+    {{ $organizaciones->links() }}
+</main>
+</body>
+</html>
