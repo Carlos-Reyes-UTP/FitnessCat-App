@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
+use App\Modules\Membresias\Services\CuotasService;
 use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Organizacion\Services\OrganizacionSetupService;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,7 @@ class SedeWebController extends Controller
         ]);
 
         DB::transaction(function () use ($organizacionId, $data): void {
+            app(CuotasService::class)->exigirCupo($organizacionId, 'sedes', 'puntos_venta');
             $sede = Sede::create([
                 'organizacion_id' => $organizacionId,
                 'codigo' => strtoupper(trim($data['codigo'])),

@@ -95,7 +95,7 @@ class AccesoService
             if (RegistroAcceso::where('organizacion_id', $org)->where('clave_solicitud', $clave)->exists()) {
                 throw ValidationException::withMessages(['clave_solicitud' => 'La clave ya se usó en un acceso anterior.']);
             }
-            $m = $socio->desactivado_en ? null : Membresia::where('organizacion_id', $org)
+            $m = $socio->desactivado_en ? null : Membresia::conSaldo()->where('organizacion_id', $org)
                 ->where('socio_id', $socioId)->whereNull('cancelado_en')->where('fecha_inicio', '<=', $dia)
                 ->where('fin_exclusivo', '>', $dia)->orderByDesc('fin_exclusivo')->first();
             $hora = $ahora->format('H:i:s');
@@ -107,6 +107,7 @@ class AccesoService
                 $abierta !== null => 'El socio ya tiene una entrada abierta',
                 $m->hora_inicio !== null && ($hora < $m->hora_inicio || $hora >= $m->hora_fin) => 'Fuera del horario del plan',
                 $m->sesiones !== null && RegistroAcceso::where('organizacion_id', $org)->where('membresia_id', $m->id)->where('resultado', 'permitido')->count() >= $m->sesiones => 'Sin sesiones disponibles',
+                $m->precio_centimos > 0 && $m->saldo_centimos >= $m->precio_centimos => 'Falta el primer abono de la membresía',
                 default => null,
             };
 
@@ -116,8 +117,8 @@ class AccesoService
                 'resultado' => $motivo === null ? 'permitido' : 'rechazado', 'motivo' => $motivo,
             ])->id;
         });
-        $registro = RegistroAcceso::with(['socio', 'sede', 'membresia.plan'])->where('organizacion_id',$org)->findOrFail($id);
-        $registro->setAttribute('tipo',$tipo);
+        $registro = RegistroAcceso::with(['socio', 'sede', 'membresia.plan'])->where('organizacion_id', $org)->findOrFail($id);
+        $registro->setAttribute('tipo', $tipo);
 
         return [$registro, $nuevo];
     }

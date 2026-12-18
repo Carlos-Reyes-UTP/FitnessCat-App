@@ -26,7 +26,7 @@ class PlataformaController extends Controller
         $pagados = PeriodoServicio::where('fecha_inicio', '<=', $hoy)->where('fin_exclusivo', '>', $hoy);
 
         return view('plataforma.index', [
-            'organizaciones' => Organizacion::with(['sedes', 'contratosServicio.ofertaInicial', 'contratosServicio.licenciaLocal', 'contratosServicio.periodos.oferta'])
+            'organizaciones' => Organizacion::with(['sedes', 'contratosServicio.ofertaInicial', 'contratosServicio.ofertaRenovacion', 'contratosServicio.licenciaLocal', 'contratosServicio.periodos.oferta'])
                 ->when($busqueda !== '', fn ($q) => $q->where('nombre', 'ilike', "%{$busqueda}%")->orWhere('identificador', 'ilike', "%{$busqueda}%"))
                 ->orderBy('nombre')->paginate(12)->withQueryString(),
             'ofertas' => $this->servicio->listarOfertas()->sortByDesc('revision')->unique(fn ($o) => $o->modalidad.'-'.$o->nivel),
@@ -64,6 +64,20 @@ class PlataformaController extends Controller
         $this->servicio->habilitarRenovacion($actual);
 
         return back()->with('exito', 'Renovación habilitada. Se conservan los periodos y la fecha original de prueba.');
+    }
+
+    public function cambio(Request $request, Organizacion $organizacion, int $contrato): RedirectResponse
+    {
+        $actual = $this->servicio->obtenerContrato($organizacion->id, $contrato);
+        $datos = $request->validate(['oferta_id' => ['required', 'integer', 'exists:ofertas_comerciales,id']]);
+        $retirar = $request->isMethod('delete');
+        try {
+            $this->servicio->cambiarRenovacion($actual, (int) $datos['oferta_id'], $request->user()->id, $retirar);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('exito', $retirar ? 'Cambio pendiente retirado.' : 'Cambio reservado para la próxima renovación, sin modificar la cobertura actual.');
     }
 
     public function periodo(Request $request, Organizacion $organizacion, int $contrato): RedirectResponse
@@ -107,7 +121,11 @@ class PlataformaController extends Controller
 
     public function revision(Request $request, OfertaComercial $oferta): RedirectResponse
     {
-        $datos = $request->validate(['alta_centimos' => ['required', 'integer', 'min:0'], 'mensualidad_centimos' => ['required', 'integer', 'min:1']]);
+        $datos = $request->validate(['alta_centimos' => ['required', 'integer', 'min:0'], 'mensualidad_centimos' => ['required', 'integer', 'min:1'],
+            'limite_sedes' => ['nullable', 'integer', 'between:1,2147483647'],
+            'limite_personal' => ['nullable', 'integer', 'between:1,2147483647'],
+            'limite_puntos_venta' => ['nullable', 'integer', 'between:1,2147483647'],
+        ]);
         DB::transaction(function () use ($oferta, $datos) {
             $ultima = OfertaComercial::where('modalidad', $oferta->modalidad)->where('nivel', $oferta->nivel)->orderByDesc('revision')->lockForUpdate()->firstOrFail();
             abort_unless($ultima->is($oferta), 409, 'Recarga el catálogo antes de publicar.');

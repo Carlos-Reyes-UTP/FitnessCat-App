@@ -29,12 +29,16 @@
     @endphp
     <details class="rounded-card bg-surface-lowest p-5">
         <summary class="cursor-pointer font-body-bold">Tarifas por plan · Publicar nueva revisión</summary>
+        <p class="my-3 text-caption text-subtext-color">Deja un límite vacío para mantenerlo sin tope. Publicar crea una revisión nueva y conserva los contratos vigentes y las reservas anteriores.</p>
         @foreach ($ofertas as $o)
             <form method="POST" class="{{ $fila }}" action="{{ route('plataforma.revision',$o) }}">
                 @csrf
                 <span class="grow">{{ $o->nombre }} · v{{ $o->revision }} · {{ $o->moneda }}</span>
                 <label>Alta en céntimos <input class="{{ $campo }} w-28" required type="number" min="0" name="alta_centimos" value="{{ $o->alta_centimos }}"></label>
                 <label>Mes en céntimos <input class="{{ $campo }} w-28" required type="number" min="1" name="mensualidad_centimos" value="{{ $o->mensualidad_centimos }}"></label>
+                @foreach (\App\Modules\Membresias\Services\CuotasService::RECURSOS as $clave => $nombre)
+                    <label>{{ $nombre }} <input type="number" name="limite_{{ $clave }}" class="{{ $campo }} w-28" min="1" max="2147483647" value="{{ $o->limites()[$clave] }}" placeholder="Sin tope"></label>
+                @endforeach
                 <x-ui.button type="submit" variant="outlined">Publicar</x-ui.button>
             </form>
         @endforeach
@@ -55,10 +59,15 @@
                     <x-ui.button type="submit" variant="outlined">{{ $org->suspendida_en ? 'Reactivar nube' : 'Suspender nube' }}</x-ui.button>
                 </form>
             </header>
+            @php $uso = app(\App\Modules\Membresias\Services\CuotasService::class)->uso($org->id); @endphp
             @foreach ($org->contratosServicio as $contrato)
                 @php
                     $actual = $contrato->periodos->filter(fn($p) => $p->fecha_inicio->toDateString() <= $hoy)->sortByDesc('fin_exclusivo')->first();
                     $licencia = $contrato->licenciaLocal;
+                    $pendiente = $contrato->ofertaRenovacion;
+                    $ultima = $contrato->periodos->sortByDesc('fin_exclusivo')->first()?->oferta ?? $contrato->ofertaInicial;
+                    $opciones = $ofertas->where('modalidad', $contrato->modalidad);
+                    $siguiente = $contrato->siguienteInicio();
                     $fin = $actual?->fin_exclusivo ?? $contrato->fin_prueba_exclusivo;
                 @endphp
                 <details class="rounded-lg bg-surface-low p-4">
@@ -78,6 +87,33 @@
                         @endif
                         {{ $contrato->fecha_cancelacion ? ' · Renovación cancelada' : '' }}
                     </summary>
+                    @include('partials.cuotas-plan', ['titulo' => 'Uso de la organización frente a la oferta del contrato', 'limites' => ($actual?->oferta ?? $contrato->ofertaInicial)->limites()])
+                    @foreach ($contrato->periodos->filter(fn ($p) => $p->fecha_inicio->toDateString() > $hoy) as $futuro)
+                        @include('partials.cuotas-plan', ['titulo' => 'Periodo pagado · '.$futuro->oferta->nombre.' desde '.$futuro->fecha_inicio->format('d/m/Y'), 'limites' => $futuro->oferta->limites()])
+                    @endforeach
+                    @unless ($contrato->fecha_cancelacion)
+                        <h3 class="font-body-bold">Cambio al renovar</h3>
+                        <p class="text-caption">Desde {{ $siguiente }} al registrar el periodo pagado. Sin prorrateo. En Local se debe emitir e instalar una nueva licencia.</p>
+                        <form class="{{ $fila }}" method="POST" action="{{ route('plataforma.cambio', [$org, $contrato]) }}">
+                            @csrf
+                            @if ($pendiente)
+                                @method('DELETE')
+                                <input type="hidden" name="oferta_id" value="{{ $pendiente->id }}">
+                                @include('partials.cuotas-plan', ['titulo' => 'Reserva · '.$pendiente->nombre.' v'.$pendiente->revision, 'limites' => $pendiente->limites()])
+                                <x-ui.button type="submit" variant="outlined">Retirar cambio</x-ui.button>
+                            @else
+                                <select class="{{ $campo }} max-w-full" name="oferta_id" aria-label="Plan de renovación" required>
+                                    <option value="">Selecciona la próxima oferta</option>
+                                    @foreach ($opciones as $o)
+                                        @unless ($o->is($ultima))
+                                            <option value="{{ $o->id }}">{{ $o->nombre }} v{{ $o->revision }} · {{ $o->moneda }} {{ number_format($o->mensualidad_centimos/100, 2) }} · Sedes {{ $o->limite_sedes ?? '∞' }} · Personal {{ $o->limite_personal ?? '∞' }} · Puntos {{ $o->limite_puntos_venta ?? '∞' }}</option>
+                                        @endunless
+                                    @endforeach
+                                </select>
+                                <x-ui.button type="submit" variant="outlined">Programar cambio</x-ui.button>
+                            @endif
+                        </form>
+                    @endunless
                     @if ($contrato->fecha_cancelacion)
                         <form method="POST" class="{{ $fila }}" action="{{ route('plataforma.renovar',[$org,$contrato]) }}">
                             @csrf @method('PATCH')
@@ -90,11 +126,11 @@
                     <form class="{{ $fila }}" method="POST" action="{{ route('plataforma.periodo',[$org,$contrato]) }}">
                         @csrf
                         <select class="{{ $campo }}" name="oferta_id" aria-label="Plan del periodo">
-                            @foreach ($ofertas->where('modalidad',$contrato->modalidad) as $o)
-                                <option value="{{ $o->id }}">{{ $o->nombre }} · {{ $o->moneda }} {{ number_format($o->mensualidad_centimos/100,2) }}</option>
+                            @foreach ($pendiente ? [$pendiente] : $opciones as $o)
+                                <option value="{{ $o->id }}" @selected($pendiente || $o->nivel === $ultima->nivel)>{{ $o->nombre }} · {{ $o->moneda }} {{ number_format($o->mensualidad_centimos/100,2) }}</option>
                             @endforeach
                         </select>
-                        <label>Inicio <input class="{{ $campo }}" type="date" name="fecha_inicio" required></label>
+                        <label>Inicio <input class="{{ $campo }}" type="date" name="fecha_inicio" @if ($pendiente) min="{{ $siguiente }}" value="{{ $siguiente }}" @endif required></label>
                         <label>Fin exclusivo <input class="{{ $campo }}" type="date" name="fin_exclusivo" required></label>
                         <input class="{{ $campo }}" name="comprobante" placeholder="Comprobante" required>
                         <x-ui.button type="submit">Registrar periodo pagado</x-ui.button>

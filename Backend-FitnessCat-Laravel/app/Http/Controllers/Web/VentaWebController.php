@@ -8,6 +8,7 @@ use App\Modules\Ventas\Models\Venta;
 use App\Modules\Ventas\Services\VentaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class VentaWebController extends Controller
@@ -19,10 +20,15 @@ class VentaWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['ventas.crear', 'ventas.cobrar', 'ingresos.ver']);
 
-        $query = Venta::with(['sede', 'puntoVenta', 'socio', 'pagos', 'detalles'])
+        $query = Venta::with(['sede', 'puntoVenta', 'socio', 'pagos.devoluciones', 'detalles'])
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
+
+        $ticket = strtoupper(trim($request->string('ticket')->toString()));
+        if ($ticket !== '') {
+            $query->porTicket($ticket);
+        }
 
         $estado = $request->string('estado', 'todas')->toString();
         if ($estado === 'activas') {
@@ -39,22 +45,39 @@ class VentaWebController extends Controller
             'ventas' => $query->orderByDesc('vendido_en')->paginate(20)->withQueryString(),
             'filtros' => [
                 'estado' => $estado,
+                'ticket' => $ticket,
                 'fecha' => $request->string('fecha')->toString(),
             ],
         ]);
     }
 
-    public function show(Request $request, int $id): View
+    private function ventaAutorizada(Request $request, int $id): Venta
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
 
-        $venta = Venta::with(['sede', 'puntoVenta.area', 'turnoCaja', 'socio', 'personal.usuario', 'anuladoPor.usuario', 'detalles.producto', 'pagos.devolucion'])
+        $venta = Venta::with(['sede', 'puntoVenta.area', 'turnoCaja', 'socio', 'personal.usuario', 'anuladoPor.usuario', 'detalles.producto', 'pagos.devoluciones'])
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
 
         $this->autorizarAlgunPermiso($request, ['ventas.crear', 'ventas.cobrar', 'ingresos.ver'], (int) $venta->sede_id, (int) $venta->puntoVenta->area_id);
 
-        return view('ventas.show', ['venta' => $venta]);
+        return $venta;
+    }
+
+    public function show(Request $request, int $id): View
+    {
+        return view('ventas.show', ['venta' => $this->ventaAutorizada($request, $id)]);
+    }
+
+    public function ticket(Request $request, int $id): Response
+    {
+        $venta = $this->ventaAutorizada($request, $id);
+
+        return response()->view('ventas.ticket', [
+            'venta' => $venta,
+            'papel' => $request->integer('papel') === 58 ? 58 : 80,
+            'copia' => $request->boolean('copia'),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function anular(Request $request, int $id): RedirectResponse

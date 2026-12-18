@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ventas\Models;
 
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -18,6 +19,8 @@ class Devolucion extends Model
         'turno_caja_id',
         'pago_id',
         'motivo',
+        'referencia',
+        'importe_centimos',
         'devuelto_en',
         'clave_solicitud',
     ];
@@ -27,6 +30,11 @@ class Devolucion extends Model
         return [
             'devuelto_en' => 'datetime',
         ];
+    }
+
+    public function personal(): BelongsTo
+    {
+        return $this->belongsTo(Personal::class, 'personal_id');
     }
 
     public function turnoCaja(): BelongsTo

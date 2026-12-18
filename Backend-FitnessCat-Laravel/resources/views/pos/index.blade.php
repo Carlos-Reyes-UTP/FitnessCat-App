@@ -70,8 +70,8 @@
         </div>
 
         {{-- Ticket / Cobro --}}
-        <div class="col-span-4 flex flex-col justify-between rounded-card bg-surface-lowest p-5 mobile:col-span-1">
-            <form method="POST" action="{{ route('pos.vender') }}" class="flex h-full flex-col justify-between gap-4">
+        <div class="col-span-4 flex min-h-0 flex-col overflow-y-auto justify-between rounded-card bg-surface-lowest p-5 mobile:col-span-1">
+            <form x-data="mediosPago" method="POST" action="{{ route('pos.vender') }}" class="flex h-full flex-col justify-between gap-4">
                 @csrf
                 <x-ui.idempotency />
                 <input type="hidden" name="turno_caja_id" value="{{ $turnoActivo->id }}">
@@ -104,19 +104,14 @@
                 </div>
 
                 <div class="space-y-3 border-t border-solid border-surface-high pt-3">
-                    <x-ui.select name="metodo" label="Método de pago" value="Efectivo" :options="[
-                        'Efectivo' => 'Efectivo',
-                        'Tarjeta' => 'Tarjeta',
-                        'Yape / Plin' => 'Yape / Plin',
-                        'Transferencia' => 'Transferencia',
-                    ]" required />
+                    @include('partials.medios-pago', ['importe' => 'total'])
 
                     <div class="flex items-center justify-between">
                         <span class="text-body-bold font-body-bold text-default-font">Total a cobrar</span>
                         <span class="text-headline-small font-headline-small tabular-nums text-default-font" x-text="fmt(total)"></span>
                     </div>
 
-                    <x-ui.button type="submit" class="w-full py-3" ::disabled="carrito.length === 0">
+                    <x-ui.button type="submit" class="w-full py-3" ::disabled="carrito.length === 0 || !!aviso(total)">
                         Registrar y cobrar venta
                     </x-ui.button>
                 </div>

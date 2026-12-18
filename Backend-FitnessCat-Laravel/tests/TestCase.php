@@ -2,12 +2,25 @@
 
 namespace Tests;
 
+use App\Modules\Membresias\Models\Membresia;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function abonarParaIngreso(int $membresiaId): void
+    {
+        $membresia = Membresia::findOrFail($membresiaId);
+        $punto = DB::table('puntos_venta')->where('sede_id', $membresia->sede_id)
+            ->where('vende_membresias', true)->firstOrFail();
+        $turno = $this->postJson('/api/caja/turnos/abrir', ['sede_id' => $membresia->sede_id,
+            'punto_venta_id' => $punto->id, 'apertura_centimos' => 0])->assertCreated()->json('id');
+        $this->postJson('/api/pagos', ['sede_id' => $membresia->sede_id, 'turno_caja_id' => $turno,
+            'membresia_id' => $membresiaId, 'importe_centimos' => 100, 'abono' => true, 'metodo' => 'Efectivo'])->assertCreated();
+    }
+
     protected function enlacePropietario(string $correo): string
     {
         $mensaje = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage();

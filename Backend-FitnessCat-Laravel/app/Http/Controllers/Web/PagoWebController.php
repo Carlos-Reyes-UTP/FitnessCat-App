@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ValidaPagos;
 use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\Devolucion;
@@ -17,6 +18,8 @@ use Illuminate\View\View;
 
 class PagoWebController extends Controller
 {
+    use ValidaPagos;
+
     public function __construct(private PagoService $servicio) {}
 
     public function index(Request $request): View
@@ -24,12 +27,12 @@ class PagoWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['membresias.cobrar', 'ventas.cobrar', 'ingresos.ver']);
 
-        $query = Pago::with(['venta.puntoVenta', 'membresia.socio', 'membresia.plan', 'turnoCaja.puntoVenta', 'devolucion'])
+        $query = Pago::with(['venta.puntoVenta', 'membresia.socio', 'membresia.plan', 'turnoCaja.puntoVenta', 'devoluciones'])
             ->where('organizacion_id', $organizacionId);
         $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->filled('metodo')) {
-            $query->where('metodo', $request->string('metodo')->toString());
+            $query->whereRaw('lower(trim(metodo)) = ?', [mb_strtolower($request->string('metodo')->toString())]);
         }
         if ($request->filled('fecha')) {
             $query->whereDate('pagado_en', $request->string('fecha')->toString());
@@ -44,7 +47,8 @@ class PagoWebController extends Controller
         $membresiasPendientes = Membresia::with(['socio', 'plan'])
             ->where('organizacion_id', $organizacionId)
             ->whereNull('cancelado_en')
-            ->whereDoesntHave('pagos', static fn ($p) => $p->whereDoesntHave('devolucion'))
+            ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+            ->conSaldo(true)
             ->orderByDesc('id')
             ->limit(50)
             ->get();
@@ -52,7 +56,8 @@ class PagoWebController extends Controller
         $ventasPendientes = Venta::with('puntoVenta')
             ->where('organizacion_id', $organizacionId)
             ->whereNull('anulado_en')
-            ->whereDoesntHave('pagos', static fn ($p) => $p->whereDoesntHave('devolucion'))
+            ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+            ->whereDoesntHave('pagos', static fn ($p) => $p->conSaldo())
             ->orderByDesc('id')
             ->limit(50)
             ->get();
@@ -79,7 +84,10 @@ class PagoWebController extends Controller
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'documento' => ['required', 'string'], // formato "membresia:ID" o "venta:ID"
-            'metodo' => ['required', 'string', 'max:50'],
+            'importe_centimos' => ['sometimes', 'integer', 'min:1'],
+            ...$this->reglasPagos(),
+            'metodo' => ['required_without:pagos', 'string', 'max:50'],
+            'referencia' => ['nullable', 'string', 'max:100'],
         ]);
 
         if (! preg_match('/^(membresia|venta):(\d+)$/', $data['documento'], $m)) {
@@ -102,6 +110,9 @@ class PagoWebController extends Controller
         }
 
         $data[$tipo.'_id'] = $docId;
+        if ($tipo === 'membresia' && isset($data['importe_centimos'])) {
+            $data['abono'] = true;
+        }
         $this->servicio->cobrar($personalActual, $turno, $data);
 
         return back()->with('exito', 'Pago registrado correctamente.');
@@ -116,9 +127,9 @@ class PagoWebController extends Controller
             ->where('organizacion_id', $organizacionId);
         $this->aplicarFiltroSedesPermitidas($request, $query);
 
-        $pagosReembolsables = Pago::with(['venta', 'membresia.socio'])
+        $pagosReembolsables = Pago::with(['venta', 'membresia.socio', 'devoluciones'])
             ->where('organizacion_id', $organizacionId)
-            ->whereDoesntHave('devolucion')
+            ->conSaldo()
             ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
             ->orderByDesc('pagado_en')
             ->limit(60)
@@ -147,6 +158,8 @@ class PagoWebController extends Controller
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'pago_id' => ['required', 'integer', Rule::exists('pagos', 'id')->where('organizacion_id', $organizacionId)],
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
+            ...$this->reglasDevolucion(),
+            'importe' => ['nullable', 'prohibits:importe_centimos', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
             'motivo' => ['required', 'string', 'max:255'],
         ]);
 
@@ -155,6 +168,11 @@ class PagoWebController extends Controller
 
         $this->autorizarPermiso($request, 'ventas.anular', (int) $pago->sede_id, (int) $turno->puntoVenta->area_id);
 
+        if (isset($data['importe'])) {
+            $partes = explode('.', $data['importe']);
+            $data['importe_centimos'] = (int) $partes[0] * 100 + (int) str_pad($partes[1] ?? '', 2, '0');
+            unset($data['importe']);
+        }
         $this->servicio->devolver($personalActual, $turno, $data);
 
         return back()->with('exito', 'Devolución registrada.');

@@ -110,7 +110,7 @@ class ReporteWebController extends Controller
             foreach ($ventas as $venta) {
                 $metodos = $venta->pagos->pluck('metodo')->filter()->unique()->implode(' / ');
                 fputcsv($salida, [
-                    '#'.$venta->id,
+                    $venta->numero_ticket.' (#'.$venta->id.')',
                     Carbon::parse($venta->vendido_en)->timezone(self::ZONA_HORARIA_NEGOCIO)->format('d/m/Y H:i'),
                     $venta->sede?->nombre ?? '—',
                     $venta->puntoVenta?->nombre ?? '—',

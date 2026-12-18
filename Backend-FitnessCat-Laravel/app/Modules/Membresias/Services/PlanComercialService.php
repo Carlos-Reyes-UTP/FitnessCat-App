@@ -41,6 +41,7 @@ class PlanComercialService
 
         return [
             'nivel' => $estado['nivel'],
+            'limites' => $estado['limites'],
             'modalidad' => $estado['modalidad'] ?? config('fitnesscat.modalidad'),
             'en_prueba' => $estado['estado'] === 'prueba',
             'funciones' => $estado['funciones'],

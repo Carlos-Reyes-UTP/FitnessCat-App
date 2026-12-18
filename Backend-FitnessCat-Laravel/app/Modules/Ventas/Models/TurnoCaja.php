@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class TurnoCaja extends Model
 {
@@ -106,8 +107,16 @@ class TurnoCaja extends Model
         // La devolución afecta a la caja que entrega el dinero, aunque el cobro sea anterior.
         $devueltos = Devolucion::query()->join('pagos', 'pagos.id', '=', 'devoluciones.pago_id')
             ->whereColumn('devoluciones.turno_caja_id', 'turnos_caja.id')
-            ->selectRaw('coalesce(sum(pagos.importe_centimos), 0)');
+            ->selectRaw('coalesce(sum(devoluciones.importe_centimos), 0)');
         $efectivo = "lower(trim(pagos.metodo)) = 'efectivo'";
+
+        $medios = DB::query()->fromSub(function ($consulta): void {
+            $consulta->from('pagos')->selectRaw('lower(trim(metodo)) as medio, importe_centimos as neto')
+                ->whereColumn('turno_caja_id', 'turnos_caja.id')
+                ->unionAll(Devolucion::query()->join('pagos', 'pagos.id', '=', 'devoluciones.pago_id')
+                    ->selectRaw('lower(trim(pagos.metodo)), -devoluciones.importe_centimos')
+                    ->whereColumn('devoluciones.turno_caja_id', 'turnos_caja.id'));
+        }, 'movimientos_medio')->selectRaw('medio, sum(neto) as neto')->groupBy('medio');
 
         return $query->with('aprobacion')
             ->withSum(['movimientos as ingresos' => fn ($q) => $q->where('tipo', 'ingreso')], 'importe_centimos')
@@ -115,6 +124,8 @@ class TurnoCaja extends Model
             ->withSum(['movimientos as gastos' => fn ($q) => $q->where('tipo', 'gasto')], 'importe_centimos')
             ->withSum('pagos', 'importe_centimos')
             ->withSum(['pagos as efectivo_cobrado' => fn ($q) => $q->whereRaw($efectivo)], 'importe_centimos')
+            ->addSelect(['neto_medios' => DB::query()->fromSub($medios, 'totales')
+                ->selectRaw('json_object_agg(medio, neto)')])
             ->addSelect(['devuelto' => $devueltos, 'efectivo_devuelto' => (clone $devueltos)->whereRaw($efectivo)]);
     }
 
@@ -140,6 +151,7 @@ class TurnoCaja extends Model
             'total_pagos_centimos' => (int) $this->pagos_sum_importe_centimos,
             'total_devoluciones_centimos' => (int) $this->devuelto,
             'efectivo_neto_centimos' => $efectivo,
+            'neto_por_medio_centimos' => json_decode($this->neto_medios ?? '{}', true, flags: JSON_THROW_ON_ERROR),
             'otros_medios_neto_centimos' => $neto - $efectivo,
             'efectivo_esperado_centimos' => $esperado,
             'conteo_centimos' => $this->conteo_centimos,

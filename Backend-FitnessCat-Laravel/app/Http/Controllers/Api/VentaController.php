@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ValidaPagos;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\PuntoVenta;
 use App\Modules\Ventas\Models\TurnoCaja;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class VentaController extends Controller
 {
+    use ValidaPagos;
+
     public function __construct(private VentaService $servicio) {}
 
     public function index(Request $request): JsonResponse
@@ -25,6 +28,10 @@ class VentaController extends Controller
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
+
+        if ($request->filled('ticket')) {
+            $query->porTicket($request->string('ticket')->toString());
+        }
 
         if ($request->filled('punto_venta_id')) {
             $pv = PuntoVenta::where('organizacion_id', $organizacionId)->findOrFail($request->integer('punto_venta_id'));
@@ -43,7 +50,7 @@ class VentaController extends Controller
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
 
-        $venta = Venta::with(['sede', 'puntoVenta.area', 'socio', 'personal.usuario', 'detalles.producto', 'detalles.almacen', 'pagos.devolucion'])
+        $venta = Venta::with(['sede', 'puntoVenta.area', 'socio', 'personal.usuario', 'detalles.producto', 'detalles.almacen', 'pagos.devolucion', 'pagos.devoluciones'])
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
 
@@ -68,7 +75,9 @@ class VentaController extends Controller
             'items.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('organizacion_id', $organizacionId)],
             'items.*.cantidad' => ['required', 'integer', 'min:1'],
             'items.*.precio_unitario_centimos' => ['nullable', 'integer', 'min:0'],
-            'pago' => ['nullable', 'array', 'min:1'],
+            ...$this->reglasPagos(true),
+            'pago' => ['nullable', 'array:metodo,importe_centimos,referencia,clave_solicitud', 'min:1'],
+            'pago.referencia' => ['nullable', 'string', 'max:100'],
             'pago.metodo' => ['required_with:pago', 'string', 'max:50'],
             'pago.importe_centimos' => ['required_with:pago', 'integer', 'min:1'],
             'pago.clave_solicitud' => ['nullable', 'string', 'max:120'],
@@ -95,7 +104,7 @@ class VentaController extends Controller
         $areaId = (int) $puntoVenta->area_id;
         $this->autorizarPermiso($request, 'ventas.crear', $sedeId, $areaId);
 
-        if (! empty($data['pago'])) {
+        if (! empty($data['pago']) || isset($data['pagos'])) {
             $this->autorizarPermiso($request, 'ventas.cobrar', $sedeId, $areaId);
         }
 

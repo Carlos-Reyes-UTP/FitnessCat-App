@@ -90,7 +90,7 @@ class InventarioService
      */
     public function listarMovimientos(int $organizacionId, ?array $sedesPermitidas, array $filtros, int $porPagina): LengthAwarePaginator
     {
-        $query = MovimientoInventario::with(['sede', 'almacen', 'producto', 'personal.usuario', 'detalleVenta'])
+        $query = MovimientoInventario::with(['sede', 'almacen', 'producto', 'personal.usuario', 'detalleVenta.venta:id,serie_ticket,correlativo_ticket'])
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarAlcanceSedes($query, $sedesPermitidas, isset($filtros['sede_id']) && $filtros['sede_id'] !== '' ? (int) $filtros['sede_id'] : null);

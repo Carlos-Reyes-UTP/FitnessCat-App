@@ -4,8 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Inventario\Models\Almacen;
-use App\Modules\Organizacion\Models\Area;
 use App\Modules\Inventario\Models\Producto;
+use App\Modules\Membresias\Services\CuotasService;
+use App\Modules\Organizacion\Models\Area;
 use App\Modules\Ventas\Models\PuntoVenta;
 use App\Modules\Ventas\Models\PuntoVentaProducto;
 use Illuminate\Http\JsonResponse;
@@ -89,7 +90,7 @@ class PuntoVentaController extends Controller
                 ->findOrFail($data['almacen_id']);
         }
 
-        $puntoVenta = PuntoVenta::create([
+        $puntoVenta = app(CuotasService::class)->crearPunto([
             'organizacion_id' => $organizacionId,
             'sede_id' => $sedeId,
             'area_id' => $data['area_id'],
@@ -175,7 +176,7 @@ class PuntoVentaController extends Controller
             'activo' => ['required', 'boolean'],
         ]);
 
-        $puntoVenta->update(['activo' => $data['activo']]);
+        $puntoVenta = app(CuotasService::class)->cambiarEstadoPunto($puntoVenta, (bool) $data['activo']);
 
         return response()->json($puntoVenta->fresh(['sede', 'area', 'almacen', 'productos']));
     }

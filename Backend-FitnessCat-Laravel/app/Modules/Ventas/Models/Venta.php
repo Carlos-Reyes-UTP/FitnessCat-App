@@ -2,11 +2,11 @@
 
 namespace App\Modules\Ventas\Models;
 
-use App\Modules\Personal\Models\Personal;
-use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Socios\Models\Socio;
-
 use App\Models\Concerns\PerteneceAOrganizacion;
+use App\Modules\Organizacion\Models\Sede;
+use App\Modules\Personal\Models\Personal;
+use App\Modules\Socios\Models\Socio;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,6 +18,19 @@ class Venta extends Model
     protected $table = 'ventas';
 
     public $timestamps = false;
+
+    protected $hidden = ['cabecera_ticket'];
+
+    protected $appends = ['numero_ticket'];
+
+    public function getNumeroTicketAttribute(): ?string
+    {
+        if (! isset($this->serie_ticket, $this->correlativo_ticket)) {
+            return null;
+        }
+
+        return $this->serie_ticket.'-'.str_pad((string) $this->correlativo_ticket, 8, '0', STR_PAD_LEFT);
+    }
 
     protected $fillable = [
         'organizacion_id',
@@ -37,9 +50,21 @@ class Venta extends Model
     {
         return [
             'vendido_en' => 'datetime',
+            'cabecera_ticket' => 'array',
+            'correlativo_ticket' => 'integer',
             'total_centimos' => 'integer',
             'anulado_en' => 'datetime',
         ];
+    }
+
+    public function scopePorTicket(Builder $query, string $numero): Builder
+    {
+        if (! preg_match('/^(T[0-9]{3,19})-([0-9]{1,19})$/D', strtoupper(trim($numero)), $partes)
+            || (int) $partes[2] < 1 || (string) (int) $partes[2] !== ltrim($partes[2], '0')) {
+            return $query->whereRaw('false');
+        }
+
+        return $query->where('serie_ticket', $partes[1])->where('correlativo_ticket', (int) $partes[2]);
     }
 
     public function sede(): BelongsTo

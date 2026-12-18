@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ValidaPagos;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Pago;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class PagoController extends Controller
 {
+    use ValidaPagos;
+
     public function __construct(private PagoService $servicio) {}
 
     public function index(Request $request): JsonResponse
@@ -21,7 +24,7 @@ class PagoController extends Controller
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['membresias.cobrar', 'ventas.cobrar', 'ingresos.ver']);
 
-        $query = Pago::with(['venta.puntoVenta', 'membresia.socio', 'turnoCaja.puntoVenta', 'devolucion'])
+        $query = Pago::with(['venta.puntoVenta', 'membresia.socio', 'turnoCaja.puntoVenta', 'devolucion', 'devoluciones'])
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
@@ -44,8 +47,11 @@ class PagoController extends Controller
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'venta_id' => ['nullable', 'integer', Rule::exists('ventas', 'id')->where('organizacion_id', $organizacionId)],
             'membresia_id' => ['nullable', 'integer', Rule::exists('membresias', 'id')->where('organizacion_id', $organizacionId)],
-            'importe_centimos' => ['required', 'integer', 'min:1'],
-            'metodo' => ['required', 'string', 'max:50'],
+            'abono' => ['sometimes', 'boolean', Rule::prohibitedIf($request->filled('venta_id'))],
+            'importe_centimos' => ['required_if:abono,1', 'required_without:pagos', 'integer', 'min:1'],
+            ...$this->reglasPagos(),
+            'metodo' => ['required_without:pagos', 'string', 'max:50'],
+            'referencia' => ['nullable', 'string', 'max:100'],
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);
 
@@ -84,6 +90,12 @@ class PagoController extends Controller
 
         $pago = $this->servicio->cobrar($personalActual, $turno, $data);
 
+        if ($pago->grupo) {
+            $partes = Pago::where('organizacion_id', $organizacionId)->where('grupo', $pago->grupo)->orderBy('id')->get();
+
+            return response()->json(['pagos' => $partes, 'importe_centimos' => $partes->sum('importe_centimos')], $pago->wasRecentlyCreated ? 201 : 200);
+        }
+
         return response()->json($pago, $pago->wasRecentlyCreated ? 201 : 200);
     }
 
@@ -113,6 +125,7 @@ class PagoController extends Controller
         $data = $request->validate([
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'pago_id' => ['required', 'integer', Rule::exists('pagos', 'id')->where('organizacion_id', $organizacionId)],
+            ...$this->reglasDevolucion(),
             'motivo' => ['required', 'string', 'max:255'],
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
         ]);

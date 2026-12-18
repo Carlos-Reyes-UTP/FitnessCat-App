@@ -126,6 +126,7 @@ class WebFase3Test extends TestCase
         ])->assertRedirect()->assertSessionHas('exito');
 
         $this->get('/membresias')->assertOk()->assertSee('Lucía Vega')->assertSee('Vigente');
+        $this->abonarParaIngreso(Membresia::where('socio_id', $socioConPlan->id)->sole()->id);
         $this->get('/socios')->assertOk()->assertSee('Pase 30 días')->assertSee('Vigente');
         $this->get("/socios/{$socioConPlan->id}")->assertOk()->assertSee('Pase 30 días');
 

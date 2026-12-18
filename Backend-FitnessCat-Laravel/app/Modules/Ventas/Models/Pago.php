@@ -2,11 +2,12 @@
 
 namespace App\Modules\Ventas\Models;
 
-use App\Modules\Membresias\Models\Membresia;
-
 use App\Models\Concerns\PerteneceAOrganizacion;
+use App\Modules\Membresias\Models\Membresia;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pago extends Model
@@ -26,6 +27,8 @@ class Pago extends Model
         'membresia_id',
         'importe_centimos',
         'metodo',
+        'referencia',
+        'grupo',
         'pagado_en',
         'clave_solicitud',
     ];
@@ -51,6 +54,21 @@ class Pago extends Model
     public function membresia(): BelongsTo
     {
         return $this->belongsTo(Membresia::class, 'membresia_id');
+    }
+
+    public function devoluciones(): HasMany
+    {
+        return $this->hasMany(Devolucion::class, 'pago_id');
+    }
+
+    public function scopeConSaldo(Builder $query): Builder
+    {
+        return $query->whereRaw('pagos.importe_centimos > (select coalesce(sum(d.importe_centimos), 0) from devoluciones d where d.pago_id = pagos.id)');
+    }
+
+    public function saldoCentimos(): int
+    {
+        return $this->importe_centimos - $this->devoluciones->sum('importe_centimos');
     }
 
     public function devolucion(): HasOne

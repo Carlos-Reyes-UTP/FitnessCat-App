@@ -16,7 +16,7 @@ class MembresiaController extends Controller
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['membresias.renovar', 'membresias.cobrar', 'socios.asignados']);
 
-        $query = Membresia::with(MembresiaService::RELACIONES)->withCount('entradas')
+        $query = Membresia::conSaldo()->with(MembresiaService::RELACIONES)->withCount('entradas')
             ->where('organizacion_id', $organizacionId);
 
         if ($request->filled('socio_id')) {
@@ -47,7 +47,7 @@ class MembresiaController extends Controller
     {
         $organizacionId = $request->attributes->get('organizacion_actual_id');
 
-        $membresia = Membresia::with(MembresiaService::RELACIONES)->withCount('entradas')
+        $membresia = Membresia::conSaldo()->with(MembresiaService::RELACIONES)->withCount('entradas')
             ->where('organizacion_id', $organizacionId)
             ->findOrFail($id);
 

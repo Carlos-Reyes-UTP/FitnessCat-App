@@ -11,6 +11,7 @@ use App\Modules\Socios\Models\Socio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class MembresiaWebController extends Controller
@@ -21,7 +22,7 @@ class MembresiaWebController extends Controller
         $this->autorizarAlgunPermiso($request, ['membresias.renovar', 'membresias.cobrar', 'socios.asignados']);
         $hoy = $this->hoyLima();
 
-        $query = Membresia::with(MembresiaService::RELACIONES)->withCount('entradas')
+        $query = Membresia::conSaldo()->with(MembresiaService::RELACIONES)->withCount('entradas')
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
@@ -57,6 +58,8 @@ class MembresiaWebController extends Controller
         return view('membresias.index', [
             'membresias' => $query->orderByDesc('id')->paginate(15)->withQueryString(),
             'socioSeleccionado' => Socio::where('organizacion_id', $organizacionId)->whereNull('desactivado_en')->find((int) $request->old('socio_id')),
+            'promociones' => DB::table('promociones')->where('organizacion_id', $organizacionId)
+                ->whereNull('retirada_en')->where('hasta', '>=', $hoy)->orderBy('desde')->get(),
             'planes' => Plan::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->orderBy('id')->get(),
             'sedes' => $request->attributes->get('sedes_disponibles', collect()),
             'sedeActivaId' => $request->attributes->get('sede_activa_id'),

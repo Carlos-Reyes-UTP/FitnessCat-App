@@ -66,7 +66,7 @@ class MembresiasAccesoTest extends TestCase
 
     public function test_entrada_salida_aforo_y_reintento_compartido(): void
     {
-        $this->postJson('/api/membresias', $this->datos)->assertCreated();
+        $this->abonarParaIngreso($this->postJson('/api/membresias', $this->datos)->assertCreated()->json('id'));
         $this->post('/acceso/registrar', ['busqueda' => 'A01', 'clave_solicitud' => 'e1'] + $this->datos)->assertSessionHas('ultimo_acceso.resultado', 'permitido');
         $this->acceso(['clave_solicitud' => 'e1'])->assertOk();
         $this->acceso()->assertCreated()->assertJsonPath('resultado', 'rechazado');
@@ -88,6 +88,7 @@ class MembresiasAccesoTest extends TestCase
     public function test_pausa_con_historial_y_reanudacion_automatica(): void
     {
         $id = $this->postJson('/api/membresias', $this->datos)->assertCreated()->json('id');
+        $this->abonarParaIngreso($id);
         $pausa = ['dias' => 3, 'motivo' => 'Viaje'];
         $this->postJson("/api/membresias/$id/pausas", $pausa)->assertCreated()->assertJsonPath('fin_exclusivo', '2027-03-03');
         $this->postJson("/api/membresias/$id/pausas", $pausa)->assertUnprocessable();
@@ -102,7 +103,7 @@ class MembresiasAccesoTest extends TestCase
     {
         $id = $this->datos['plan_id'];
         $this->putJson("/api/planes/$id", ['sesiones' => 1, 'hora_inicio' => '08:00', 'hora_fin' => '20:00'])->assertOk();
-        $this->postJson('/api/membresias', $this->datos)->assertCreated();
+        $this->abonarParaIngreso($this->postJson('/api/membresias', $this->datos)->assertCreated()->json('id'));
         $this->putJson("/api/planes/$id", ['sesiones' => 10, 'hora_inicio' => null, 'hora_fin' => null])->assertOk();
         $this->acceso()->assertJsonPath('resultado', 'rechazado');
         $this->travel(12)->hours();
@@ -126,6 +127,7 @@ class MembresiasAccesoTest extends TestCase
     public function test_salida_web_tras_cancelacion_y_reporte_nocturno(): void
     {
         $id = $this->postJson('/api/membresias', $this->datos)->assertCreated()->json('id');
+        $this->abonarParaIngreso($id);
         $this->acceso()->assertJsonPath('resultado', 'permitido');
         $this->getJson('/api/dashboard/resumen')->assertJsonPath('accesos_hoy.permitidos', 1);
         $this->get('/acceso')->assertOk()->assertSee('1 presentes');
@@ -141,6 +143,6 @@ class MembresiasAccesoTest extends TestCase
         $this->post('/planes', $plan)->assertSessionHasErrors('hora_fin');
         $this->post('/planes', $plan + ['hora_fin' => '12:00'])->assertSessionHas('exito');
         $this->get('/planes')->assertOk()->assertSee('Sesiones por periodo');
-        $this->assertDatabaseHas('planes',['nombre' => 'Mañanas', 'sesiones' => 2, 'organizacion_id' => $this->org]);
+        $this->assertDatabaseHas('planes', ['nombre' => 'Mañanas', 'sesiones' => 2, 'organizacion_id' => $this->org]);
     }
 }

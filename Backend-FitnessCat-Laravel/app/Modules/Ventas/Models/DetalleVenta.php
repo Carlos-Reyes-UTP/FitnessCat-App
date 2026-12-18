@@ -4,7 +4,6 @@ namespace App\Modules\Ventas\Models;
 
 use App\Modules\Inventario\Models\Almacen;
 use App\Modules\Inventario\Models\Producto;
-
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -21,6 +20,7 @@ class DetalleVenta extends Model
         'punto_venta_id',
         'almacen_id',
         'producto_id',
+        'nombre_ticket',
         'cantidad',
         'precio_unitario_centimos',
     ];

@@ -15,15 +15,15 @@ class BitacoraService
     // Los eventos se ejecutan dentro de la transacción de la operación original.
     public static function escuchar(): void
     {
-        Venta::created(fn (Venta $v) => self::registrar($v, $v->personal_id, 'venta.registro', $v->only('total_centimos')));
+        Venta::created(fn (Venta $v) => self::registrar($v, $v->personal_id, 'venta.registro', $v->refresh()->only(['total_centimos', 'numero_ticket'])));
         Venta::updated(function (Venta $v) {
             if ($v->wasChanged('anulado_en') && $v->anulado_en) {
-                self::registrar($v, $v->anulado_por, 'venta.anulacion', $v->only('total_centimos'));
+                self::registrar($v, $v->anulado_por, 'venta.anulacion', $v->only(['total_centimos', 'numero_ticket']));
             }
         });
         Pago::created(fn (Pago $p) => self::registrar($p, $p->personal_id, 'pago.registro', $p->only(['importe_centimos', 'metodo', 'venta_id', 'membresia_id'])));
         Devolucion::created(fn (Devolucion $d) => self::registrar($d, $d->personal_id, 'pago.devolucion',
-            $d->only(['motivo', 'pago_id']) + $d->pago()->firstOrFail()->only(['importe_centimos', 'metodo'])));
+            $d->only(['motivo', 'pago_id', 'importe_centimos']) + $d->pago()->firstOrFail()->only(['metodo'])));
         MovimientoInventario::created(function (MovimientoInventario $m) {
             if (in_array($m->tipo, MovimientoInventario::TIPOS_MANUALES, true)) {
                 self::registrar($m, $m->personal_id, 'inventario.'.$m->tipo, $m->only(['producto_id', 'almacen_id', 'variacion', 'nota']));
@@ -52,6 +52,6 @@ class BitacoraService
             return null;
         }
 
-        return array_values(array_filter($gestion ?? $ingresos, fn ($id) => $actor->cubrePermiso('personal.gestionar', $id) && $actor->cubrePermiso('ingresos.ver',$id)));
+        return array_values(array_filter($gestion ?? $ingresos, fn ($id) => $actor->cubrePermiso('personal.gestionar', $id) && $actor->cubrePermiso('ingresos.ver', $id)));
     }
 }

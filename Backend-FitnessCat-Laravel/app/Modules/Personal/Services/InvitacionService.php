@@ -3,6 +3,7 @@
 namespace App\Modules\Personal\Services;
 
 use App\Modules\Auth\Models\Usuario;
+use App\Modules\Membresias\Services\CuotasService;
 use App\Modules\Membresias\Services\LicenciaLocalService;
 use App\Modules\Membresias\Services\PlanComercialService;
 use App\Modules\Organizacion\Models\Organizacion;
@@ -82,6 +83,7 @@ class InvitacionService
             if ($id === null && Invitacion::where('organizacion_id', $org)->where('correo', $invitacion->correo)->abierta()->exists()) {
                 throw ValidationException::withMessages(['correo' => 'Ya hay una invitación abierta para este correo.']);
             }
+            app(CuotasService::class)->exigirCupo($org, 'personal');
             $invitacion->fill([
                 'invitador_id' => $actor->id,
                 'asignaciones' => array_values($roles),

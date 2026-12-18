@@ -23,7 +23,7 @@ class Membresia extends Model
 
     public $timestamps = false;
 
-    protected $hidden = ['estado_vigencia', 'proximo_cambio'];
+    protected $hidden = ['estado_vigencia', 'proximo_cambio', 'huella_documento'];
 
     protected $fillable = [
         'organizacion_id',
@@ -133,6 +133,19 @@ class Membresia extends Model
     public function getVigenciaAttribute(): array
     {
         return $this->vigenciaEn(now('America/Lima')->toDateString());
+    }
+
+    private const SALDO = 'membresias.precio_centimos - (select coalesce(sum(p.importe_centimos -
+        (select coalesce(sum(d.importe_centimos), 0) from devoluciones d where d.pago_id = p.id)), 0)
+        from pagos p where p.membresia_id = membresias.id)';
+
+    public function scopeConSaldo(Builder $query, bool $soloPendientes = false): Builder
+    {
+        if ($soloPendientes) {
+            $query->whereRaw(self::SALDO.' > 0');
+        }
+
+        return $query->select('membresias.*')->selectRaw('('.self::SALDO.')::bigint as saldo_centimos');
     }
 
     public function pagos(): HasMany

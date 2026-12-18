@@ -74,6 +74,7 @@ class VigenciaMembresiasTest extends TestCase
     public function test_reanuda_a_medianoche_de_lima_sin_repetir_extension_ni_reponer_sesiones(): void
     {
         $id = $this->alta();
+        $this->abonarParaIngreso($id);
         $this->postJson('/api/accesos/registrar', $this->datos)->assertJsonPath('resultado', 'permitido');
         $this->postJson('/api/accesos/registrar', ['tipo' => 'salida'] + $this->datos)->assertCreated();
         $this->pausar($id);

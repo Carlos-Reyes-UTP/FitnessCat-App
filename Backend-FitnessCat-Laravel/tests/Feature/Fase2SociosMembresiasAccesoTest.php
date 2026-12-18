@@ -78,6 +78,7 @@ class Fase2SociosMembresiasAccesoTest extends TestCase
             ->assertJsonPath('precio_centimos', 8000);
 
         $membresiaId = $membresia->json('id');
+        $this->abonarParaIngreso($membresiaId);
 
         // Reintento idempotente con la misma clave_solicitud devuelve la misma membresía
         $this->withToken($token)

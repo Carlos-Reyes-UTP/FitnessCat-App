@@ -62,6 +62,7 @@ class VentaService
 
                 $itemsPreparados[] = [
                     'producto_id' => $producto->id,
+                    'nombre_ticket' => $producto->nombre,
                     'almacen_id' => $almacenId,
                     'cantidad' => $item['cantidad'],
                     'precio_unitario_centimos' => $precioUnitario,
@@ -101,6 +102,7 @@ class VentaService
                     'punto_venta_id' => $puntoVenta->id,
                     'almacen_id' => $item['almacen_id'],
                     'producto_id' => $item['producto_id'],
+                    'nombre_ticket' => $item['nombre_ticket'],
                     'cantidad' => $item['cantidad'],
                     'precio_unitario_centimos' => $item['precio_unitario_centimos'],
                 ]);
@@ -119,7 +121,9 @@ class VentaService
                 ]);
             }
 
-            if (! empty($data['pago'])) {
+            if (isset($data['pagos'])) {
+                $this->pagos->registrarPago($personalActual, $actual, $venta, ['pagos' => $data['pagos']], $claveSolicitud.'-PAGO');
+            } elseif (! empty($data['pago'])) {
                 $this->pagos->registrarPago($personalActual, $actual, $venta, $data['pago'], $data['pago']['clave_solicitud'] ?? $claveSolicitud.'-PAGO');
             }
 

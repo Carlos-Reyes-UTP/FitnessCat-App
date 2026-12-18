@@ -84,7 +84,7 @@ class SuscripcionService
 
     public function listarContratos(int $organizacionId, Personal $personalActual, int $porPagina = 10): LengthAwarePaginator
     {
-        $query = ContratoServicio::with(['sede', 'ofertaInicial.funciones', 'periodos.oferta', 'licenciaLocal'])
+        $query = ContratoServicio::with(['sede', 'ofertaInicial.funciones', 'ofertaRenovacion', 'periodos.oferta', 'licenciaLocal'])
             ->where('organizacion_id', $organizacionId);
 
         if (! $personalActual->tieneAccesoATodasLasSedes()) {
@@ -105,6 +105,7 @@ class SuscripcionService
             'sede',
             'ofertaInicial.funciones',
             'periodos.oferta.funciones',
+            'ofertaRenovacion',
             'periodos.registradoPor',
             'licenciaLocal',
         ])
@@ -169,6 +170,38 @@ class SuscripcionService
         }, 3);
     }
 
+    private const SIN_CAMBIO = ['oferta_renovacion_id' => null, 'cambio_solicitado_en' => null, 'cambio_solicitado_por' => null];
+
+    private function esAnterior(OfertaComercial $oferta): bool
+    {
+        return OfertaComercial::where('modalidad', $oferta->modalidad)->where('nivel', $oferta->nivel)
+            ->where('revision', '>', $oferta->revision)->exists();
+    }
+
+    public function cambiarRenovacion(ContratoServicio $contrato, int $ofertaId, int $usuarioId, bool $retirar): void
+    {
+        DB::transaction(function () use ($contrato, $ofertaId, $usuarioId, $retirar): void {
+            $actual = ContratoServicio::lockForUpdate()->findOrFail($contrato->id);
+            if ($retirar) {
+                if ($actual->oferta_renovacion_id !== $ofertaId) {
+                    throw new InvalidArgumentException('El cambio ya no está pendiente. Actualiza el contrato.');
+                }
+                $actual->forceFill(self::SIN_CAMBIO)->save();
+
+                return;
+            }
+            if ($actual->fecha_cancelacion || $actual->oferta_renovacion_id) {
+                throw new InvalidArgumentException('Comprueba que la renovación esté habilitada y sin cambios pendientes.');
+            }
+            $destino = OfertaComercial::findOrFail($ofertaId);
+            $origen = $actual->periodos()->orderByDesc('fin_exclusivo')->first()?->oferta_id ?? $actual->oferta_inicial_id;
+            if ($destino->modalidad !== $actual->modalidad || $ofertaId === $origen || $this->esAnterior($destino)) {
+                throw new InvalidArgumentException('Selecciona una oferta diferente y vigente de la misma modalidad.');
+            }
+            $actual->forceFill(['oferta_renovacion_id' => $ofertaId, 'cambio_solicitado_en' => now(), 'cambio_solicitado_por' => $usuarioId])->save();
+        }, 3);
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -182,6 +215,19 @@ class SuscripcionService
             $oferta = OfertaComercial::findOrFail((int) $data['oferta_id']);
             if ($oferta->modalidad !== $contrato->modalidad) {
                 throw new InvalidArgumentException('La oferta no corresponde a la modalidad del contrato.');
+            }
+
+            $anterior = $contrato->periodos()->orderByDesc('fin_exclusivo')->first();
+            $origen = $anterior?->oferta_id ?? $contrato->oferta_inicial_id;
+            if ($contrato->oferta_renovacion_id && $contrato->oferta_renovacion_id !== $oferta->id) {
+                throw new InvalidArgumentException('La oferta no coincide con el cambio pendiente de la próxima renovación.');
+            }
+            if (($anterior && $data['fecha_inicio'] < $anterior->fin_exclusivo->toDateString())
+                || ($oferta->id !== $origen && $data['fecha_inicio'] < $contrato->siguienteInicio())) {
+                throw new InvalidArgumentException('El cambio de plan solo puede comenzar al renovar, desde el '.$contrato->siguienteInicio().'.');
+            }
+            if (! $contrato->oferta_renovacion_id && $this->esAnterior($oferta)) {
+                throw new InvalidArgumentException('La tarifa cambió. Actualiza el catálogo antes de registrar la renovación.');
             }
 
             // Los periodos de un mismo contrato no pueden solaparse.
@@ -206,13 +252,16 @@ class SuscripcionService
                 'fecha_inicio' => $data['fecha_inicio'],
                 'fin_exclusivo' => $data['fin_exclusivo'],
                 'dia_facturacion' => (int) $data['dia_facturacion'],
-                'alta_centimos' => $oferta->alta_centimos,
+                'alta_centimos' => $anterior ? 0 : $oferta->alta_centimos,
                 'cuota_centimos' => $oferta->mensualidad_centimos,
                 'moneda' => $oferta->moneda,
                 'comprobante' => trim((string) $data['comprobante']),
                 'registrado_por' => $usuarioId,
                 'registrado_en' => now()->toDateTimeString(),
             ]);
+            if ($contrato->oferta_renovacion_id) {
+                $contrato->forceFill(self::SIN_CAMBIO)->save();
+            }
             $this->actualizarVigencia($contrato);
 
             return $periodo;
@@ -228,9 +277,7 @@ class SuscripcionService
             }
 
             // Solo deja de renovarse: los meses ya pagados (periodos_servicio) se conservan.
-            $contrato->update([
-                'fecha_cancelacion' => $fechaCancelacion ?: $hoy,
-            ]);
+            $contrato->forceFill(self::SIN_CAMBIO + ['fecha_cancelacion' => $fechaCancelacion ?: $hoy])->save();
             $this->actualizarVigencia($contrato);
 
             return $contrato->fresh(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal']);
@@ -339,6 +386,7 @@ class SuscripcionService
             'contrato_id' => (int) $contrato->id,
             'identificador_instalacion' => $licencia->identificador_instalacion,
             'numero_version' => (int) $licencia->numero_version,
+            'limites' => $ofertaVigente->limites(),
             'nivel' => (string) ($ofertaVigente?->nivel ?? 'basico'),
             'funciones' => $ofertaVigente?->funciones?->pluck('funcion')->values()->all() ?? [],
             'emitida_en' => $licencia->emitida_en,

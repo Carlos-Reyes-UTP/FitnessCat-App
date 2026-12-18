@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('titulo', 'Ticket #'.$venta->id)
+@section('titulo', 'Ticket '.$venta->numero_ticket)
 
 @section('encabezado')
     <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
         <div>
-            <x-ui.breadcrumbs :items="[['label' => 'Ventas', 'url' => route('ventas.index')], ['label' => 'Ticket #'.$venta->id]]" />
+            <x-ui.breadcrumbs :items="[['label' => 'Ventas', 'url' => route('ventas.index')], ['label' => 'Ticket '.$venta->numero_ticket]]" />
             <div class="flex items-center gap-3">
-                <h1 class="text-headline-small font-headline-small text-default-font">Ticket #{{ $venta->id }}</h1>
+                <h1 class="text-headline-small font-headline-small text-default-font">Ticket {{ $venta->numero_ticket }}</h1>
                 @if ($venta->anulado_en !== null)
                     <x-ui.badge tono="rojo">Anulada</x-ui.badge>
                 @else
@@ -15,7 +15,7 @@
             </div>
         </div>
         <div class="flex items-center gap-2">
-            <x-ui.button variant="outlined" type="button" onclick="window.print()">Imprimir ticket</x-ui.button>
+            <x-ui.button variant="outlined" :href="route('ventas.ticket', $venta->id)">Imprimir ticket</x-ui.button>
             @permiso('ventas.anular')
                 @if ($venta->anulado_en === null && $venta->turnoCaja->cerrado_en === null)
                     <form method="POST" action="{{ route('ventas.anular', $venta->id) }}"
@@ -50,7 +50,7 @@
                 @foreach ($venta->detalles as $d)
                     <div class="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3">
                         <div>
-                            <p class="text-body-bold font-body-bold text-default-font">{{ $d->producto?->nombre }}</p>
+                            <p class="text-body-bold font-body-bold text-default-font">{{ $d->nombre_ticket ?? $d->producto?->nombre }}</p>
                             <p class="font-mono text-caption text-subtext-color">
                                 {{ $d->cantidad }} × {{ \App\Support\Dinero::formato((int) $d->precio_unitario_centimos) }}
                             </p>
@@ -70,12 +70,14 @@
             @forelse ($venta->pagos as $p)
                 <div class="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3">
                     <div>
-                        <p class="text-body-bold font-body-bold text-default-font">{{ $p->metodo }}</p>
+                        <p class="text-body-bold font-body-bold text-default-font">{{ $p->metodo }} · Pago #{{ $p->id }} @if ($p->referencia) · Ref. {{ $p->referencia }} @endif</p>
                         <p class="font-mono text-caption text-subtext-color">{{ \Illuminate\Support\Carbon::parse($p->pagado_en)->format('d/m/Y H:i') }}</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <x-ui.money :centimos="(int) $p->importe_centimos" class="text-body-bold font-body-bold text-default-font" />
-                        @if ($p->devolucion)
+                        @if ($p->saldoCentimos() > 0 && $p->saldoCentimos() < $p->importe_centimos)
+                            <x-ui.badge tono="ambar">Neto {{ \App\Support\Dinero::formato($p->saldoCentimos()) }}</x-ui.badge>
+                        @elseif ($p->saldoCentimos() === 0)
                             <x-ui.badge tono="rojo">Devuelto</x-ui.badge>
                         @endif
                     </div>

@@ -94,6 +94,7 @@ class LicenciaLocalService
             'dias_restantes' => null,
             'expira_en' => null,
             'nivel' => null,
+            'limites' => [],
             'funciones' => [],
             'identificador_instalacion' => null,
             'numero_version' => null,
@@ -160,6 +161,7 @@ class LicenciaLocalService
                 'dias_restantes' => $diasRestantes,
                 'expira_en' => $expiraEn,
                 'nivel' => (string) ($payload['nivel'] ?? ''),
+                'limites' => $payload['limites'] ?? [],
                 'funciones' => array_values(array_map('strval', $payload['funciones'] ?? [])),
                 'identificador_instalacion' => (string) ($payload['identificador_instalacion'] ?? ''),
                 'numero_version' => (int) ($payload['numero_version'] ?? 1),
@@ -217,6 +219,7 @@ class LicenciaLocalService
             'estado' => $estado, 'modo_solo_lectura' => $dias < 0 && $estado !== 'gracia',
             'expira_en' => $fin->copy()->subDay()->toDateString(), 'dias_restantes' => $dias,
             'aviso_vencimiento_proximo' => $dias >= 0 && $dias <= config('fitnesscat.aviso_vencimiento_dias', 7),
+            'limites' => $oferta->limites(),
             'nivel' => $oferta->nivel, 'funciones' => $estado === 'suspendida' ? [] : $oferta->funciones->pluck('funcion')->all(),
         ];
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Inventario\Models\Almacen;
+use App\Modules\Membresias\Services\CuotasService;
 use App\Modules\Organizacion\Models\Area;
 use App\Modules\Ventas\Models\PuntoVenta;
 use Illuminate\Http\RedirectResponse;
@@ -72,7 +73,7 @@ class PuntoVentaWebController extends Controller
             Almacen::where('organizacion_id', $organizacionId)->where('sede_id', $sedeId)->findOrFail($data['almacen_id']);
         }
 
-        PuntoVenta::create([
+        app(CuotasService::class)->crearPunto([
             'organizacion_id' => $organizacionId,
             'sede_id' => $sedeId,
             'area_id' => $data['area_id'],
@@ -134,7 +135,7 @@ class PuntoVentaWebController extends Controller
         $pv = PuntoVenta::where('organizacion_id', $organizacionId)->findOrFail($id);
         $this->autorizarAlgunPermiso($request, ['personal.gestionar', 'roles.gestionar'], (int) $pv->sede_id);
 
-        $pv->update(['activo' => ! $pv->activo]);
+        $pv = app(CuotasService::class)->cambiarEstadoPunto($pv);
 
         return back()->with('exito', $pv->activo ? 'Punto de venta activado.' : 'Punto de venta desactivado.');
     }

@@ -1,20 +1,20 @@
 # FitnessCat · Plan de entregas locales
 
-Revisión del 18 de diciembre de 2026 sobre la base local 9ba0e53 y los cambios de la fase 7. La numeración sigue el informe del 17 de diciembre. Algunos nombres de pruebas, como WebFase6Test, corresponden a una planificación anterior.
+Revisión del 18 de diciembre de 2026 sobre la base local 70edde2 y los cambios de las fases 8A a 8C y 8E. La numeración sigue el informe del 17 de diciembre. Algunos nombres de pruebas, como WebFase6Test, corresponden a una planificación anterior.
 
 ## Estado comprobado
 
 | Fase | Evidencia del repositorio | Trabajo pendiente |
 | --- | --- | --- |
-| 0 · Entorno | 18 migraciones aplicadas en PostgreSQL local y de prueba | Mantener el aislamiento en cada ejecución. phpunit.xml por sí solo no cambia la base. |
-| 1 · Ventas y caja | VentaService, PagoService, TurnoCajaService y ConsistenciaCajaTest | Conservar el cobro con un medio hasta priorizar pagos mixtos. |
+| 0 · Entorno | 22 migraciones aplicadas en PostgreSQL local y de prueba | Mantener el aislamiento en cada ejecución. phpunit.xml por sí solo no cambia la base. |
+| 1 · Ventas y caja | VentaService, PagoService, TurnoCajaService y ConsistenciaCajaTest | Desde 8A se admiten cobros simples o mixtos y devoluciones parciales. |
 | 2 · Equipo | Roles combinados, alcance, protección del propietario y consentimiento por invitación desde 6C | Mantener la revalidación de permisos y alcance al aceptar. |
-| 3 · SaaS | AdministracionSaasTest cubre contratos, vigencia, gracia, suspensión y licencias | Acordar cuotas, cambios de plan, cobro recurrente y salida del cliente. |
-| 4 · Socios | MembresiasAccesoTest cubre renovaciones anticipadas, pausas, aforo, horarios y sesiones | Acordar renovación vencida, matrícula, cambios, saldos y pases. |
+| 3 · SaaS | Contratos, vigencia, gracia, suspensión, licencias, cuotas y cambios al renovar | Acordar cobro recurrente, exportación y salida del cliente. |
+| 4 · Socios | MembresiasAccesoTest cubre renovaciones anticipadas, pausas, aforo, horarios y sesiones | 8E incorpora pases, promociones, abonos y cambios. Falta acordar tolerancia y matrícula. |
 | 5 · Auditoría | Cierre, aprobación independiente y bitácora comprobados con dos usuarios de prueba | Resolver la política para un único responsable. |
 | 6 · Cuentas | Bajas, invitaciones, vinculación, recuperación, revocación de sesiones y verificación del propietario implementadas | Validar entrega SMTP y apertura de enlaces desde el correo real del piloto. |
 | 7 · Automatizaciones | Validación integral superada en ambas modalidades | Validar operación en servidor y SMTP, decidir el canal comercial y aprobar retención. Mantener avisos y limpieza en simulación. |
-| 8 · Extensiones | El informe enumera opciones del piloto | Priorizar cada opción antes de desarrollarla. |
+| 8 · Extensiones | 8A a 8C y 8E implementadas en local | Priorizar cada opción antes de desarrollarla. |
 
 La referencia v4 describe el modelo inicial. Para las pruebas se utilizó el SQL del repositorio en una base nueva. El SQL del paquete de práctica y sus datos quedan separados. Se mantiene el alcance de inventario sin lotes ni transferencias.
 
@@ -30,15 +30,19 @@ Cada fila es una entrega revisable. La complejidad es relativa y depende de las 
 | 6D · Recuperación, implementada | Media | Solicitud uniforme, límite de intentos y enlace de un solo uso. Restablecer revoca todas las sesiones. Cambiar la clave desde el perfil conserva únicamente la sesión web o el token que inició el cambio. |
 | 6E · Propietario, implementada | Media | Verificar el correo y confirmar la contraseña elegida antes de crear el gimnasio. La fecha de confirmación en Lima es el día 1. Las escrituras por prueba se cierran al empezar el día 15. |
 | 5 · Recorrido de caja validado en local | Baja | Dos sesiones independientes. Abrir con S/ 100, vender S/ 5 en efectivo y S/ 4 por Yape, ingresar S/ 20 y retirar S/ 13 entre retiro y gasto. Esperar S/ 112, declarar S/ 110 y comprobar motivo, aprobación ajena única y bitácora. |
-| 3 · Cierre comercial | Alta | Definir límites por oferta, fechas y prorrateo. Probar reducción con exceso de recursos sin pérdida de datos, renovación, exportación y baja en dos organizaciones. |
-| 4 · Cierre operativo | Alta | Acordar fecha de renovación vencida, tolerancia, matrícula y tratamiento de sesiones y saldos. Probar día límite, cambio de plan y siguiente ingreso. |
+| 3 · Cierre comercial | Alta | Probar cobro recurrente, reintentos, exportación y baja en dos organizaciones. |
+| 4 · Cierre operativo | Alta | Revisar tolerancia, fecha de renovación vencida y matrícula. Se probaron primer abono, cambio de plan, saldo y siguiente ingreso. |
 | 7A · Ejecución periódica, completada | Media | Se comprobó la recuperación de días omitidos, la concurrencia y la consulta de resultados por organización. |
 | 7B.1 · Suscripciones SaaS, completada | Alta | Revisar los contratos de Nube y las renovaciones sin duplicar periodos ni modificar suspensiones manuales. |
 | 7B.2 · Membresías, completada | Alta | Actualizar la vigencia y el retorno tras una pausa sin alterar fechas pactadas, pagos, sesiones o renovaciones. |
 | 7B.3 · Avisos de socios, completada en local | Media | Se probó el envío simulado y el reintento individual. Falta validar SMTP real para el piloto. |
 | 7B.4 · Alertas de caja, completada | Media | Detectar turnos prolongados sin actividad, alertar al personal autorizado y conservar el conteo manual. |
 | 7B.5 · Limpieza, implementada | Media | Revisar los conteos diarios con el equipo antes de activar el borrado. |
-| 8 · Piloto | Variable | Primera candidata a evaluar, una venta de S/ 90 con S/ 40 en efectivo y S/ 50 por Yape. Exigir suma exacta, devolución por medio y arqueo coherente. Evaluar por separado tickets, pasarela, pases, compras y dispositivos. |
+| 8A · Pagos mixtos, implementada | Alta | Suma exacta, referencias digitales, protección ante reintentos, devolución por medio y conciliación por turno. |
+| 8B · Tickets, implementada | Media | Número único por serie, consulta y reimpresión. Validar el papel con la impresora del piloto. |
+| 8C · Cuotas y cambios de plan, implementada | Alta | Se verificaron aumentos y reducciones al renovar, sin prorrateo y sin eliminar recursos. |
+| [8D · Pasarela](plan-pasarela-saas-8D.md), en pausa | Alta | Seleccionar proveedor antes de retomar. |
+| 8E · Membresías de socios, implementada | Alta | Tres entradas durante tres días, promociones por plan, abonos y cambios al renovar. |
 
 ## Decisiones previas a la próxima entrega
 
@@ -91,7 +95,7 @@ php -d extension=sodium vendor/bin/phpunit
 
 ### Decisiones abiertas
 
-1. Acordar con el gimnasio el primer alcance de fase 8. Si se eligen pagos mixtos, definir la asignación de devoluciones parciales, el redondeo y la conciliación de efectivo y Yape antes de cambiar el modelo de pagos.
+1. Confirmar con el gimnasio si las referencias digitales deben ser obligatorias por medio. Priorizar la próxima entrega del piloto.
 2. Para el piloto, verificar reinicio y supervisión de los dos procesos en el servidor, entrega SMTP autorizada y umbrales de socios y caja. Definir si se requiere correo comercial al propietario.
 3. Conservar la simulación de limpieza hasta revisar los conteos y aprobar la [política de retención](limpieza-temporales-7B5.md). Las decisiones comerciales y operativas de fases anteriores figuran en el [estado de fases](estado-fitnesscat-fases-0-a-8.md#cierres-de-las-fases-anteriores).
 
@@ -169,7 +173,89 @@ El responsable con permiso de caja ve su turno. Los supervisores con `ingresos.v
 
 El programador revisa una vez al día en Lima los registros temporales de toda la base. Consultar candidatos con `php artisan temporales:limpiar` e historial con `php artisan temporales:estado`. El [acuerdo pendiente de conservación](limpieza-temporales-7B5.md) detalla las excepciones, los plazos propuestos y la activación futura.
 
+## Operación de 8A
+
+En **POS** o **Pagos → Registrar cobro**, activar **Dividir pago**. Elegir medios diferentes e indicar cada importe en soles con hasta dos decimales. La web admite efectivo, Yape, Plin, tarjeta y transferencia. La referencia es opcional. La aplicación registra operaciones manuales y no transfiere dinero ni comprueba números de operación con un proveedor.
+
+En **Devoluciones**, seleccionar el pago original, indicar el motivo y, para un reembolso parcial, el importe. Vacío devuelve el saldo restante de ese pago. Una devolución que combina medios requiere una operación por cada pago, con su propia clave. Se conservan los reembolsos anteriores. Mientras quede saldo cobrado no se permite cobrar nuevamente la venta. Las membresías admiten abonos sobre su saldo pendiente desde 8E. Al anular una venta se restituye el inventario y se exige devolver todos los saldos antes del cierre.
+
+El arqueo registra cada devolución en el turno que entrega el dinero. Solo el efectivo modifica el conteo esperado. El reporte de ventas muestra los tickets completos del periodo y el neto por medio de esas ventas, incluidas devoluciones posteriores. Para conciliar una caja se utiliza el cierre de su turno.
+
+### API de pagos mixtos
+
+En `POST /api/ventas` se admite `pagos` en lugar de `pago`. En `POST /api/pagos` se admite el mismo arreglo junto con sede, turno y un único documento (venta o membresía). Cada cobro mixto admite de dos a diez medios distintos y una clave de solicitud común. Ejemplo del fragmento de cobro para S/ 90.
+
+```json
+{
+  "clave_solicitud": "venta-ejemplo-001",
+  "pagos": [
+    {"metodo": "Efectivo", "importe_centimos": 4000},
+    {"metodo": "Yape", "importe_centimos": 5000, "referencia": "YP-123"}
+  ]
+}
+```
+
+En `POST /api/devoluciones` enviar `turno_caja_id`, `pago_id`, `motivo` y una nueva `clave_solicitud` por operación. Se admiten `importe_centimos` y `referencia` opcionales. Se infiere el medio original y se rechaza uno distinto. Reutilizar la clave únicamente para reintentar la misma solicitud. La relación `devoluciones` contiene el historial por pago.
+
+La migración 19 toma el importe original para cada devolución histórica. Impide revertir el esquema si se perderían grupos, referencias o importes parciales. El ensayo de reversión se hizo exclusivamente en PostgreSQL aislado.
+
+## Operación de 8B
+
+Cada venta de productos, incluso si está pendiente de cobro, recibe un ticket interno. La serie se crea automáticamente con la primera venta del punto. La letra T precede al identificador del punto con un mínimo de tres dígitos. El correlativo comienza en uno y se muestra con un mínimo de ocho dígitos, por ejemplo `T001-00000001`. La serie continúa al cambiar de turno o de año.
+
+En **Ventas**, buscar el número completo y abrir **Ver ticket → Imprimir ticket**. Seleccionar 58 u 80 mm y el mismo papel en el controlador de impresión. Para una reimpresión marcada, elegir **Ver copia → Imprimir copia**. La marca es una opción de presentación. Abrir o imprimir el documento no registra una nueva venta ni confirma que la impresora lo haya producido.
+
+El ticket conserva la cabecera y el nombre del producto de la venta. Muestra el estado actual, los pagos por medio, las devoluciones y el neto. Una anulación conserva el correlativo. La fecha corresponde a Lima. Este formato no emite boletas ni facturas electrónicas.
+
+La API de ventas incluye `serie_ticket`, `correlativo_ticket` y `numero_ticket`. Buscar mediante `GET /api/ventas?ticket=T001-00000001`. La vista `GET /ventas/{id}/ticket?papel=58&copia=1` requiere los permisos de la venta. Se mantiene el ID interno en los enlaces y el CSV incluye ambas referencias.
+
+La migración 20 numera las ventas históricas por fecha e ID dentro de cada punto, incluidas las anuladas. Para ellas usa los nombres disponibles durante la migración. PostgreSQL actualiza el contador dentro de la misma transacción que la venta. Un fallo revierte el incremento y un reintento con la misma clave recupera el ticket anterior. La reversión del esquema elimina la numeración y las cabeceras. Tras emitir tickets, conservar un respaldo antes de cualquier reversión.
+
+## Operación de 8C
+
+En Plataforma, la central publica una revisión de la oferta. Cada cuota admite un entero positivo o un campo vacío para dejarla sin tope. Las ofertas existentes mantienen sus funciones y quedan sin límites numéricos. El consumo se mide por organización y cuenta sedes, personal activo incluido el propietario y puntos de venta activos. Los socios no consumen plazas de personal.
+
+1. Revisar el consumo frente a la oferta de destino y elegir «Programar cambio» en el contrato. La API admite POST y DELETE en `/api/suscripcion/contratos/{id}/cambio-plan` con `oferta_id`. Se puede retirar el cambio antes de registrar la renovación.
+2. Registrar el pago de la renovación con la revisión reservada. Programar el cambio no genera un cobro. Tanto las mejoras como las reducciones entran en vigor al iniciar el nuevo período, sin prorrateo. Se usa la mensualidad completa y se cobra el alta solo en el primer período de pago.
+3. En Local, emitir e instalar la licencia firmada con las condiciones renovadas. Las licencias anteriores sin cuotas siguen funcionando sin topes numéricos.
+
+Si el consumo supera el nuevo límite, se conservan los registros y se impiden nuevas altas o reactivaciones que excedan la cuota. Crear una sede requiere también capacidad para su punto de venta inicial. Una invitación no reserva plaza y se vuelve a validar al aceptarla.
+
+## Operación de 8E
+
+### Pases de prueba
+
+En **Membresías → Vender / Renovar / Pase**, seleccionar al socio, marcar **Pase gratuito**, ingresar su documento y elegir la tarifa que determina el horario. El pase comienza hoy en Lima y termina al iniciar el cuarto día. Admite hasta tres entradas en total, respeta las sedes elegidas y no se puede pausar. La salida se registra igual que en las demás membresías.
+
+El intervalo mínimo es de seis meses calendario desde el inicio del último pase, incluso si se canceló. Se comprueba tanto la ficha del socio como el documento dentro del gimnasio. Se admite un identificador alfanumérico de 5 a 20 caracteres. La membresía conserva una huella con clave y no expone el documento en las respuestas. Antes de rotar `APP_KEY`, planificar cómo conservar la comprobación entre fichas durante la transición.
+
+### Promociones
+
+En **Membresías → Promociones por plan**, el personal con permiso de precios puede crear y retirar ofertas. Se aplica como máximo una promoción vigente en la fecha de venta, incluidos los días inicial y final. Un porcentaje entero se calcula sobre el total contratado y se redondea al céntimo más cercano. Un importe fijo se expresa en céntimos y se resta una sola vez. No se acumula con un precio manual ni con el pase. Retirar una promoción conserva los precios de los contratos anteriores.
+
+### Abonos y acceso
+
+En **Pagos → Registrar cobro**, elegir el turno y la membresía. Escribir el abono en soles o dejar el campo vacío para cancelar el saldo. Se puede repartir el abono entre medios. El saldo es el precio acordado menos los pagos más sus devoluciones. El gimnasio debe verificar los pagos históricos de membresías activas antes del piloto, pues se exige un importe neto positivo para ingresar a cualquier membresía con coste. Un reembolso total vuelve a bloquear el siguiente ingreso. Los pases y las membresías gratuitas están exentos.
+
+### Cambiar de membresía
+
+En el detalle de la membresía vigente, elegir **Cambiar plan al renovar**. El cambio comienza al terminar el último período contratado. Si ya venció, el nuevo plan comienza hoy. También se puede elegir otra tarifa en el alta normal y aplicar allí una promoción. La nueva membresía mantiene su propio saldo y sus sesiones. No hay prorrateo ni transferencia de deuda o sesiones. Para retirar una renovación programada se utiliza la cancelación de esa membresía y se tramita por separado cualquier devolución.
+
+### API de 8E
+
+- `GET /api/promociones`, `POST /api/promociones` y `DELETE /api/promociones/{id}` permiten consultar, crear y retirar promociones. La creación recibe `plan_id`, `nombre`, `desde`, `hasta`, `tipo` (porcentaje o fijo) y `valor`.
+- En `POST /api/membresias`, añadir `es_prueba=true` y `documento_prueba` para un pase. En un contrato de pago se admite `promocion_id`. Para cambiar de plan, enviar el nuevo `plan_id` y `cambio_desde_id` con la última membresía. Omitir la fecha para calcular el inicio.
+- En `POST /api/pagos`, enviar `abono=true`, `importe_centimos`, `membresia_id`, sede, turno y método o desglose de pagos. Sin el indicador se exige el saldo completo. Reutilizar la misma `clave_solicitud` al reintentar una operación. Consultar `saldo_centimos` en `GET /api/membresias/{id}`.
+
 ## Verificación por entrega
+
+En 8E pasaron 211 pruebas PHP con 3.776 aserciones en cada modalidad, Local y Nube simulada. Las siete pruebas de ComercialMembresiasTest cubren pases, aislamiento entre gimnasios, fechas límite, descuentos, abonos mixtos, reembolsos y el primer ingreso con el nuevo plan. Pasaron 19 pruebas JavaScript, Pint y la compilación con Vite. La migración 22 se ensayó con reversión y reaplicación en la base aislada. Se aplicó en la base de trabajo sin alterar los conteos de socios, membresías, pagos, devoluciones ni accesos. Se verificaron respuestas web y API. Queda pendiente la revisión visual en navegador.
+
+En 8C pasaron 204 pruebas PHP con 3.601 aserciones por modalidad en Local y Nube simulada. CuotasPlanTest cubre seis casos de cuotas, permisos, revisiones, aislamiento, renovaciones y licencia firmada. Pasaron las 18 pruebas JavaScript, Vite y Pint. La migración 21 se aplicó, revirtió y reaplicó en la base aislada. En la base de trabajo se mantuvieron los conteos de ofertas, contratos, períodos, personal, sedes y puntos de venta.
+
+En 8B pasaron 198 pruebas PHP con 3.460 aserciones en cada modalidad, Local y Nube simulada. Las cinco pruebas nuevas incluyen dos conexiones de PostgreSQL en un esquema desechable. La segunda esperó la confirmación de la primera y ambas recibieron números consecutivos. Se validaron también series independientes, reintentos, fallo de stock, permisos, anulación, copia, pagos y reembolsos. Pasaron 18 pruebas JavaScript, Vite, Pint y la revisión de diferencias. La migración 20 se aplicó, revirtió y reaplicó en la base aislada. En la base local se conservaron los conteos de ventas, detalles, cobros y devoluciones. Se verificó el HTML para ambos anchos. Quedan pendientes la revisión visual en navegador y la impresión física.
+
+En 8A pasaron 193 pruebas PHP con 3.350 aserciones por modalidad en Local y Nube simulada. Las cinco pruebas de PagosMixtosTest incluyen venta inmediata, cobro posterior, membresía, anulación, referencias, duplicados, saldo insuficiente, reembolsos parciales y cierres en turnos distintos. Pasaron las 18 pruebas JavaScript, Vite, Pint y la revisión de diferencias. Se verificaron formularios mediante HTTP y lógica de importes con JavaScript. Queda la revisión visual en navegador con el piloto.
 
 En 7B.5 pasaron 187 pruebas PHP con 3.196 aserciones por modalidad en Local y Nube simulada, incluidas cinco pruebas de limpieza con 59 aserciones. Pasaron las 16 pruebas de JavaScript, Vite y Pint. Se ensayó la reversión de la migración 18 en la base aislada. La simulación local registró cero candidatos y omitió el segundo ciclo del día.
 

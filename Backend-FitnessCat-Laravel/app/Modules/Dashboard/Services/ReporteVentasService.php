@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class ReporteVentasService
 {
-    private const METODOS_BASE = ['Efectivo', 'Tarjeta', 'Yape / Plin', 'Transferencia'];
+    private const METODOS_BASE = ['Efectivo', 'Tarjeta', 'Yape', 'Plin', 'Yape / Plin', 'Transferencia'];
 
     /**
      * Genera los agregados del reporte de ventas compartidos por API y Web.
@@ -43,6 +43,13 @@ class ReporteVentasService
             ->when($metodoNormalizado !== null, function (QueryBuilder $q) use ($organizacionId, $metodoNormalizado): void {
                 $this->aplicarFiltroMetodoQuery($q, 'ventas.id', $organizacionId, $metodoNormalizado);
             });
+
+        $netos = DB::table('pagos as p')
+            ->whereIn('p.venta_id', (clone $baseVentas)->select('id'))
+            ->where('p.organizacion_id', $organizacionId)
+            ->when($metodoNormalizado !== null, static fn (QueryBuilder $q) => $q->whereRaw('lower(trim(p.metodo)) = ?', [$metodoNormalizado]))
+            ->selectRaw('lower(trim(p.metodo)) as medio, sum(p.importe_centimos - (select coalesce(sum(d.importe_centimos), 0) from devoluciones d where d.pago_id = p.id)) as neto')
+            ->groupBy('medio')->orderBy('medio')->pluck('neto', 'medio')->map(static fn ($valor): int => (int) $valor);
 
         $totales = (clone $baseVentas)
             ->selectRaw('count(*) as total_transacciones, coalesce(sum(total_centimos), 0) as ingresos_totales_centimos')
@@ -131,6 +138,7 @@ class ReporteVentasService
 
         return [
             'rango' => ['desde' => $desde, 'hasta' => $hasta],
+            'neto_por_medio_centimos' => $netos->all(),
             'ingresos_totales_centimos' => (int) ($totales->ingresos_totales_centimos ?? 0),
             'total_transacciones' => (int) ($totales->total_transacciones ?? 0),
             'por_categoria' => $porCategoria,
@@ -228,7 +236,7 @@ class ReporteVentasService
             ->when($metodoNormalizado !== null, static function (EloquentBuilder $q) use ($organizacionId, $metodoNormalizado): void {
                 $q->whereHas('pagos', static function (EloquentBuilder $pg) use ($organizacionId, $metodoNormalizado): void {
                     $pg->where('organizacion_id', $organizacionId)
-                        ->whereRaw('lower(metodo) = ?', [$metodoNormalizado]);
+                        ->whereRaw('lower(trim(metodo)) = ?', [$metodoNormalizado]);
                 });
             })
             ->orderByDesc('vendido_en')
@@ -242,7 +250,7 @@ class ReporteVentasService
                 ->from('pagos as pg')
                 ->whereColumn('pg.venta_id', $columnaVentaId)
                 ->where('pg.organizacion_id', $organizacionId)
-                ->whereRaw('lower(pg.metodo) = ?', [$metodoNormalizado]);
+                ->whereRaw('lower(trim(pg.metodo)) = ?', [$metodoNormalizado]);
         });
     }
 

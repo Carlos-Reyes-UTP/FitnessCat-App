@@ -113,6 +113,9 @@
                         <p>Ingresos {{ \App\Support\Dinero::formato($arqueo['ingresos_centimos']) }} · Retiros {{ \App\Support\Dinero::formato($arqueo['retiros_centimos']) }} · Gastos {{ \App\Support\Dinero::formato($arqueo['gastos_centimos']) }}</p>
                         <p class="text-default-font">Efectivo esperado: {{ \App\Support\Dinero::formato($esperado) }}</p>
                         <p class="text-subtext-color">Otros medios (neto): {{ \App\Support\Dinero::formato($arqueo['otros_medios_neto_centimos']) }}</p>
+                        @foreach ($arqueo['neto_por_medio_centimos'] as $medio => $neto)
+                            <p class="text-subtext-color">{{ ucfirst($medio) }} · Neto {{ \App\Support\Dinero::formato($neto) }}</p>
+                        @endforeach
                         @if ($t->cerrado_en)
                             <p class="text-subtext-color">Conteo: {{ \App\Support\Dinero::formato((int) $t->conteo_centimos) }}</p>
                         @endif

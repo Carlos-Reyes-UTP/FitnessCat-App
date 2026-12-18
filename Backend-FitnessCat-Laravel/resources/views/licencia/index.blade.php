@@ -12,6 +12,8 @@
 
 @section('contenido')
     @include('partials.subnav-gimnasio')
+    @php $uso = app(\App\Modules\Membresias\Services\CuotasService::class)->uso($organizacion->id); @endphp
+    @include('partials.cuotas-plan', ['titulo' => 'Uso del plan actual', 'limites' => $plan['limites']])
 
     @php
         $estadoCodigo = (string) ($estadoLicencia['estado'] ?? 'sin_licencia');

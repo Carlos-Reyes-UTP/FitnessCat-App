@@ -113,14 +113,11 @@ class SuscripcionWebController extends Controller
         $ofertasModalidad = $this->suscripcionService->listarOfertas()->where('modalidad', $contrato->modalidad);
 
         $hoy = $this->hoyLima();
-        $ultimoPeriodo = $contrato->periodos->sortByDesc('fin_exclusivo')->first();
         $periodoActivo = $contrato->periodos->first(
             static fn ($p): bool => $p->fecha_inicio->toDateString() <= $hoy && $p->fin_exclusivo->toDateString() > $hoy
         );
 
-        $proximoInicio = $ultimoPeriodo
-            ? $ultimoPeriodo->fin_exclusivo->toDateString()
-            : $contrato->fin_prueba_exclusivo->toDateString();
+        $proximoInicio = $contrato->siguienteInicio();
         $proximoFin = Carbon::parse($proximoInicio)->addMonthNoOverflow()->toDateString();
 
         $ofertaActiva = $periodoActivo?->oferta ?? $contrato->ofertaInicial;
@@ -150,9 +147,12 @@ class SuscripcionWebController extends Controller
                 ->sortByDesc('fin_exclusivo')->first()?->oferta ?? $contrato->ofertaInicial;
         }
 
-        $ofertaPreseleccionadaId = $request->filled('oferta_id')
+        if ($contrato->ofertaRenovacion) {
+            $ofertasModalidad = collect([$contrato->ofertaRenovacion]);
+        }
+        $ofertaPreseleccionadaId = $contrato->oferta_renovacion_id ?? ($request->filled('oferta_id')
             ? $request->integer('oferta_id')
-            : ($ofertaActiva?->id ?? $contrato->oferta_inicial_id);
+            : ($ofertaActiva?->id ?? $contrato->oferta_inicial_id));
 
         return view('suscripcion.periodos', [
             'contrato' => $contrato,
@@ -181,8 +181,8 @@ class SuscripcionWebController extends Controller
 
         $data = $request->validate([
             'oferta_id' => ['required', 'integer', 'exists:ofertas_comerciales,id'],
-            'fecha_inicio' => ['required', 'date'],
-            'fin_exclusivo' => ['required', 'date', 'after:fecha_inicio'],
+            'fecha_inicio' => ['required', 'date_format:Y-m-d'],
+            'fin_exclusivo' => ['required', 'date_format:Y-m-d', 'after:fecha_inicio'],
             'dia_facturacion' => ['required', 'integer', 'between:1,31'],
             'comprobante' => ['required', 'string', 'max:120', 'unique:periodos_servicio,comprobante'],
         ]);

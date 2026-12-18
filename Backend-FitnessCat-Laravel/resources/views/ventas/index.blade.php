@@ -18,6 +18,8 @@
 
     <div class="w-full rounded-card bg-surface-lowest px-4 py-3">
         <form method="GET" action="{{ route('ventas.index') }}" class="flex flex-wrap items-center gap-2">
+            <input name="ticket" value="{{ $filtros['ticket'] }}" placeholder="T001-00000001" aria-label="Número de ticket" maxlength="40"
+                   class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
             <input type="date" name="fecha" value="{{ $filtros['fecha'] }}"
                    class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
             <select name="estado" onchange="this.form.submit()"
@@ -37,7 +39,7 @@
             <article @class(['flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3', 'fc-list-deferred' => $loop->index >= 8])>
                 <div>
                     <a href="{{ route('ventas.show', $v->id) }}" class="text-body-bold font-body-bold text-default-font hover:underline">
-                        Ticket #{{ $v->id }} · {{ $v->puntoVenta?->nombre }}
+                        {{ $v->numero_ticket }} · Ticket #{{ $v->id }} · {{ $v->puntoVenta?->nombre }}
                     </a>
                     <p class="text-caption font-caption text-subtext-color">
                         {{ \Illuminate\Support\Carbon::parse($v->vendido_en)->format('d/m/Y H:i') }}
@@ -50,8 +52,10 @@
                     <x-ui.money :centimos="(int) $v->total_centimos" class="text-body-bold font-body-bold text-default-font" />
                     @if ($v->anulado_en !== null)
                         <x-ui.badge tono="rojo">Anulada</x-ui.badge>
-                    @elseif ($v->pagos->isNotEmpty())
+                    @elseif ($v->pagos->sum(fn ($p) => $p->saldoCentimos()) === $v->total_centimos && $v->pagos->isNotEmpty())
                         <x-ui.badge tono="verde">Pagada</x-ui.badge>
+                    @elseif ($v->pagos->contains(fn ($p) => $p->saldoCentimos() > 0))
+                        <x-ui.badge tono="ambar">Devolución parcial</x-ui.badge>
                     @else
                         <x-ui.badge tono="ambar">Pendiente pago</x-ui.badge>
                     @endif

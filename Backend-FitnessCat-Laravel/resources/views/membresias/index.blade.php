@@ -8,13 +8,14 @@
             <h1 class="text-headline-small font-headline-small text-default-font">Membresías</h1>
         </div>
         @permiso('membresias.renovar')
-            <x-ui.button @click="$dispatch('abrir-modal', 'nueva-membresia')">Vender / Renovar</x-ui.button>
+            <x-ui.button @click="$dispatch('abrir-modal', 'nueva-membresia')">Vender / Renovar / Pase</x-ui.button>
         @endpermiso
     </header>
 @endsection
 
 @section('contenido')
     @include('partials.subnav-socios')
+    @include('membresias.promociones')
 
     {{-- Filtros por vigencia --}}
     <div class="flex w-full flex-wrap items-center justify-between gap-3">
@@ -71,7 +72,7 @@
                                 {{ $nombre }} <span class="font-mono text-[11px] text-subtext-color">· N° {{ $m->socio?->numero_socio }}</span>
                             </a>
                             <p class="truncate text-[11px] text-subtext-color">
-                                {{ $m->plan?->nombre }} · {{ $inicioFmt }} → {{ $finFmt }}
+                                {{ $m->es_prueba ? 'Pase de prueba · ' : '' }}{{ $m->plan?->nombre }} · {{ $inicioFmt }} → {{ $finFmt }}
                             </p>
                         </div>
                     </div>
@@ -125,6 +126,16 @@
                             @if ($m->hora_inicio)
                                 <p class="text-caption">Ingreso de {{ substr($m->hora_inicio,0,5) }} a {{ substr($m->hora_fin,0,5) }}</p>
                             @endif
+                            @if ($m->cambio_desde_id)
+                                <p class="text-caption">Cambio desde la membresía #{{ $m->cambio_desde_id }}</p>
+                            @endif
+                            @if ($m->promocion_id)
+                                <p class="text-caption">Promoción #{{ $m->promocion_id }} · Ahorro {{ \App\Support\Dinero::formato($m->descuento_centimos) }}</p>
+                            @endif
+                            <p class="text-caption">Saldo pendiente · {{ \App\Support\Dinero::formato($m->saldo_centimos) }}</p>
+                            @if ($m->saldo_centimos > 0 && $m->saldo_centimos === $m->precio_centimos)
+                                <p class="text-caption font-body-bold">Se requiere el primer abono para ingresar.</p>
+                            @endif
                             @foreach ($m->pausas as $pausa)
                                 <p class="text-caption">Pausa desde {{ $pausa->fecha_inicio }} · Retorno {{ $pausa->fin_exclusivo }} · {{ $pausa->motivo }}</p>
                             @endforeach
@@ -137,6 +148,28 @@
                             </a>
                             @permiso('membresias.renovar')
                                 @if ($esVigente)
+                                    <details class="text-caption">
+                                        <summary class="cursor-pointer font-body-bold">Cambiar plan al renovar</summary>
+                                        <form method="POST" action="{{ route('membresias.store') }}" class="mt-3 max-w-sm space-y-2">
+                                            @csrf
+                                            <x-ui.idempotency />
+                                            <input type="hidden" name="socio_id" value="{{ $m->socio_id }}">
+                                            <input type="hidden" name="sede_id" value="{{ $m->sede_id }}">
+                                            <input type="hidden" name="cambio_desde_id" value="{{ $m->id }}">
+                                            @foreach ($m->sedesPermitidas as $sede)
+                                                <input type="hidden" name="sede_ids[]" value="{{ $sede->id }}">
+                                            @endforeach
+                                            <p>Desde {{ $m->fin_exclusivo->format('d/m/Y') }} por un periodo. Sin prorrateo ni traslado de deuda o sesiones. El nuevo plan requiere su propio abono si tiene coste.</p>
+                                            <x-ui.select id="cambio-{{ $m->id }}" name="plan_id" label="Nuevo plan" required>
+                                                @foreach ($planes->where('id', '!=', $m->plan_id) as $plan)
+                                                    <option value="{{ $plan->id }}">{{ $plan->nombre }} · {{ \App\Support\Dinero::formato($plan->precio_centimos) }}</option>
+                                                @endforeach
+                                            </x-ui.select>
+                                            <x-ui.button type="submit">Programar cambio</x-ui.button>
+                                        </form>
+                                    </details>
+                                @endif
+                                @if ($esVigente && ! $m->es_prueba)
                                     <details class="text-caption">
                                         <summary class="cursor-pointer font-body-bold">Pausar membresía</summary>
                                         <form method="POST" action="{{ route('membresias.pausar', $m->id) }}" class="mt-3 space-y-2">
@@ -179,14 +212,18 @@
 @permiso('membresias.renovar')
     @push('modales')
         <x-ui.modal id="nueva-membresia" titulo="Vender / Renovar Membresía" subtitulo="Si el socio ya tiene una vigente, los días nuevos se acumulan automáticamente" maxWidth="max-w-[480px]">
-            <form method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
+            <form x-data="{ prueba: false, plan: '' }" method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
                 @csrf
                     <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
                 <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
 
                 <x-ui.combobox name="socio_id" label="Socio" :endpoint="route('buscar.socios')" :selected="$socioSeleccionado ? ['id' => $socioSeleccionado->id, 'label' => $socioSeleccionado->nombre_completo] : null" required />
 
-                <x-ui.select name="plan_id" label="Tarifa del gimnasio" required>
+                <label class="flex items-center gap-2 text-body-bold"><input type="checkbox" name="es_prueba" value="1" x-model="prueba"> Pase gratuito · 3 días y 3 entradas</label>
+                <fieldset x-show="prueba" :disabled="!prueba" x-cloak>
+                    <x-ui.input name="documento_prueba" label="Documento del socio" minlength="5" maxlength="20" autocomplete="off" required hint="Solo letras y números. Un pase cada seis meses. Comienza hoy y respeta el horario del plan." />
+                </fieldset>
+                <x-ui.select name="plan_id" label="Tarifa del gimnasio" x-model="plan" @change="$refs.promocion.value = ''" required>
                     @foreach ($planes as $p)
                         <option value="{{ $p->id }}">
                             {{ $p->nombre }} · {{ \App\Support\Dinero::formato((int) $p->precio_centimos) }} ({{ $p->duracion }} {{ $p->unidad }})
@@ -194,10 +231,18 @@
                     @endforeach
                 </x-ui.select>
 
-                <div class="grid gap-3 sm:grid-cols-2">
+                <fieldset x-show="!prueba" :disabled="prueba" class="grid gap-3 sm:grid-cols-2">
+                    <div class="sm:col-span-2">
+                        <x-ui.select name="promocion_id" label="Promoción" placeholder="Sin promoción" x-ref="promocion">
+                            @foreach ($promociones->where('desde', '<=', $hoy) as $promo)
+                                <option value="{{ $promo->id }}" :disabled="plan != {{ $promo->plan_id }}" x-show="plan == {{ $promo->plan_id }}">{{ $promo->nombre }} · {{ $promo->tipo === 'fijo' ? \App\Support\Dinero::formato($promo->valor) : $promo->valor.'%' }}</option>
+                            @endforeach
+                        </x-ui.select>
+                        <p class="text-caption">Elige otro plan para cambiar al renovar. Se exige un abono para ingresar con una membresía de pago.</p>
+                    </div>
                     <x-ui.input name="periodos" label="Periodos" type="number" min="1" max="36" value="1" required />
                     <x-ui.input name="fecha_inicio" label="Inicio (opcional)" type="date" hint="Vacío = acumular días." />
-                </div>
+                </fieldset>
 
                 @if ($sedes->count() > 1)
                     <div>

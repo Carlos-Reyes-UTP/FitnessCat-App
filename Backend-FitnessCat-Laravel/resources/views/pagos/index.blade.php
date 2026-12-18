@@ -23,7 +23,7 @@
             <select name="metodo" onchange="this.form.submit()"
                     class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
                 <option value="">Todos los métodos</option>
-                @foreach (['Efectivo', 'Tarjeta', 'Yape / Plin', 'Transferencia'] as $met)
+                @foreach (['Efectivo', 'Tarjeta', 'Yape', 'Plin', 'Yape / Plin', 'Transferencia'] as $met)
                     <option value="{{ $met }}" @selected($filtros['metodo'] === $met)>{{ $met }}</option>
                 @endforeach
             </select>
@@ -45,13 +45,15 @@
                         @endif
                     </p>
                     <p class="text-caption font-caption text-subtext-color">
-                        {{ $p->metodo }} · Turno #{{ $p->turno_caja_id }} · {{ \Illuminate\Support\Carbon::parse($p->pagado_en)->format('d/m/Y H:i') }}
+                        {{ $p->metodo }} @if ($p->referencia) · Ref. {{ $p->referencia }} @endif · Turno #{{ $p->turno_caja_id }} · {{ \Illuminate\Support\Carbon::parse($p->pagado_en)->format('d/m/Y H:i') }}
                     </p>
                 </div>
 
                 <div class="flex items-center gap-2.5">
                     <x-ui.money :centimos="(int) $p->importe_centimos" class="text-body-bold font-body-bold text-default-font" />
-                    @if ($p->devolucion)
+                    @if ($p->saldoCentimos() > 0 && $p->saldoCentimos() < $p->importe_centimos)
+                        <x-ui.badge tono="ambar">Neto {{ \App\Support\Dinero::formato($p->saldoCentimos()) }}</x-ui.badge>
+                    @elseif ($p->saldoCentimos() === 0)
                         <x-ui.badge tono="rojo">Devuelto</x-ui.badge>
                     @else
                         <x-ui.badge tono="verde">Cobrado</x-ui.badge>
@@ -72,7 +74,7 @@
 
 @permiso('membresias.cobrar', 'ventas.cobrar')
     @push('modales')
-        <x-ui.modal id="nuevo-pago" titulo="Registrar cobro" subtitulo="Asocia un pago único exacto a una membresía o venta pendiente">
+        <x-ui.modal id="nuevo-pago" titulo="Registrar cobro" subtitulo="Abona a una membresía o paga una venta completa">
             @if ($turnosAbiertos->isEmpty())
                 <x-ui.empty-state icono="warning" titulo="Sin turno abierto" descripcion="Abre un turno de caja antes de registrar un cobro.">
                     <x-slot:accion>
@@ -80,7 +82,7 @@
                     </x-slot:accion>
                 </x-ui.empty-state>
             @else
-                <form method="POST" action="{{ route('pagos.store') }}" class="space-y-4">
+                <form x-data="mediosPago" method="POST" action="{{ route('pagos.store') }}" class="space-y-4">
                     @csrf
                     <x-ui.idempotency />
                     <x-ui.select name="turno_caja_id" label="Turno de caja" required>
@@ -89,29 +91,31 @@
                         @endforeach
                     </x-ui.select>
 
-                    <x-ui.select name="documento" label="Documento pendiente" required>
+                    <x-ui.select name="documento" @change="seleccionarDocumento($event.target.selectedOptions[0])" label="Documento pendiente" required>
                         @foreach ($membresiasPendientes as $m)
-                            <option value="membresia:{{ $m->id }}">
-                                Membresía #{{ $m->id }} · {{ $m->socio?->nombre_completo }} ({{ \App\Support\Dinero::formato((int) $m->precio_centimos) }})
+                            <option data-total="{{ $m->saldo_centimos }}" value="membresia:{{ $m->id }}">
+                                Saldo de membresía #{{ $m->id }} · {{ $m->socio?->nombre_completo }} ({{ \App\Support\Dinero::formato((int) $m->saldo_centimos) }})
                             </option>
                         @endforeach
                         @foreach ($ventasPendientes as $v)
-                            <option value="venta:{{ $v->id }}">
+                            <option data-total="{{ $v->total_centimos }}" value="venta:{{ $v->id }}">
                                 Venta #{{ $v->id }} · {{ $v->puntoVenta?->nombre }} ({{ \App\Support\Dinero::formato((int) $v->total_centimos) }})
                             </option>
                         @endforeach
                     </x-ui.select>
 
-                    <x-ui.select name="metodo" label="Método de pago" value="Efectivo" :options="[
-                        'Efectivo' => 'Efectivo',
-                        'Tarjeta' => 'Tarjeta',
-                        'Yape / Plin' => 'Yape / Plin',
-                        'Transferencia' => 'Transferencia',
-                    ]" required />
+                    <fieldset x-cloak x-show="membresia" :disabled="!membresia">
+                        <label class="text-body-bold">Abono en soles
+                            <input type="text" x-model="abono" inputmode="decimal" pattern="[0-9]{1,12}([.,][0-9]{1,2})?" class="w-full rounded-xl bg-surface-low p-3" placeholder="Vacío para pagar todo el saldo">
+                        </label>
+                        <input type="hidden" name="importe_centimos" :value="importeCobro">
+                        <p class="text-caption" aria-live="polite" x-text="importeCobro > 0 && importeCobro <= documentoTotal ? 'Saldo después del pago · S/ ' + ((documentoTotal - importeCobro) / 100).toFixed(2) : 'Ingresa un abono positivo que no supere el saldo.'"></p>
+                    </fieldset>
+                    @include('partials.medios-pago', ['importe' => 'importeCobro'])
 
                     <div class="flex justify-end gap-2 pt-2">
                         <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'nuevo-pago')">Cancelar</x-ui.button>
-                        <x-ui.button type="submit">Registrar cobro</x-ui.button>
+                        <x-ui.button type="submit" ::disabled="importeCobro <= 0 || importeCobro > documentoTotal || !!aviso(importeCobro)">Registrar cobro</x-ui.button>
                     </div>
                 </form>
             @endif

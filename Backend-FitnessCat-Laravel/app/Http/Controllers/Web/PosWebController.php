@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ValidaPagos;
 use App\Modules\Inventario\Models\Categoria;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Socios\Models\Socio;
@@ -15,6 +16,8 @@ use Illuminate\View\View;
 
 class PosWebController extends Controller
 {
+    use ValidaPagos;
+
     public function __construct(private VentaService $servicio) {}
 
     public function index(Request $request): View
@@ -52,7 +55,9 @@ class PosWebController extends Controller
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'socio_id' => ['nullable', 'integer', Rule::exists('socios', 'id')->where('organizacion_id', $organizacionId)],
-            'metodo' => ['required', 'string', 'max:50'],
+            ...$this->reglasPagos(),
+            'metodo' => ['required_without:pagos', 'string', 'max:50'],
+            'referencia' => ['nullable', 'string', 'max:100'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('organizacion_id', $organizacionId)],
             'items.*.cantidad' => ['required', 'integer', 'min:1'],
@@ -75,8 +80,10 @@ class PosWebController extends Controller
         $data['items'] = array_map(static fn (array $item) => [
             'producto_id' => $item['producto_id'], 'cantidad' => $item['cantidad'],
         ], $data['items']);
-        if ($cobraAhora) {
-            $data['pago'] = ['metodo' => $data['metodo']];
+        if (isset($data['pagos'])) {
+            $this->autorizarPermiso($request, 'ventas.cobrar', $sedeId, $areaId);
+        } elseif ($cobraAhora) {
+            $data['pago'] = ['metodo' => $data['metodo']] + array_intersect_key($data, ['referencia' => true]);
         }
         $ventaId = $this->servicio->vender($personalActual, $turno, $data)->id;
 

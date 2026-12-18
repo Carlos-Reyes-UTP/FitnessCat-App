@@ -1,3 +1,4 @@
+import mediosPago from '../components/pagos';
 import posCatalogo from '../components/pos';
 import Alpine from 'alpinejs';
 import temaStore from '../stores/tema';
@@ -12,6 +13,7 @@ window.Alpine = Alpine;
 Alpine.store('tema', temaStore);
 Alpine.data('paletaBusqueda', paletaBusqueda);
 Alpine.data('comboboxRemoto', comboboxRemoto);
+Alpine.data('mediosPago', mediosPago);
 Alpine.data('posCatalogo', posCatalogo);
 Alpine.data('tablaDensidad', tablaDensidad);
 Alpine.data('alertasCaja', alertasCaja);

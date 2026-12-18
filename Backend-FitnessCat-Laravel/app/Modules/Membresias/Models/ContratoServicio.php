@@ -54,6 +54,18 @@ class ContratoServicio extends Model
         return $this->belongsTo(OfertaComercial::class, 'oferta_inicial_id');
     }
 
+    public function ofertaRenovacion(): BelongsTo
+    {
+        return $this->belongsTo(OfertaComercial::class, 'oferta_renovacion_id');
+    }
+
+    public function siguienteInicio(): string
+    {
+        $fin = $this->periodos->max('fin_exclusivo') ?? $this->fin_prueba_exclusivo;
+
+        return max($fin->toDateString(), now('America/Lima')->toDateString());
+    }
+
     public function periodos(): HasMany
     {
         return $this->hasMany(PeriodoServicio::class, 'contrato_id');

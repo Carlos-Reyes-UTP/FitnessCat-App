@@ -62,6 +62,25 @@ class SuscripcionController extends Controller
         return response()->json($contrato, 201);
     }
 
+    public function cambioPlan(Request $request, int $id): JsonResponse
+    {
+        abort_unless($request->user()->can('administrar-plataforma'), 403);
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
+        $contrato = $this->suscripcionService->obtenerContrato((int) $request->attributes->get('organizacion_actual_id'), $id);
+        if ($contrato->sede_id !== null) {
+            $this->autorizarSede($request, (int) $contrato->sede_id);
+        }
+        $datos = $request->validate(['oferta_id' => ['required', 'integer', 'exists:ofertas_comerciales,id']]);
+        try {
+            $this->suscripcionService->cambiarRenovacion($contrato, (int) $datos['oferta_id'], $request->user()->id, $request->isMethod('delete'));
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['oferta_renovacion_id' => $contrato->refresh()->oferta_renovacion_id,
+            'inicio_minimo' => $contrato->siguienteInicio()]);
+    }
+
     public function registrarPeriodo(Request $request, int $id): JsonResponse
     {
         abort_unless($request->user()->can('administrar-plataforma'), 403);
@@ -74,8 +93,8 @@ class SuscripcionController extends Controller
 
         $data = $request->validate([
             'oferta_id' => ['required', 'integer', 'exists:ofertas_comerciales,id'],
-            'fecha_inicio' => ['required', 'date'],
-            'fin_exclusivo' => ['required', 'date', 'after:fecha_inicio'],
+            'fecha_inicio' => ['required', 'date_format:Y-m-d'],
+            'fin_exclusivo' => ['required', 'date_format:Y-m-d', 'after:fecha_inicio'],
             'dia_facturacion' => ['required', 'integer', 'between:1,31'],
             'comprobante' => ['required', 'string', 'max:120', 'unique:periodos_servicio,comprobante'],
         ]);

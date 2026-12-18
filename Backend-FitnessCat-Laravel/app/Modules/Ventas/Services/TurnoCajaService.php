@@ -131,7 +131,7 @@ class TurnoCajaService
 
             $pendiente = Venta::where('organizacion_id', $actor->organizacion_id)
                 ->where('turno_caja_id', $actual->id)->whereNotNull('anulado_en')
-                ->whereHas('pagos', fn ($q) => $q->whereDoesntHave('devolucion'))->exists();
+                ->whereHas('pagos', fn ($q) => $q->conSaldo())->exists();
             if ($pendiente) {
                 throw new OperacionRechazada('Registra la devolución de las ventas anuladas antes de cerrar el turno.');
             }
@@ -142,7 +142,7 @@ class TurnoCajaService
             }
             $actual->update(['cerrado_en' => now(), 'conteo_centimos' => $conteo, 'cerrado_por' => $actor->id,
                 'observacion_cierre' => $observacion, 'diferencia_centimos' => $diferencia]);
-            BitacoraService::registrar($actual,$actor->id,'caja.cierre',$actual->arqueo() + ['motivo' => $observacion]);
+            BitacoraService::registrar($actual, $actor->id, 'caja.cierre', $actual->arqueo() + ['motivo' => $observacion]);
 
             return $actual;
         }, 3);

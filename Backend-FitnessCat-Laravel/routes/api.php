@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\TurnoCajaController;
 use App\Http\Controllers\Api\VentaController;
 use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\OperacionesCajaController;
+use App\Http\Controllers\PromocionController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\Web\RegistroOrganizacionWebController;
 use Illuminate\Support\Facades\Route;
@@ -128,6 +129,11 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
         ->middleware(['permiso:socios.registrar,socios.asignados', 'funcion:socios']);
 
     // Planes y Membresías
+    Route::middleware('funcion:membresias')->controller(PromocionController::class)->group(function () {
+        Route::get('/promociones', 'index');
+        Route::post('/promociones', 'store')->middleware('permiso:precios.cambiar');
+        Route::delete('/promociones/{id}', 'retirar')->middleware('permiso:precios.cambiar');
+    });
     Route::get('/planes', [PlanController::class, 'index'])
         ->middleware('funcion:membresias');
     Route::post('/planes', [PlanController::class, 'store'])
@@ -218,6 +224,8 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
     Route::get('/suscripcion/contratos', [SuscripcionController::class, 'contratos'])
         ->middleware('permiso:suscripcion.gestionar');
     Route::post('/suscripcion/contratos', [SuscripcionController::class, 'crearContrato'])
+        ->middleware('permiso:suscripcion.gestionar');
+    Route::match(['post', 'delete'], '/suscripcion/contratos/{id}/cambio-plan', [SuscripcionController::class, 'cambioPlan'])
         ->middleware('permiso:suscripcion.gestionar');
     Route::post('/suscripcion/contratos/{id}/periodos', [SuscripcionController::class, 'registrarPeriodo'])
         ->middleware('permiso:suscripcion.gestionar');

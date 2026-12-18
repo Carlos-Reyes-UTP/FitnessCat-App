@@ -136,7 +136,7 @@ class SocioWebController extends Controller
         $hoy = $this->hoyLima();
 
         $socio = Socio::with([
-            'membresias' => static fn ($q) => $q->with(['plan', 'sede', 'sedesPermitidas', 'pausas'])->orderByDesc('id'),
+            'membresias' => static fn ($q) => $q->conSaldo()->with(['plan', 'sede', 'sedesPermitidas', 'pausas'])->orderByDesc('id'),
             'registrosAcceso' => static fn ($q) => $q->with(['sede', 'membresia.plan'])->orderByDesc('ocurrido_en')->limit(20),
         ])->where('organizacion_id', $organizacionId)->findOrFail($id);
 

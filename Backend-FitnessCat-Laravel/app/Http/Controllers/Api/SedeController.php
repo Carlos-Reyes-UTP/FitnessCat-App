@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Personal\Models\Personal;
+use App\Modules\Membresias\Services\CuotasService;
 use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Organizacion\Services\OrganizacionSetupService;
+use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,7 @@ class SedeController extends Controller
 
         $sede = DB::transaction(function () use ($organizacionId, $data): Sede {
             // El trigger PostgreSQL `sede_principal` crea automáticamente el almacén Principal.
+            app(CuotasService::class)->exigirCupo($organizacionId, 'sedes', 'puntos_venta');
             $sede = Sede::create([
                 'organizacion_id' => $organizacionId,
                 'codigo' => strtoupper($data['codigo']),

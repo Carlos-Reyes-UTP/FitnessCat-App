@@ -131,6 +131,7 @@ class AvisosSociosTest extends TestCase
     public function test_inactividad_cuenta_dias_de_lima_y_se_reinicia_con_visita_permitida(): void
     {
         $id = $this->alta(inicio: '2026-12-19');
+        $this->abonarParaIngreso(DB::table('membresias')->where('socio_id', $id)->value('id'));
         $this->travelTo(Carbon::parse('2027-01-02 04:59:59 UTC'));
         $this->servicio->programar($this->org);
         $this->assertDatabaseMissing('avisos_socios', ['socio_id' => $id]);

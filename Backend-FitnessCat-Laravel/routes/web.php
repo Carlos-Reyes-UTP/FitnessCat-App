@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\OperacionesCajaController;
+use App\Http\Controllers\PromocionController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AlmacenWebController;
@@ -146,6 +147,8 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
     Route::middleware('funcion:membresias')->group(function () {
         Route::get('/planes', [PlanWebController::class, 'index'])->name('planes.index');
         Route::middleware('permiso:precios.cambiar')->group(function () {
+            Route::post('/promociones', [PromocionController::class, 'store'])->name('promociones.store');
+            Route::delete('/promociones/{id}', [PromocionController::class, 'retirar'])->name('promociones.retirar');
             Route::post('/planes', [PlanWebController::class, 'store'])->name('planes.store');
             Route::put('/planes/{id}', [PlanWebController::class, 'update'])->name('planes.update');
             Route::patch('/planes/{id}/estado', [PlanWebController::class, 'cambiarEstado'])->name('planes.estado');
@@ -206,6 +209,7 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
 
         Route::middleware('permiso:ventas.crear,ventas.cobrar,ingresos.ver')->group(function () {
             Route::get('/ventas', [VentaWebController::class, 'index'])->name('ventas.index');
+            Route::get('/ventas/{id}/ticket', [VentaWebController::class, 'ticket'])->name('ventas.ticket');
             Route::get('/ventas/{id}', [VentaWebController::class, 'show'])->name('ventas.show');
             Route::patch('/ventas/{id}/anular', [VentaWebController::class, 'anular'])
                 ->middleware('permiso:ventas.anular')
@@ -293,6 +297,7 @@ Route::middleware(['auth', 'modalidad:nube', 'can:administrar-plataforma'])
         Route::patch('/{organizacion}', 'estado')->name('estado');
         Route::post('/{organizacion}/contratos', 'contrato')->name('contrato');
         Route::patch('/{organizacion}/{contrato}/renovar', 'renovar')->name('renovar');
+        Route::match(['post', 'delete'], '/{organizacion}/{contrato}/cambio-plan', 'cambio')->name('cambio');
         Route::post('/{organizacion}/{contrato}/periodos', 'periodo')->name('periodo');
         Route::post('/{organizacion}/{contrato}/licencia', 'emitir')->name('emitir');
         Route::delete('/{organizacion}/{contrato}/licencia', 'revocar')->name('revocar');

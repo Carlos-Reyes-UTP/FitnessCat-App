@@ -5,6 +5,7 @@ namespace App\Modules\Personal\Services;
 use App\Modules\Auth\Models\Rol;
 use App\Modules\Auth\Models\Usuario;
 use App\Modules\Auth\Services\ContrasenaService;
+use App\Modules\Membresias\Services\CuotasService;
 use App\Modules\Organizacion\Models\Area;
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Personal\Models\Invitacion;
@@ -97,6 +98,9 @@ class PersonalService
             if (! $activo && $persona->esPropietario()) {
                 $this->exigirOtroTitular($persona);
             }
+            if ($activo && ! $persona->estaActivo()) {
+                app(CuotasService::class)->exigirCupo($actor->organizacion_id, 'personal');
+            }
             $usuario = $persona->usuario()->lockForUpdate()->firstOrFail();
             $persona->update(['desactivado_en' => $activo ? null : ($persona->desactivado_en ?? now())]);
             $this->validarTurnos($persona);
@@ -178,6 +182,7 @@ class PersonalService
 
     private function crear(int $org, array $datos, ?Usuario $usuario): Personal
     {
+        app(CuotasService::class)->exigirCupo($org, 'personal');
         $correo = strtolower(trim($datos['correo']));
         if (! $usuario) {
             if (Usuario::whereRaw('lower(correo) = ?', [$correo])->exists()

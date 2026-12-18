@@ -111,9 +111,21 @@
         @endif
     </div>
 
+    @if (!empty($reporte['neto_por_medio_centimos']))
+        <div class="space-y-2 rounded-card bg-surface-lowest p-4">
+            <p class="text-body-bold text-default-font">Cobros netos de las ventas seleccionadas</p>
+            <div class="flex flex-wrap gap-4 text-body">
+                @foreach ($reporte['neto_por_medio_centimos'] as $medio => $neto)
+                    <span>{{ ucfirst($medio) }} · {{ \App\Support\Dinero::formato($neto, $moneda ?? null) }}</span>
+                @endforeach
+            </div>
+            <p class="text-caption text-subtext-color">Incluyen devoluciones posteriores. Las cifras de ventas muestran el ticket completo, aunque filtres por un solo medio.</p>
+        </div>
+    @endif
+
     {{-- 3 KPIs --}}
     <div class="grid w-full grid-cols-3 items-stretch gap-4 mobile:grid-cols-1">
-        <x-ui.stat titulo="Ingresos del periodo"
+        <x-ui.stat titulo="Ventas del periodo"
                    :valor="\App\Support\Dinero::formato($ingresosTotales, $moneda ?? null)"
                    :detalle="($reporte['rango']['desde'] ?? ($filtros['desde'] ?? '')).' al '.($reporte['rango']['hasta'] ?? ($filtros['hasta'] ?? ''))"
                    detalleTono="texto" />
@@ -356,7 +368,7 @@
             <tr @class(['fc-list-deferred' => $loop->index >= 10])>
                 <td class="px-6 py-4 whitespace-nowrap">
                     <a href="{{ route('ventas.show', $v->id) }}" class="text-body-bold font-body-bold text-default-font hover:underline">
-                        Ticket #{{ $v->id }}
+                        {{ $v->numero_ticket }} · Ticket #{{ $v->id }}
                     </a>
                 </td>
 

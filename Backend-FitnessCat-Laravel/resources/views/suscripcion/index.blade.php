@@ -74,10 +74,19 @@
         @endif
     </x-ui.card>
 
+    @php $uso = app(\App\Modules\Membresias\Services\CuotasService::class)->uso($organizacion->id); @endphp
+    @include('partials.cuotas-plan', ['titulo' => 'Uso del plan actual', 'limites' => $plan['limites']])
+
     {{-- Contratos registrados --}}
     <x-ui.card titulo="Contratos de servicio" subtitulo="Contratos en la nube por organización o locales por sede">
         <div class="space-y-3">
             @forelse ($contratos as $contrato)
+                @if ($contrato->ofertaRenovacion)
+                    @include('partials.cuotas-plan', ['titulo' => 'Pendiente de renovación · '.$contrato->ofertaRenovacion->nombre.' · Desde '.$contrato->siguienteInicio().' al registrar el pago', 'limites' => $contrato->ofertaRenovacion->limites()])
+                @endif
+                @foreach ($contrato->periodos->filter(fn ($p) => $p->fecha_inicio->toDateString() > $hoyLima) as $futuro)
+                    @include('partials.cuotas-plan', ['titulo' => 'Renovación pagada · '.$futuro->oferta->nombre.' · Desde '.$futuro->fecha_inicio->format('d/m/Y'), 'limites' => $futuro->oferta->limites()])
+                @endforeach
                 @php
                     $periodoActivo = $contrato->periodos->first(
                         fn ($p) => $p->fecha_inicio->toDateString() <= $hoyLima && $p->fin_exclusivo->toDateString() > $hoyLima
@@ -195,7 +204,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-title-large font-title-large text-default-font">Comparar y mejorar plan</h2>
-                <p class="text-caption font-caption text-subtext-color">Compara prestaciones y registra un periodo con la oferta elegida.</p>
+                <p class="text-caption font-caption text-subtext-color">La central aplica mejoras y reducciones al renovar, sin prorratear el periodo actual.</p>
             </div>
 
             <div class="inline-flex rounded-pill bg-surface-low p-1">
@@ -242,6 +251,11 @@
                                 </p>
                             @endif
 
+                            <dl class="mt-4 space-y-1 text-caption">
+                                @foreach (\App\Modules\Membresias\Services\CuotasService::RECURSOS as $clave => $nombre)
+                                    <div class="flex justify-between gap-2"><dt>{{ $nombre }}</dt><dd>{{ $oferta->limites()[$clave] ?? 'Sin tope' }}</dd></div>
+                                @endforeach
+                            </dl>
                             <ul class="mt-5 space-y-2 border-t border-solid border-surface-high pt-4 text-caption font-caption text-subtext-color">
                                 @foreach ($oferta->funciones as $fn)
                                     <li class="flex items-center gap-2">

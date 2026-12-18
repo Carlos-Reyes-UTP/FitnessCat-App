@@ -4,7 +4,7 @@
 
 Se completó el alcance local de las fases **0, 1, 2, 5, 6 y 7**. Las fases **3 y 4** tienen un núcleo operativo con reglas comerciales pendientes. La limpieza diaria de 7B.5 queda en simulación a la espera de la revisión del equipo.
 
-**Próxima decisión — fase 8.** Priorizar una función con el gimnasio piloto. En paralelo queda revisar la [política de conservación propuesta](limpieza-temporales-7B5.md) antes de autorizar borrados.
+**Próxima decisión — fase 8.** Priorizar la siguiente función con el gimnasio piloto tras 8E. En paralelo queda revisar la [política de conservación propuesta](limpieza-temporales-7B5.md) antes de autorizar borrados.
 
 Este informe sigue la numeración del plan de producto. El [plan técnico de entregas](plan-fitnesscat-fases.md) contiene las rutas de la API, los casos de prueba y el historial por entrega.
 
@@ -13,14 +13,14 @@ Este informe sigue la numeración del plan de producto. El [plan técnico de ent
 | Fase | Estado | Qué se puede probar | Dificultad principal |
 |---|---|---|---|
 | 0 · Entorno | Completa | Migraciones locales, restauración de respaldo y pruebas aisladas en dos modalidades. | Evitar que las pruebas escriban en la base de uso diario. |
-| 1 · Ventas, pagos y caja | Completa para un medio por cobro | Venta, descuento de existencias, pago, movimientos y cierre de turno. | Mantener coherentes ventas, efectivo y existencias al repetir una solicitud. |
+| 1 · Ventas, pagos y caja | Completa con pagos mixtos desde 8A | Venta, descuento de existencias, pago, movimientos y cierre de turno. | Mantener coherentes ventas, efectivo y existencias al repetir una solicitud. |
 | 2 · Personal y permisos | Completa | Roles combinados, permisos por sede y área, protección del propietario y vinculación por invitación desde 6C. | Evitar que el acceso a una sede u organización se extienda a otra. |
-| 3 · SaaS y licencias | Parcial | Contratos del software, vigencia, gracia, suspensión y licencias locales. | Cambiar condiciones sin perder datos ni cobrar dos veces. |
+| 3 · SaaS y licencias | Parcial | Contratos del software, vigencia, gracia, suspensión, licencias locales, cuotas y cambios al renovar. | Evitar cobros duplicados y preservar datos al dar de baja. |
 | 4 · Membresías y acceso | Parcial | Renovación anticipada, pausas, horarios, aforo y control de sesiones de socios. | Resolver fechas y saldos cuando se superponen contratos o pausas. |
 | 5 · Auditoría de caja | Completa con dos responsables | Arqueo ciego, motivo de diferencia, aprobación independiente y bitácora. | Mantener el control en gimnasios atendidos por una sola persona. |
 | 6 · Cuentas | Completa en local | Alta verificada, invitaciones, bajas, recuperación y revocación de sesiones. | Garantizar un único uso por enlace y comprobar la entrega fuera del entorno local. |
 | 7 · Automatizaciones | Validada en Local y Nube simulada | Colas, contratos SaaS, membresías, avisos de socios, alertas de caja y limpieza. | Mantener operativos el programador y el trabajador. Acordar envíos y retención para el piloto. |
-| 8 · Piloto | Sin iniciar | La primera candidata es una venta con pago mixto y devolución por medio. | Elegir el alcance con el gimnasio y conciliar cada medio con caja. |
+| 8 · Piloto | 8A a 8C y 8E implementadas | Dividir cobros, devolver por medio, conciliar el turno y emitir tickets de venta. Configurar cuotas y cambiar de plan al renovar. Gestionar pases, promociones y abonos de socios. | Priorizar las demás funciones con el gimnasio. |
 
 ### Fase 6 por entrega
 
@@ -50,8 +50,8 @@ Las dificultades son estimaciones de complejidad técnica y de negocio. El orden
 
 | Fase y dificultad | Decisión y plan | Criterio de cierre |
 |---|---|---|
-| 3 · Alta | Definir límites por oferta, fecha efectiva de cambios, prorrateo, renovación y cobro recurrente. Acordar exportación y baja del cliente. | Probar en dos organizaciones una reducción con exceso de sedes o usuarios, un pago repetido y una baja. Preservar datos, aislar organizaciones y registrar un único cobro. |
-| 4 · Alta | Acordar desde cuándo se renueva una membresía vencida, tolerancia, matrícula, cambios de plan, pases y tratamiento de saldos o sesiones. | Verificar el último día, el día posterior y el siguiente ingreso tras renovar, pausar o cambiar de plan. Comprobar fechas, saldo y sesiones restantes. |
+| 3 · Alta | Acordar cobro recurrente, exportación y baja del cliente. | Probar reintentos y bajas en dos organizaciones. Preservar datos, aislar organizaciones y registrar un único cobro. |
+| 4 · Alta | Acordar desde cuándo se renueva una membresía vencida, tolerancia y matrícula. | Verificar el último día, el día posterior y el siguiente ingreso tras renovar, pausar o cambiar de plan. Comprobar fechas, saldo y sesiones restantes. |
 | 5 · Media | Decidir quién revisa diferencias si trabaja una sola persona. Conservar la regla actual de aprobación independiente hasta acordarlo. | Probar el caso de un único responsable y el de dos. Conservar conteo, motivo, identidad y fecha de revisión. |
 | 6 · Media | Configurar una URL accesible y un buzón autorizado para el piloto. Definir cómo verificar la identidad si el equipo local no tiene conexión. | Abrir invitación, recuperación y alta desde correo real. Verificar reenvío, caducidad, enlace sustituido y recuperación ante fallo de entrega. |
 
@@ -97,15 +97,15 @@ La base de trabajo tenía 18 migraciones aplicadas, cero tareas pendientes y cer
 
 ### Fase 8 · Funciones para el piloto
 
-Elegir una función por entrega según frecuencia de uso, coste y dependencia de terceros. La primera candidata es el pago mixto. Las demás opciones siguen abiertas.
+Elegir una función por entrega según frecuencia de uso, coste y dependencia de terceros. La [guía de 8A](plan-fitnesscat-fases.md#operación-de-8a) detalla el flujo web, la API y la migración 19. La [guía de 8B](plan-fitnesscat-fases.md#operación-de-8b) explica la numeración y la impresión. La pasarela y la facturación electrónica se evalúan por separado.
 
 | Candidata | Dificultad | Prueba o decisión previa |
 |---|---|---|
-| Pagos mixtos y devoluciones | Alta | Cobrar S/ 90 con S/ 40 en efectivo y S/ 50 por Yape. Rechazar sumas incorrectas, repetir la solicitud y devolver por medio sin descuadrar caja. |
-| Tickets, series y correlativos | Media | Acordar formato y probar ventas simultáneas sin repetir número. Evaluar la facturación electrónica por separado. |
-| Cuotas y cambios de plan del software | Alta | Aplicar las decisiones de la fase 3 y verificar una reducción con recursos por encima del límite. |
-| Pasarela de cobros | Alta | Seleccionar proveedor y probar en su entorno de pruebas confirmaciones auténticas, repetidas y fuera de orden. |
-| Pases, promociones y abonos | Alta | Aplicar las reglas de la fase 4 y comprobar vencimiento, saldo y acceso tras cambiar de membresía. |
+| 8A · Pagos mixtos y devoluciones, completada en local | Alta | Se probaron S/ 40 en efectivo y S/ 50 por Yape. Con S/ 100 iniciales el cierre cuadró en S/ 140. Devolver S/ 12,51 por Yape en otro turno mantuvo intacto el efectivo. |
+| 8B · Tickets, series y correlativos, completada en local | Media | Se comprobaron numeración concurrente por punto de venta, copias, anulaciones y devoluciones. Falta probar el ancho, los márgenes y el corte con la impresora del piloto. |
+| [8C · Cuotas y cambios de plan](plan-fitnesscat-fases.md#operación-de-8c), completada en local | Alta | Cuotas sin tope hasta que la central las configure. Cambios al renovar sin prorrateo. Se verificó que una reducción conserva los recursos existentes. |
+| [8D · Pasarela de cobros](plan-pasarela-saas-8D.md), en pausa | Alta | Seleccionar proveedor y probar en su entorno de pruebas confirmaciones auténticas, repetidas y fuera de orden. |
+| [8E · Membresías de socios](plan-fitnesscat-fases.md#operación-de-8e), completada en local | Alta | Pases de tres días y tres entradas cada seis meses, descuentos por plan y primer abono obligatorio. Se comprobaron devoluciones y cambios al renovar con saldos y sesiones separados. |
 | Compras, costes y margen | Media a alta | Definir el método de coste y conciliar compras, devoluciones, mermas y consumo interno con existencias. |
 | Asistencia laboral y dispositivos | Alta | Separar la jornada del trabajador del aforo de socios. Validar lectores o molinetes con el equipo disponible. |
 

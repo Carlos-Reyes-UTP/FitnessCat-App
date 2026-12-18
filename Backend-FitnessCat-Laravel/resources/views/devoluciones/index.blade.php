@@ -21,7 +21,7 @@
             <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3">
                 <div>
                     <p class="text-body-bold font-body-bold text-default-font">
-                        Devolución #{{ $dev->id }} · Pago #{{ $dev->pago_id }}
+                        Devolución #{{ $dev->id }} · Pago #{{ $dev->pago_id }} · {{ $dev->pago?->metodo }} @if ($dev->referencia) · Ref. {{ $dev->referencia }} @endif
                     </p>
                     <p class="text-caption font-caption text-subtext-color">
                         Motivo: {{ $dev->motivo }} · {{ \Illuminate\Support\Carbon::parse($dev->devuelto_en)->format('d/m/Y H:i') }}
@@ -29,7 +29,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <x-ui.badge tono="rojo">
-                        -{{ \App\Support\Dinero::formato((int) ($dev->pago?->importe_centimos ?? 0)) }}
+                        -{{ \App\Support\Dinero::formato($dev->importe_centimos) }}
                     </x-ui.badge>
                 </div>
             </article>
@@ -63,11 +63,13 @@
                     <x-ui.select name="pago_id" label="Pago a devolver" required>
                         @foreach ($pagosReembolsables as $p)
                             <option value="{{ $p->id }}">
-                                Pago #{{ $p->id }} · {{ $p->metodo }} · {{ \App\Support\Dinero::formato((int) $p->importe_centimos) }}
+                                {{ $p->venta_id ? 'Venta #'.$p->venta_id : 'Membresía #'.$p->membresia_id }} · Pago #{{ $p->id }} · {{ $p->metodo }} · Saldo {{ \App\Support\Dinero::formato($p->saldoCentimos()) }}
                             </option>
                         @endforeach
                     </x-ui.select>
 
+                    <x-ui.input name="importe" label="Importe a devolver (S/)" type="number" min="0.01" step="0.01" hint="Déjalo vacío para devolver todo el saldo por el medio original." />
+                    <x-ui.input name="referencia" label="Referencia de devolución (opcional)" maxlength="100" />
                     <x-ui.input name="motivo" label="Motivo" placeholder="Ej. Producto en mal estado" required />
 
                     <div class="flex justify-end gap-2 pt-2">

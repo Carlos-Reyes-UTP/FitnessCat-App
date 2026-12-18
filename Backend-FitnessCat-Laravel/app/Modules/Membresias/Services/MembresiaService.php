@@ -57,6 +57,10 @@ class MembresiaService
         if (isset($datos['precio_centimos'])) {
             abort_unless($actor->tienePermiso('precios.cambiar', $sede), 403);
         }
+        if (! empty($datos['es_prueba'])) {
+            $datos['huella_documento'] = hash_hmac('sha256', $org.'|'.strtoupper($datos['documento_prueba']), config('app.key'));
+            unset($datos['documento_prueba']);
+        }
         $datos['periodos'] = (int) ($datos['periodos'] ?? 1);
         $datos = array_filter($datos, fn ($valor) => $valor !== null);
         [$id,$nueva] = $this->solicitudes->ejecutarConEstado($org, $actor->id, 'membresia.alta', $datos, function ($clave) use ($org, $actor, $datos, $sede) {
@@ -71,20 +75,41 @@ class MembresiaService
             }
             $vigentes = Membresia::where('organizacion_id', $org)->where('socio_id', $socio->id)->whereNull('cancelado_en');
             $hoy = now('America/Lima')->toDateString();
-            $inicio = $datos['fecha_inicio'] ?? max($hoy, (clone $vigentes)->max('fin_exclusivo'));
+            $ultima = (clone $vigentes)->orderByDesc('fin_exclusivo')->first();
+            $prueba = isset($datos['huella_documento']);
+            $cambio = $ultima && $ultima->plan_id !== $plan->id && ! $prueba;
+            $renovacion = max($hoy, $ultima?->fin_exclusivo->toDateString());
+            $inicio = $datos['fecha_inicio'] ?? ($prueba ? $hoy : $renovacion);
+            if (isset($datos['cambio_desde_id']) && (! $cambio || (int) $datos['cambio_desde_id'] !== $ultima->id)) {
+                throw ValidationException::withMessages(['plan_id' => 'Elige otro plan desde la última membresía del socio.']);
+            }
+            if ($cambio) {
+                abort_unless($actor->tienePermiso('membresias.renovar', $ultima->sede_id), 403);
+                if ($inicio !== $renovacion) {
+                    throw ValidationException::withMessages(['fecha_inicio' => 'El cambio de plan empieza al renovar el '.$renovacion.'.']);
+                }
+            }
+            if ($prueba) {
+                $this->validarPase($socio, $datos, $hoy, $inicio);
+            }
+            $precio = $prueba ? 0 : (int) ($datos['precio_centimos'] ?? $plan->precio_centimos * $datos['periodos']);
+            $descuento = $this->descuento($plan, $datos, $precio, $hoy);
             $fin = Carbon::parse($inicio, 'America/Lima');
             $duracion = $plan->duracion * $datos['periodos'];
-            $fin = ($plan->unidad === 'mes' ? $fin->addMonthsNoOverflow($duracion) : $fin->addDays($duracion))->toDateString();
+            $fin = $prueba ? $fin->addDays(3)->toDateString() : ($plan->unidad === 'mes' ? $fin->addMonthsNoOverflow($duracion) : $fin->addDays($duracion))->toDateString();
             if ($vigentes->where('fecha_inicio', '<', $fin)->where('fin_exclusivo', '>', $inicio)->exists()) {
                 throw ValidationException::withMessages(['fecha_inicio' => 'La membresía se cruza con otra. Deja la fecha vacía para acumular días.']);
             }
             $m = new Membresia([
                 'organizacion_id' => $org, 'socio_id' => $socio->id, 'plan_id' => $plan->id, 'sede_id' => $sede, 'personal_id' => $actor->id,
                 'fecha_inicio' => $inicio, 'fin_exclusivo' => $fin, 'clave_solicitud' => $clave, 'registrado_en' => now(),
-                'precio_centimos' => $datos['precio_centimos'] ?? $plan->precio_centimos * $datos['periodos'],
-                'sesiones' => $plan->sesiones === null ? null : $plan->sesiones * $datos['periodos'],
+                'precio_centimos' => $precio - $descuento,
+                'sesiones' => $prueba ? 3 : ($plan->sesiones === null ? null : $plan->sesiones * $datos['periodos']),
                 'hora_inicio' => $plan->hora_inicio, 'hora_fin' => $plan->hora_fin,
             ]);
+            $m->forceFill(['es_prueba' => $prueba, 'huella_documento' => $datos['huella_documento'] ?? null,
+                'promocion_id' => $datos['promocion_id'] ?? null, 'descuento_centimos' => $descuento,
+                'cambio_desde_id' => $cambio ? $ultima->id : null]);
             $m->setRelation('pausas', collect());
             $m->forceFill($m->vigenciaEn($hoy))->save();
             $m->sedesPermitidas()->attach($datos['sede_ids'], ['organizacion_id' => $org]);
@@ -92,7 +117,42 @@ class MembresiaService
             return $m->id;
         });
 
-        return [Membresia::with(self::RELACIONES)->where('organizacion_id', $org)->findOrFail($id), $nueva];
+        return [Membresia::conSaldo()->with(self::RELACIONES)->where('organizacion_id', $org)->findOrFail($id), $nueva];
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function validarPase(Socio $socio, array $datos, string $hoy, string $inicio): void
+    {
+        if ($inicio !== $hoy || $datos['periodos'] !== 1 || isset($datos['precio_centimos']) || isset($datos['promocion_id'])) {
+            throw ValidationException::withMessages(['es_prueba' => 'El pase comienza hoy y no admite periodos extra, precios ni promociones.']);
+        }
+        DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', [$datos['huella_documento']]);
+        $ultimo = Membresia::where('organizacion_id', $socio->organizacion_id)->where('es_prueba', true)
+            ->where(fn (Builder $q) => $q->where('huella_documento', $datos['huella_documento'])->orWhere('socio_id', $socio->id))
+            ->max('fecha_inicio');
+        if ($ultimo && Carbon::parse($ultimo)->addMonthsNoOverflow(6)->toDateString() > $hoy) {
+            throw ValidationException::withMessages(['documento_prueba' => 'Solo se permite un pase cada seis meses por documento y socio en el gimnasio.']);
+        }
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function descuento(Plan $plan, array $datos, int $precio, string $hoy): int
+    {
+        if (! isset($datos['promocion_id'])) {
+            return 0;
+        }
+        $promo = DB::table('promociones')->where('organizacion_id', $plan->organizacion_id)->where('plan_id', $plan->id)
+            ->where('desde', '<=', $hoy)->where('hasta', '>=', $hoy)->whereNull('retirada_en')
+            ->where('id', $datos['promocion_id'])->sharedLock()->first();
+        if (! $promo || isset($datos['precio_centimos'])) {
+            throw ValidationException::withMessages(['promocion_id' => 'Elige una promoción vigente del plan sin modificar el precio.']);
+        }
+        $descuento = $promo->tipo === 'fijo' ? $promo->valor : intdiv($precio * $promo->valor + 50, 100);
+        if ($descuento <= 0 || $descuento > $precio) {
+            throw ValidationException::withMessages(['promocion_id' => 'El descuento debe ser positivo y no superar el precio.']);
+        }
+
+        return $descuento;
     }
 
     private function bloquear(Personal $actor, int $id): Membresia
@@ -128,6 +188,9 @@ class MembresiaService
             $hoy = now('America/Lima')->startOfDay();
             $dia = $hoy->toDateString();
             $dias = (int) $datos['dias'];
+            if ($m->es_prueba) {
+                throw ValidationException::withMessages(['dias' => 'Los pases de prueba duran tres días consecutivos y no se pueden pausar.']);
+            }
             if ($m->fecha_inicio->toDateString() > $dia || $m->fin_exclusivo->toDateString() <= $dia || $m->pausada($dia)) {
                 throw ValidationException::withMessages(['dias' => 'Solo puedes pausar una membresía vigente sin pausa activa.']);
             }

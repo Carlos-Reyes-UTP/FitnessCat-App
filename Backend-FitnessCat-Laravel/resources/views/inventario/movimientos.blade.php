@@ -143,7 +143,7 @@
                                     @funcion('ventas')
                                         <a href="{{ route('ventas.show', $mov->detalleVenta->venta_id) }}"
                                            class="text-body-bold font-body-bold text-brand-primary hover:underline">
-                                            Ticket #{{ $mov->detalleVenta->venta_id }}
+                                            {{ $mov->detalleVenta->venta?->numero_ticket }} · Ticket #{{ $mov->detalleVenta->venta_id }}
                                         </a>
                                     @else
                                         <span class="text-body-bold font-body-bold text-default-font">Ticket #{{ $mov->detalleVenta->venta_id }}</span>

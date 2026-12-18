@@ -22,6 +22,9 @@ class OfertaComercial extends Model
         'moneda',
         'alta_centimos',
         'mensualidad_centimos',
+        'limite_sedes',
+        'limite_personal',
+        'limite_puntos_venta',
     ];
 
     protected function casts(): array
@@ -31,6 +34,12 @@ class OfertaComercial extends Model
             'alta_centimos' => 'integer',
             'mensualidad_centimos' => 'integer',
         ];
+    }
+
+    /** @return array{sedes:?int, personal:?int, puntos_venta:?int} */
+    public function limites(): array
+    {
+        return ['sedes' => $this->limite_sedes, 'personal' => $this->limite_personal, 'puntos_venta' => $this->limite_puntos_venta];
     }
 
     public function funciones(): HasMany

@@ -87,7 +87,10 @@
                         <div>
                             <p class="text-caption font-caption text-subtext-color">Membresía actual</p>
                             @if ($membresiaVigente)
-                                <h2 class="mt-1 text-title-large font-title-large text-default-font">{{ $membresiaVigente->plan?->nombre }}</h2>
+                                <h2 class="mt-1 text-title-large font-title-large text-default-font">{{ $membresiaVigente->es_prueba ? 'Pase de prueba · ' : '' }}{{ $membresiaVigente->plan?->nombre }}</h2>
+                                @if ($membresiaVigente->precio_centimos > 0 && $membresiaVigente->saldo_centimos === $membresiaVigente->precio_centimos)
+                                    <p class="text-caption font-body-bold">Ingreso pendiente del primer abono</p>
+                                @endif
                                 <p class="mt-1 text-caption font-caption text-subtext-color tabular-nums">
                                     {{ \Illuminate\Support\Carbon::parse($membresiaVigente->fecha_inicio)->format('d/m/Y') }}
                                     → {{ \Illuminate\Support\Carbon::parse($membresiaVigente->fin_exclusivo)->subDay()->format('d/m/Y') }}
@@ -218,7 +221,8 @@
                         @endphp
                         <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                             <div class="min-w-0">
-                                <p class="text-body-bold font-body-bold text-default-font">{{ $m->plan?->nombre }}</p>
+                                <p class="text-body-bold font-body-bold text-default-font">{{ $m->es_prueba ? 'Pase de prueba · ' : '' }}{{ $m->plan?->nombre }}</p>
+                                <p class="text-caption">#{{ $m->id }} · Saldo {{ \App\Support\Dinero::formato($m->saldo_centimos) }}</p>
                                 <p class="text-caption font-caption text-subtext-color tabular-nums">
                                     {{ \Illuminate\Support\Carbon::parse($m->fecha_inicio)->format('d/m/Y') }} →
                                     {{ \Illuminate\Support\Carbon::parse($m->fin_exclusivo)->subDay()->format('d/m/Y') }}
