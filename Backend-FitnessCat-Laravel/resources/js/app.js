@@ -1,51 +1,10 @@
 import { iniciarAlpine } from './core/alpine';
-import { Notyf } from 'notyf';
-import 'notyf/notyf.min.css';
 import Swal from 'sweetalert2';
-
-iniciarAlpine();
-
-const notyf = new Notyf({
-    duration: 4500,
-    position: { x: 'right', y: 'bottom' },
-    dismissible: true,
-    ripple: false,
-    types: [
-        {
-            type: 'exito',
-            background: '#14532d',
-            className: 'fc-toast fc-toast-exito',
-            icon: { className: 'material-symbols-rounded fc-toast-icon', tagName: 'span', text: 'check_circle' },
-        },
-        {
-            type: 'error',
-            background: '#7f1d1d',
-            className: 'fc-toast fc-toast-error',
-            icon: { className: 'material-symbols-rounded fc-toast-icon', tagName: 'span', text: 'error' },
-        },
-        {
-            type: 'aviso',
-            background: '#78350f',
-            className: 'fc-toast fc-toast-aviso',
-            icon: { className: 'material-symbols-rounded fc-toast-icon', tagName: 'span', text: 'warning' },
-        },
-        {
-            type: 'info',
-            background: '#18181b',
-            className: 'fc-toast fc-toast-info',
-            icon: { className: 'material-symbols-rounded fc-toast-icon', tagName: 'span', text: 'info' },
-        },
-    ],
-});
+import './core/toasts';
+import './core/forms';
 
 window.Swal = Swal;
-
-window.notificar = {
-    exito: (message, duration = 4500) => notyf.open({ type: 'exito', message, duration }),
-    error: (message, duration = 6000) => notyf.open({ type: 'error', message, duration }),
-    aviso: (message, duration = 5500) => notyf.open({ type: 'aviso', message, duration }),
-    info: (message, duration = 5000) => notyf.open({ type: 'info', message, duration }),
-};
+iniciarAlpine();
 
 window.enviarQrPorWhatsApp = async ({ qrUrl, nombre, telefono, gimnasio }) => {
     let digitos = String(telefono || '').replace(/\D/g, '');
@@ -120,7 +79,8 @@ document.addEventListener('submit', async (event) => {
 
     if (resultado.isConfirmed) {
         form.dataset.confirmado = '1';
-        form.submit();
+        form.requestSubmit(event.submitter || undefined);
+        delete form.dataset.confirmado;
     }
 });
 

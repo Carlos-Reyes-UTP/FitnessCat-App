@@ -85,5 +85,6 @@
 @stack('modales')
 @stack('scripts')
 @include('partials.paleta-busqueda')
+<x-ui.toast />
 </body>
 </html>

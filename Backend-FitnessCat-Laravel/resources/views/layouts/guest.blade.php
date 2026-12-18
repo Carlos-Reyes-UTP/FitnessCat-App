@@ -43,5 +43,6 @@
         </div>
     @endif
 @stack('scripts')
+<x-ui.toast />
 </body>
 </html>
