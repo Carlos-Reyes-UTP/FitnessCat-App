@@ -38,5 +38,6 @@
         @yield('contenido')
     </main>
 @stack('scripts')
+<x-ui.toast />
 </body>
 </html>
