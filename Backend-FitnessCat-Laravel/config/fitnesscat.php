@@ -9,6 +9,11 @@ return [
     */
     'modalidad' => env('FITNESSCAT_MODALIDAD', 'local'),
 
+    'administradores' => array_map('intval', array_filter(explode(',', (string) env('FITNESSCAT_ADMIN_IDS', '')))),
+    'instalacion' => env('FITNESSCAT_INSTALACION'),
+    'gracia_dias' => max(0, (int) env('FITNESSCAT_GRACIA_DIAS', 3)),
+    'lectura_dias' => max(0, (int) env('FITNESSCAT_LECTURA_DIAS', 7)),
+
     'moneda' => env('FITNESSCAT_MONEDA', 'PEN'),
 
     'zona_horaria' => env('FITNESSCAT_ZONA_HORARIA', 'America/Lima'),

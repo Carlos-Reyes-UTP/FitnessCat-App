@@ -2,16 +2,15 @@
 
 namespace App\Modules\Organizacion\Services;
 
-use App\Modules\Membresias\Services\PlanComercialService;
-
 use App\Modules\Auth\Models\AsignacionRol;
+use App\Modules\Auth\Models\Usuario;
 use App\Modules\Membresias\Models\ContratoServicio;
 use App\Modules\Membresias\Models\OfertaComercial;
+use App\Modules\Membresias\Services\PlanComercialService;
 use App\Modules\Organizacion\Models\Organizacion;
+use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Personal\Models\PersonalSede;
-use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Auth\Models\Usuario;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -32,6 +31,11 @@ class RegistroOrganizacionService
         $ofertaPrueba = isset($data['oferta_id'])
             ? OfertaComercial::findOrFail($data['oferta_id'])
             : $this->planComercial->ofertaPruebaPorDefecto();
+
+        if ($ofertaPrueba) {
+            $ofertaPrueba = OfertaComercial::where('modalidad', $ofertaPrueba->modalidad)
+                ->where('nivel', $ofertaPrueba->nivel)->orderByDesc('revision')->firstOrFail();
+        }
 
         return DB::transaction(function () use ($data, $ofertaPrueba, $hoyLima, $zonaHorariaDefecto): array {
             $usuario = Usuario::create([

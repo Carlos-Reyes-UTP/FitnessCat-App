@@ -50,6 +50,8 @@ class WebFase6Test extends TestCase
     {
         config(['fitnesscat.modalidad' => 'nube']);
 
+        // El día UTC ya cambió, pero la venta pertenece a la noche de Lima.
+        $this->travelTo(Carbon::parse('2026-12-17 21:00:00', 'America/Lima')->utc());
         $org = $this->registrarPropietario('plus', 'nube', 'f6rep');
         $sede = Sede::where('organizacion_id', $org->id)->firstOrFail();
         $almacen = Almacen::where('organizacion_id', $org->id)->where('sede_id', $sede->id)->firstOrFail();
@@ -127,10 +129,12 @@ class WebFase6Test extends TestCase
     {
         config(['fitnesscat.modalidad' => 'nube']);
 
+        $this->travelTo(Carbon::parse('2027-06-10 12:00:00', 'America/Lima')->utc());
         $org = $this->registrarPropietario('profesional', 'nube', 'f6nube');
         $sede = Sede::where('organizacion_id', $org->id)->firstOrFail();
         $ofertaLocal = OfertaComercial::where('modalidad', 'local')->where('nivel', 'profesional')->firstOrFail();
 
+        config(['fitnesscat.administradores' => [auth()->id()]]);
         // Ruta local oculta en modalidad nube
         $this->get('/licencia')->assertStatus(404);
 
@@ -228,6 +232,7 @@ class WebFase6Test extends TestCase
 
         // Clave válida próxima a vencer (5 días) muestra aviso
         $expiraPronto = Carbon::now('America/Lima')->addDays(5)->toDateString();
+        config(['fitnesscat.modalidad' => 'nube']);
         $clavePorVencer = $firmaService->firmar([
             'organizacion_id' => $org->id,
             'organizacion_identificador' => $org->identificador,
@@ -238,6 +243,7 @@ class WebFase6Test extends TestCase
             'emitida_en' => Carbon::now('America/Lima')->toDateTimeString(),
             'expira_en' => $expiraPronto,
         ]);
+        config(['fitnesscat.modalidad' => 'local']);
 
         $this->post('/licencia', ['clave_licencia' => $clavePorVencer])
             ->assertRedirect('/licencia')
@@ -250,6 +256,7 @@ class WebFase6Test extends TestCase
 
         // Clave vencida activa modo solo lectura sin bloquear consultas
         $expiraVencida = Carbon::now('America/Lima')->subDays(2)->toDateString();
+        config(['fitnesscat.modalidad' => 'nube']);
         $claveVencida = $firmaService->firmar([
             'organizacion_id' => $org->id,
             'organizacion_identificador' => $org->identificador,
@@ -260,6 +267,7 @@ class WebFase6Test extends TestCase
             'emitida_en' => Carbon::now('America/Lima')->subDays(30)->toDateTimeString(),
             'expira_en' => $expiraVencida,
         ]);
+        config(['fitnesscat.modalidad' => 'local']);
 
         $this->post('/licencia', ['clave_licencia' => $claveVencida])
             ->assertRedirect('/licencia')
@@ -281,6 +289,7 @@ class WebFase6Test extends TestCase
 
         // Cargar clave renovada restablece la operación normal
         $expiraRenovada = Carbon::now('America/Lima')->addDays(30)->toDateString();
+        config(['fitnesscat.modalidad' => 'nube']);
         $claveRenovada = $firmaService->firmar([
             'organizacion_id' => $org->id,
             'organizacion_identificador' => $org->identificador,
@@ -291,6 +300,7 @@ class WebFase6Test extends TestCase
             'emitida_en' => Carbon::now('America/Lima')->toDateTimeString(),
             'expira_en' => $expiraRenovada,
         ]);
+        config(['fitnesscat.modalidad' => 'local']);
 
         $this->post('/licencia', ['clave_licencia' => $claveRenovada])
             ->assertRedirect('/licencia')

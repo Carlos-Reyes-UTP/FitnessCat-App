@@ -223,6 +223,9 @@ class SecurityIntegridadPagosPreciosTest extends TestCase
         $token = $registro->json('token');
         $sedeId = $registro->json('organizaciones.0.sedes.0.id');
 
+        // La emisión y el registro de pagos requieren autorización de la central.
+        config(['fitnesscat.modalidad' => 'nube', 'fitnesscat.administradores' => [$registro->json('usuario.id')]]);
+
         $contratoId = $this->withToken($token)->postJson('/api/suscripcion/contratos', [
             'modalidad' => 'local',
             'sede_id' => $sedeId,

@@ -3,9 +3,9 @@
 namespace App\Modules\Membresias\Services;
 
 use App\Modules\Membresias\Models\ContratoServicio;
-use App\Modules\Membresias\Models\PeriodoServicio;
 use App\Modules\Organizacion\Models\Organizacion;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use JsonException;
@@ -43,13 +43,18 @@ class LicenciaLocalService
             throw new InvalidArgumentException('La clave de licencia pertenece a otra organización.');
         }
 
-        Storage::disk('local')->put(
-            $this->rutaArchivo($organizacion->id),
-            json_encode([
-                'clave' => $claveLimpia,
-                'cargada_en' => now()->toIso8601String(),
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-        );
+        DB::transaction(function () use ($organizacion, $payload, $claveLimpia) {
+            $org = Organizacion::lockForUpdate()->findOrFail($organizacion->id);
+            $this->validarInstalacion($org, $payload);
+            $hoy = now(self::ZONA_HORARIA_NEGOCIO)->toDateString();
+            if ($org->ultima_fecha_licencia > $hoy) {
+                throw new InvalidArgumentException('Revisa la fecha del equipo.');
+            }
+            $org->forceFill(['version_licencia' => $payload['numero_version'], 'instalacion_licencia' => $payload['identificador_instalacion'], 'ultima_fecha_licencia' => $hoy])->save();
+            if (! Storage::disk('local')->put($this->rutaArchivo($org->id), json_encode(['clave' => $claveLimpia, 'cargada_en' => now()->toIso8601String()], JSON_THROW_ON_ERROR))) {
+                throw new InvalidArgumentException('No se pudo guardar la licencia.');
+            }
+        });
 
         return $this->estadoOrganizacion($organizacion->id);
     }
@@ -61,30 +66,12 @@ class LicenciaLocalService
      */
     public function licenciaFirmadaVigente(int $organizacionId): ?array
     {
-        $archivo = $this->leerArchivoLicencia($organizacionId);
-        if ($archivo === null) {
+        $estado = $this->estadoOrganizacion($organizacionId);
+        if (! $estado['firma_valida'] || $estado['modo_solo_lectura']) {
             return null;
         }
 
-        $verificacion = $this->firmaService->verificar($archivo['clave']);
-        if (! $verificacion['valida']) {
-            return null;
-        }
-
-        $payload = $verificacion['payload'];
-        $organizacion = Organizacion::find($organizacionId);
-        if ($organizacion && ! $this->correspondeAOrganizacion($payload, $organizacion)) {
-            return null;
-        }
-
-        $hoy = Carbon::now(self::ZONA_HORARIA_NEGOCIO)->toDateString();
-        $expiraEn = (string) ($payload['expira_en'] ?? '');
-
-        if ($expiraEn === '' || $hoy > $expiraEn) {
-            return null;
-        }
-
-        return $payload;
+        return $this->firmaService->verificar($estado['clave'])['payload'];
     }
 
     /**
@@ -116,7 +103,15 @@ class LicenciaLocalService
             'version_app' => config('fitnesscat.version'),
         ];
 
-        $archivo = $this->leerArchivoLicencia($organizacionId);
+        $organizacion = Organizacion::findOrFail($organizacionId);
+        if (! $esLocal && $organizacion->suspendida_en !== null) {
+            return array_replace($base, ['estado' => 'suspendida', 'modo_solo_lectura' => true]);
+        }
+        $base['modalidad'] = config('fitnesscat.modalidad');
+        $archivo = $esLocal ? $this->leerArchivoLicencia($organizacionId) : null;
+        if ($esLocal && ! $archivo && $organizacion->version_licencia !== null) {
+            return array_replace($base, ['estado' => 'invalida', 'modo_solo_lectura' => true]);
+        }
         if ($archivo !== null) {
             $verificacion = $this->firmaService->verificar($archivo['clave']);
             if (! $verificacion['valida']) {
@@ -130,7 +125,17 @@ class LicenciaLocalService
             }
 
             $payload = $verificacion['payload'];
-            $organizacion = Organizacion::find($organizacionId);
+            try {
+                $this->validarInstalacion($organizacion, $payload);
+                if ($organizacion->ultima_fecha_licencia > $hoy) {
+                    throw new InvalidArgumentException('Revisa la fecha del equipo.');
+                }
+                if ($organizacion->ultima_fecha_licencia < $hoy) {
+                    Organizacion::whereKey($organizacionId)->where(fn ($q) => $q->whereNull('ultima_fecha_licencia')->orWhere('ultima_fecha_licencia', '<', $hoy))->update(['ultima_fecha_licencia' => $hoy]);
+                }
+            } catch (InvalidArgumentException $e) {
+                return array_replace($base, ['estado' => 'invalida', 'modo_solo_lectura' => true, 'error_firma' => $e->getMessage()]);
+            }
             if ($organizacion && ! $this->correspondeAOrganizacion($payload, $organizacion)) {
                 return array_merge($base, [
                     'estado' => 'invalida',
@@ -163,78 +168,47 @@ class LicenciaLocalService
             ]);
         }
 
-        $contratos = ContratoServicio::with(['ofertaInicial.funciones', 'periodos.oferta.funciones', 'licenciaLocal'])
-            ->where('organizacion_id', $organizacionId)
-            ->orderByDesc('id')
-            ->get();
-
-        if ($contratos->isEmpty()) {
-            return $base;
+        // El registro inicial crea una prueba de 14 días. En local solo la firma habilita periodos pagados.
+        $contrato = ContratoServicio::with(['ofertaInicial.funciones', 'periodos.oferta.funciones'])
+            ->where('organizacion_id', $organizacionId)->where('modalidad', $esLocal ? 'local' : 'nube')->first();
+        if ($esLocal && ! $contrato) {
+            $contrato = ContratoServicio::with('ofertaInicial.funciones')->where('organizacion_id', $organizacionId)->where('modalidad', 'nube')->first();
+        }
+        if (! $contrato) {
+            return array_replace($base, ['modo_solo_lectura' => true]);
+        }
+        $periodo = $esLocal ? null : $contrato->periodos->filter(fn ($p) => $p->fecha_inicio->toDateString() <= $hoy)->sortByDesc('fin_exclusivo')->first();
+        $cancelado = $contrato->fecha_cancelacion && $contrato->fecha_cancelacion->toDateString() <= $hoy;
+        $fin = $periodo?->fin_exclusivo ?? $contrato->fin_prueba_exclusivo;
+        $oferta = $periodo?->oferta ?? $contrato->ofertaInicial;
+        $dias = (int) Carbon::parse($hoy)->diffInDays($fin->copy()->subDay(), false);
+        $estado = $periodo ? 'vigente' : 'prueba';
+        if (! $periodo && ($cancelado || $contrato->inicio_prueba->toDateString() > $hoy)) {
+            return array_replace($base, ['estado' => $cancelado ? 'cancelada' : 'pendiente', 'modo_solo_lectura' => true]);
+        }
+        if ($dias < 0) {
+            $gracia = $periodo && ! $cancelado ? config('fitnesscat.gracia_dias') : 0;
+            $estado = $esLocal ? 'vencida' : (-$dias <= $gracia ? 'gracia' : (-$dias <= $gracia + config('fitnesscat.lectura_dias') ? 'solo_lectura' : 'suspendida'));
         }
 
-        foreach ($contratos as $contrato) {
-            /** @var PeriodoServicio|null $periodoActivo */
-            $periodoActivo = $contrato->periodos->first(
-                static fn (PeriodoServicio $p): bool => $p->fecha_inicio->toDateString() <= $hoy
-                    && $p->fin_exclusivo->toDateString() > $hoy
-            );
-
-            if ($periodoActivo && $periodoActivo->oferta) {
-                $expiraEn = $periodoActivo->fin_exclusivo->copy()->subDay()->toDateString();
-                $diasRestantes = (int) Carbon::parse($hoy)->diffInDays(Carbon::parse($expiraEn), false);
-                $porVencer = $diasRestantes <= $umbralDias;
-
-                return array_merge($base, [
-                    'estado' => $porVencer ? 'por_vencer' : 'vigente',
-                    'dias_restantes' => $diasRestantes,
-                    'expira_en' => $expiraEn,
-                    'aviso_vencimiento_proximo' => $porVencer,
-                    'nivel' => $periodoActivo->oferta->nivel,
-                    'funciones' => $periodoActivo->oferta->funciones->pluck('funcion')->values()->all(),
-                    'identificador_instalacion' => $contrato->licenciaLocal?->identificador_instalacion,
-                    'numero_version' => $contrato->licenciaLocal?->numero_version,
-                    'emitida_en' => $contrato->licenciaLocal?->emitida_en,
-                ]);
-            }
-
-            $pruebaVigente = ($contrato->fecha_cancelacion === null || $contrato->fecha_cancelacion->toDateString() > $hoy)
-                && $contrato->inicio_prueba->toDateString() <= $hoy
-                && $contrato->fin_prueba_exclusivo->toDateString() > $hoy;
-
-            if ($pruebaVigente && $contrato->ofertaInicial) {
-                $expiraEn = $contrato->fin_prueba_exclusivo->copy()->subDay()->toDateString();
-                $diasRestantes = (int) Carbon::parse($hoy)->diffInDays(Carbon::parse($expiraEn), false);
-
-                return array_merge($base, [
-                    'estado' => 'prueba',
-                    'dias_restantes' => $diasRestantes,
-                    'expira_en' => $expiraEn,
-                    'aviso_vencimiento_proximo' => $diasRestantes <= $umbralDias,
-                    'nivel' => $contrato->ofertaInicial->nivel,
-                    'funciones' => $contrato->ofertaInicial->funciones->pluck('funcion')->values()->all(),
-                    'identificador_instalacion' => $contrato->licenciaLocal?->identificador_instalacion,
-                    'numero_version' => $contrato->licenciaLocal?->numero_version,
-                    'emitida_en' => $contrato->licenciaLocal?->emitida_en,
-                ]);
-            }
-        }
-
-        $ultimoContrato = $contratos->first();
-        $ultimoPeriodo = $ultimoContrato?->periodos->sortByDesc('fin_exclusivo')->first();
-        $expiraEn = $ultimoPeriodo
-            ? $ultimoPeriodo->fin_exclusivo->copy()->subDay()->toDateString()
-            : $ultimoContrato?->fin_prueba_exclusivo?->copy()->subDay()->toDateString();
-
-        return array_merge($base, [
-            'estado' => 'vencida',
-            'modo_solo_lectura' => $esLocal,
-            'expira_en' => $expiraEn,
-            'dias_restantes' => $expiraEn ? (int) Carbon::parse($hoy)->diffInDays(Carbon::parse($expiraEn), false) : null,
-            'nivel' => $ultimoContrato?->ofertaInicial?->nivel,
-            'identificador_instalacion' => $ultimoContrato?->licenciaLocal?->identificador_instalacion,
-            'numero_version' => $ultimoContrato?->licenciaLocal?->numero_version,
-            'emitida_en' => $ultimoContrato?->licenciaLocal?->emitida_en,
+        return array_replace($base, [
+            'modalidad' => $contrato->modalidad,
+            'estado' => $estado, 'modo_solo_lectura' => $dias < 0 && $estado !== 'gracia',
+            'expira_en' => $fin->copy()->subDay()->toDateString(), 'dias_restantes' => $dias,
+            'aviso_vencimiento_proximo' => $dias >= 0 && $dias <= $umbralDias,
+            'nivel' => $oferta->nivel, 'funciones' => $estado === 'suspendida' ? [] : $oferta->funciones->pluck('funcion')->all(),
         ]);
+    }
+
+    private function validarInstalacion(Organizacion $org, array $payload): void
+    {
+        $instalacion = config('fitnesscat.instalacion') ?: $org->instalacion_licencia;
+        if ((! $instalacion && app()->isProduction()) || ($instalacion && $payload['identificador_instalacion'] !== $instalacion)) {
+            throw new InvalidArgumentException('La licencia no corresponde a esta instalación.');
+        }
+        if ($payload['numero_version'] < $org->version_licencia) {
+            throw new InvalidArgumentException('La versión de licencia es anterior a la instalada.');
+        }
     }
 
     /**
@@ -249,7 +223,7 @@ class LicenciaLocalService
 
         $contenido = Storage::disk('local')->get($ruta);
         if (! is_string($contenido) || trim($contenido) === '') {
-            return null;
+            return ['clave' => '', 'cargada_en' => null];
         }
 
         try {
@@ -258,8 +232,8 @@ class LicenciaLocalService
             return ['clave' => trim($contenido), 'cargada_en' => null];
         }
 
-        if (! is_array($datos) || empty($datos['clave'])) {
-            return null;
+        if (! is_array($datos) || ! is_string($datos['clave'] ?? null)) {
+            return ['clave' => '', 'cargada_en' => null];
         }
 
         return [

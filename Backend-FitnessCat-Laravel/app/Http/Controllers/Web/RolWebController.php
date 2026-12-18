@@ -7,6 +7,7 @@ use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Auth\Models\Permiso;
 use App\Modules\Auth\Models\Rol;
 use App\Modules\Auth\Models\RolPermiso;
+use App\Modules\Personal\Services\PersonalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class RolWebController extends Controller
     public function index(Request $request): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'roles.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('roles.gestionar'), 403);
 
         $roles = Rol::with('permisos')
             ->withCount('asignaciones')
@@ -40,7 +41,7 @@ class RolWebController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'roles.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('roles.gestionar'), 403);
         $this->autorizarFuncionPlan($request, 'permisos_personalizados', 'Crear roles personalizados requiere el plan Profesional.');
 
         $data = $request->validate([
@@ -54,6 +55,10 @@ class RolWebController extends Controller
             'permisos.*' => ['string', 'exists:permisos,codigo'],
         ]);
 
+        $actor = $request->attributes->get('personal_actual');
+        foreach ($data['permisos'] as $codigo) {
+            abort_unless($actor->esPropietario() || $actor->cubrePermiso($codigo), 403);
+        }
         $permisoIds = Permiso::whereIn('codigo', $data['permisos'])->pluck('id')->all();
 
         DB::transaction(function () use ($organizacionId, $data, $permisoIds): void {
@@ -78,7 +83,7 @@ class RolWebController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'roles.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('roles.gestionar'), 403);
         $this->autorizarFuncionPlan($request, 'permisos_personalizados', 'Editar roles personalizados requiere el plan Profesional.');
 
         $rol = Rol::where('organizacion_id', $organizacionId)->findOrFail($id);
@@ -102,10 +107,10 @@ class RolWebController extends Controller
         return back()->with('exito', 'Nombre de rol actualizado.');
     }
 
-    public function sincronizarPermisos(Request $request, int $id): RedirectResponse
+    public function sincronizarPermisos(Request $request, PersonalService $servicio, int $id): RedirectResponse
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'roles.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('roles.gestionar'), 403);
         $this->autorizarFuncionPlan($request, 'permisos_personalizados', 'Personalizar permisos requiere el plan Profesional.');
 
         $rol = Rol::where('organizacion_id', $organizacionId)->findOrFail($id);
@@ -125,19 +130,7 @@ class RolWebController extends Controller
 
         $permisoIds = Permiso::whereIn('codigo', $data['permisos'])->pluck('id')->all();
 
-        DB::transaction(function () use ($organizacionId, $rol, $permisoIds): void {
-            RolPermiso::where('organizacion_id', $organizacionId)
-                ->where('rol_id', $rol->id)
-                ->delete();
-
-            foreach ($permisoIds as $permisoId) {
-                RolPermiso::create([
-                    'organizacion_id' => $organizacionId,
-                    'rol_id' => $rol->id,
-                    'permiso_id' => $permisoId,
-                ]);
-            }
-        });
+        $servicio->sincronizarPermisos($request->attributes->get('personal_actual'), $rol, $permisoIds);
 
         return back()->with('exito', "Permisos de \"{$rol->nombre}\" actualizados.");
     }
@@ -145,7 +138,7 @@ class RolWebController extends Controller
     public function destroy(Request $request, int $id): RedirectResponse
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'roles.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('roles.gestionar'), 403);
         $this->autorizarFuncionPlan($request, 'permisos_personalizados', 'Eliminar roles personalizados requiere el plan Profesional.');
 
         $rol = Rol::where('organizacion_id', $organizacionId)->findOrFail($id);

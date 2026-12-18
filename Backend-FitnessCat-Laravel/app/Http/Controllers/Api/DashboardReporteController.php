@@ -71,9 +71,7 @@ class DashboardReporteController extends Controller
             }
         }
 
-        $sedesRestringidas = $sedeId === null
-            ? $personalActual->sedeIdsConPermiso('ingresos.ver')
-            : null;
+        $sedesRestringidas = $personalActual->sedesParaReporte($sedeId);
 
         return response()->json($this->reporteVentasService->generarReporte(
             $organizacionId,

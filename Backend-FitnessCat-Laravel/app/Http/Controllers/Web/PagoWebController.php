@@ -9,15 +9,16 @@ use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Pago;
 use App\Modules\Ventas\Models\TurnoCaja;
 use App\Modules\Ventas\Models\Venta;
-use App\Support\Idempotencia;
+use App\Modules\Ventas\Services\PagoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PagoWebController extends Controller
 {
+    public function __construct(private PagoService $servicio) {}
+
     public function index(Request $request): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
@@ -100,43 +101,8 @@ class PagoWebController extends Controller
             $this->autorizarPermiso($request, 'membresias.cobrar', $sedeId, $areaId);
         }
 
-        try {
-            app(Idempotencia::class)->ejecutar($organizacionId, (int) $personalActual->id, 'cobro', $data, function (string $claveSolicitud) use ($organizacionId, $sedeId, $personalActual, $turno, $tipo, $docId, $data): int {
-                if (TurnoCaja::where('organizacion_id', $organizacionId)->lockForUpdate()->findOrFail($turno->id)->cerrado_en !== null) {
-                    throw new \RuntimeException('El turno de caja seleccionado está cerrado.');
-                }
-                if ($tipo === 'venta') {
-                    $venta = Venta::where('organizacion_id', $organizacionId)->where('sede_id', $sedeId)->lockForUpdate()->findOrFail($docId);
-                    if ($venta->anulado_en !== null) {
-                        throw new \RuntimeException('No se puede cobrar una venta anulada.');
-                    }
-                    $importe = (int) $venta->total_centimos;
-                } else {
-                    $membresia = Membresia::where('organizacion_id', $organizacionId)->where('sede_id', $sedeId)->lockForUpdate()->findOrFail($docId);
-                    if ($membresia->cancelado_en !== null) {
-                        throw new \RuntimeException('No se puede cobrar una membresía cancelada.');
-                    }
-                    $importe = (int) $membresia->precio_centimos;
-                }
-
-                $pago = Pago::create([
-                    'organizacion_id' => $organizacionId,
-                    'sede_id' => $sedeId,
-                    'personal_id' => $personalActual->id,
-                    'turno_caja_id' => $turno->id,
-                    'venta_id' => $tipo === 'venta' ? $docId : null,
-                    'membresia_id' => $tipo === 'membresia' ? $docId : null,
-                    'importe_centimos' => $importe,
-                    'metodo' => $data['metodo'],
-                    'pagado_en' => now(),
-                    'clave_solicitud' => $claveSolicitud,
-                ]);
-
-                return (int) $pago->id;
-            });
-        } catch (\RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
-        }
+        $data[$tipo.'_id'] = $docId;
+        $this->servicio->cobrar($personalActual, $turno, $data);
 
         return back()->with('exito', 'Pago registrado correctamente.');
     }
@@ -180,6 +146,7 @@ class PagoWebController extends Controller
         $data = $request->validate([
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'pago_id' => ['required', 'integer', Rule::exists('pagos', 'id')->where('organizacion_id', $organizacionId)],
+            'clave_solicitud' => ['nullable', 'string', 'max:120'],
             'motivo' => ['required', 'string', 'max:255'],
         ]);
 
@@ -188,23 +155,7 @@ class PagoWebController extends Controller
 
         $this->autorizarPermiso($request, 'ventas.anular', (int) $pago->sede_id, (int) $turno->puntoVenta->area_id);
 
-        if (Devolucion::where('pago_id', $pago->id)->exists()) {
-            return back()->with('error', 'Este pago ya tiene una devolución registrada.');
-        }
-        if ($turno->cerrado_en !== null) {
-            return back()->with('error', 'El turno de caja seleccionado está cerrado.');
-        }
-
-        Devolucion::create([
-            'organizacion_id' => $organizacionId,
-            'sede_id' => $pago->sede_id,
-            'personal_id' => $personalActual->id,
-            'turno_caja_id' => $turno->id,
-            'pago_id' => $pago->id,
-            'motivo' => trim($data['motivo']),
-            'devuelto_en' => now(),
-            'clave_solicitud' => Str::uuid()->toString(),
-        ]);
+        $this->servicio->devolver($personalActual, $turno, $data);
 
         return back()->with('exito', 'Devolución registrada.');
     }

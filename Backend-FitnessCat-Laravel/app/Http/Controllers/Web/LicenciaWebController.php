@@ -21,7 +21,7 @@ class LicenciaWebController extends Controller
     public function index(Request $request): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
 
         $organizacion = Organizacion::findOrFail($organizacionId);
 
@@ -35,7 +35,7 @@ class LicenciaWebController extends Controller
     public function activar(Request $request): RedirectResponse
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
-        $this->autorizarPermiso($request, 'suscripcion.gestionar');
+        abort_unless($request->attributes->get('personal_actual')->cubrePermiso('suscripcion.gestionar'), 403);
 
         $data = $request->validate([
             'clave_licencia' => ['nullable', 'string', 'max:8000'],

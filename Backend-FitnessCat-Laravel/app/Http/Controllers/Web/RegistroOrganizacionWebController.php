@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Membresias\Models\OfertaComercial;
+use App\Modules\Membresias\Services\SuscripcionService;
 use App\Modules\Organizacion\Services\RegistroOrganizacionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,9 +19,7 @@ class RegistroOrganizacionWebController extends Controller
 
     public function mostrar(Request $request): View
     {
-        $ofertas = OfertaComercial::orderBy('modalidad')
-            ->orderBy('mensualidad_centimos')
-            ->get();
+        $ofertas = app(SuscripcionService::class)->listarOfertas()->where('modalidad', config('fitnesscat.modalidad'));
 
         return view('auth.registro', [
             'ofertas' => $ofertas,

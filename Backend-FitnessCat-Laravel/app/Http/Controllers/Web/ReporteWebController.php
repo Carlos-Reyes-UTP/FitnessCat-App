@@ -163,7 +163,7 @@ class ReporteWebController extends Controller
         }
 
         $sedesDisponibles = $request->attributes->get('sedes_disponibles', collect())
-            ->filter(static fn (Sede $sede): bool => $personalActual->tienePermiso('ingresos.ver', (int) $sede->id))
+            ->filter(static fn (Sede $sede): bool => $personalActual->cubrePermiso('ingresos.ver', (int) $sede->id))
             ->values();
 
         $totalSedes = Sede::where('organizacion_id', $organizacionId)->count();
@@ -191,9 +191,7 @@ class ReporteWebController extends Controller
             }
         }
 
-        $sedesRestringidas = $sedeId === null
-            ? $personalActual->sedeIdsConPermiso('ingresos.ver')
-            : null;
+        $sedesRestringidas = $personalActual->sedesParaReporte($sedeId);
 
         $metodo = isset($data['metodo']) && trim((string) $data['metodo']) !== ''
             ? trim((string) $data['metodo'])

@@ -54,6 +54,9 @@ class Fase4ReportesSuscripcionTest extends TestCase
                 'tendencia_diaria',
             ]);
 
+        // La emisión y el registro de pagos requieren autorización de la central.
+        config(['fitnesscat.modalidad' => 'nube', 'fitnesscat.administradores' => [$registro->json('usuario.id')]]);
+
         // 4. Crear contrato local, registrar periodo y emitir licencia local
         $contratoId = $this->withToken($token)
             ->postJson('/api/suscripcion/contratos', [

@@ -3,10 +3,9 @@
 namespace App\Modules\Personal\Models;
 
 use App\Modules\Auth\Models\AsignacionRol;
+use App\Modules\Auth\Models\Usuario;
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
-use App\Modules\Auth\Models\Usuario;
-
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -60,8 +59,46 @@ class Personal extends Model
     public function esPropietario(): bool
     {
         return $this->asignacionesRoles->contains(
-            static fn (AsignacionRol $asig): bool => $asig->rol?->nombre === 'Propietario'
+            static fn (AsignacionRol $asig): bool => $asig->sede_id === null && $asig->rol?->nombre === 'Propietario'
         );
+    }
+
+    // Para delegar, el permiso debe cubrir todo el alcance solicitado.
+    public function cubrePermiso(string $codigo, ?int $sedeId = null, ?int $areaId = null): bool
+    {
+        return $this->asignacionesRoles->contains(static fn (AsignacionRol $a): bool => ($a->sede_id === null || $a->sede_id === $sedeId)
+            && ($a->area_id === null || $a->area_id === $areaId)
+            && $a->rol?->permisos->contains('codigo', $codigo)
+        );
+    }
+
+    public function gestionaPersonal(?int $sedeId = null, ?int $areaId = null): bool
+    {
+        return $this->cubrePermiso('personal.gestionar', $sedeId, $areaId)
+            || $this->cubrePermiso('roles.gestionar', $sedeId, $areaId);
+    }
+
+    public function sedesGestionables(): array
+    {
+        return array_unique(array_merge($this->sedeIdsConPermiso('personal.gestionar') ?? [], $this->sedeIdsConPermiso('roles.gestionar') ?? []));
+    }
+
+    // Los reportes y CSV agrupan la sede completa. El panel sí admite ventas por área.
+    public function sedesParaReporte(?int $sedeId): ?array
+    {
+        if ($sedeId !== null) {
+            abort_unless($this->cubrePermiso('ingresos.ver', $sedeId), 403);
+
+            return null;
+        }
+        $sedes = $this->sedeIdsConPermiso('ingresos.ver');
+        if ($sedes === null) {
+            return null;
+        }
+        $permitidas = array_values(array_filter($sedes, fn ($id) => $this->cubrePermiso('ingresos.ver', $id)));
+        abort_if(empty($permitidas), 403);
+
+        return $permitidas;
     }
 
     public function tieneAccesoATodasLasSedes(): bool

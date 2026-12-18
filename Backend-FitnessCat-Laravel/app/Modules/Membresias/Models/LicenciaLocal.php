@@ -11,12 +11,14 @@ class LicenciaLocal extends Model
 
     public $timestamps = false;
 
+    protected $hidden = ['clave_firmada'];
+
     protected $fillable = [
         'contrato_id',
         'modalidad',
         'identificador_instalacion',
         'numero_version',
-        'emitida_en',
+        'emitida_en', 'revocada_en', 'clave_firmada',
     ];
 
     protected function casts(): array

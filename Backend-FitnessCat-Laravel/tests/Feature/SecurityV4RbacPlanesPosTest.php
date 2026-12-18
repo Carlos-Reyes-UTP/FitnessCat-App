@@ -17,6 +17,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
         $ofertaProLocal = OfertaComercial::where('modalidad', 'local')->where('nivel', 'profesional')->firstOrFail();
         $ofertaProNube = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'profesional')->firstOrFail();
 
+        config(['fitnesscat.modalidad' => 'nube']);
         // 1. Registro sin oferta_id -> prueba gratuita por defecto = Nube + Plus (14 días)
         $regPlus = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Dueño Plus',
@@ -156,6 +157,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
 
         // 3. Profesional Local: permite roles personalizados, pero NO múltiples sedes (exclusivo Cloud)
         $this->app['auth']->forgetGuards();
+        config(['fitnesscat.modalidad' => 'local']);
         $regProLocal = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Dueño Pro Local',
             'correo' => 'dueno.prolocal@fitnesscat.local',
@@ -184,6 +186,7 @@ class SecurityV4RbacPlanesPosTest extends TestCase
 
         // 4. Profesional Cloud: permite roles personalizados + múltiples sedes + reporte consolidado
         $this->app['auth']->forgetGuards();
+        config(['fitnesscat.modalidad' => 'nube']);
         $regProNube = $this->postJson('/api/auth/register-organizacion', [
             'nombre' => 'Dueño Pro Nube',
             'correo' => 'dueno.pronube@fitnesscat.local',

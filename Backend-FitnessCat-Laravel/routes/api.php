@@ -39,7 +39,7 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', 'organizacion'])->group(function () {
+Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(function () {
     // Organización, Sedes, Áreas, Almacenes y Puntos de Venta
     Route::get('/organizacion', [OrganizacionController::class, 'show']);
     Route::put('/organizacion', [OrganizacionController::class, 'update'])

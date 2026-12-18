@@ -16,6 +16,7 @@ use App\Http\Controllers\Web\PagoWebController;
 use App\Http\Controllers\Web\PerfilWebController;
 use App\Http\Controllers\Web\PersonalWebController;
 use App\Http\Controllers\Web\PlanWebController;
+use App\Http\Controllers\Web\PlataformaController;
 use App\Http\Controllers\Web\PosWebController;
 use App\Http\Controllers\Web\ProductoWebController;
 use App\Http\Controllers\Web\PuntoVentaWebController;
@@ -257,3 +258,17 @@ Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function 
         Route::get('/suscripcion/{id}/licencia/descargar', [SuscripcionWebController::class, 'descargarLicenciaLocal'])->name('suscripcion.licencia.descargar');
     });
 });
+
+Route::middleware(['auth', 'modalidad:nube', 'can:administrar-plataforma'])
+    ->prefix('plataforma')->name('plataforma.')
+    ->controller(PlataformaController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('/{organizacion}', 'estado')->name('estado');
+        Route::post('/{organizacion}/contratos', 'contrato')->name('contrato');
+        Route::patch('/{organizacion}/{contrato}/renovar', 'renovar')->name('renovar');
+        Route::post('/{organizacion}/{contrato}/periodos', 'periodo')->name('periodo');
+        Route::post('/{organizacion}/{contrato}/licencia', 'emitir')->name('emitir');
+        Route::delete('/{organizacion}/{contrato}/licencia', 'revocar')->name('revocar');
+        Route::post('/ofertas/{oferta}/revision', 'revision')->name('revision');
+    });

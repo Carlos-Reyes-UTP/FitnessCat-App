@@ -21,8 +21,11 @@
         <div class="grid w-full gap-4 md:grid-cols-2">
             @foreach ($turnosAbiertos as $t)
                 @php
-                    $cobrado = (int) ($t->pagos_sum_importe_centimos ?? 0);
-                    $esperado = (int) $t->apertura_centimos + $cobrado;
+                    $actor = request()->attributes->get('personal_actual');
+                    $puedeCerrar = $t->personal_id === $actor->id && $actor->tienePermiso('caja.operar', $t->sede_id, $t->puntoVenta->area_id);
+                    $arqueo = $t->arqueo();
+                    $cobrado = $arqueo['efectivo_neto_centimos'];
+                    $esperado = $arqueo['efectivo_esperado_centimos'];
                 @endphp
                 <article class="card-enter flex flex-col justify-between gap-4 rounded-card bg-brand-primary p-5 text-on-brand-primary">
                     <div class="flex items-start justify-between gap-3">
@@ -33,12 +36,12 @@
                                 Cajero: {{ $t->personal?->usuario?->nombre }} · Desde {{ \Illuminate\Support\Carbon::parse($t->abierto_en)->format('d/m H:i') }}
                             </p>
                         </div>
-                        @permiso('caja.operar')
+                        @if ($puedeCerrar)
                             <button type="button" @click="$dispatch('abrir-modal', 'cerrar-turno-{{ $t->id }}')"
                                     class="rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-default-font cursor-pointer hover:opacity-90">
                                 Cerrar turno
                             </button>
-                        @endpermiso
+                        @endif
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 rounded-2xl bg-on-brand-primary/10 p-3 text-center">
@@ -47,17 +50,17 @@
                             <p class="text-body-bold font-body-bold tabular-nums">{{ \App\Support\Dinero::formato((int) $t->apertura_centimos) }}</p>
                         </div>
                         <div>
-                            <p class="text-[11px] opacity-80">Cobrado</p>
+                            <p class="text-[11px] opacity-80">Efectivo neto</p>
                             <p class="text-body-bold font-body-bold tabular-nums">{{ \App\Support\Dinero::formato($cobrado) }}</p>
                         </div>
                         <div>
-                            <p class="text-[11px] opacity-80">Esperado</p>
+                            <p class="text-[11px] opacity-80">Efectivo esperado</p>
                             <p class="text-body-bold font-body-bold tabular-nums">{{ \App\Support\Dinero::formato($esperado) }}</p>
                         </div>
                     </div>
                 </article>
 
-                @permiso('caja.operar')
+                @if ($puedeCerrar)
                     @push('modales')
                         <x-ui.modal id="cerrar-turno-{{ $t->id }}" titulo="Cerrar turno #{{ $t->id }}" subtitulo="Ingresa el conteo físico en caja para el arqueo">
                             <form method="POST" action="{{ route('caja.cerrar', $t->id) }}" class="space-y-4">
@@ -66,7 +69,7 @@
                                     Monto esperado en sistema: <strong class="text-default-font tabular-nums">{{ \App\Support\Dinero::formato($esperado) }}</strong>
                                 </div>
                                 <x-ui.input name="conteo" label="Conteo real en caja" type="number" step="0.01" min="0"
-                                            value="{{ number_format($esperado / 100, 2, '.', '') }}" required />
+                                            required />
                                 <div class="flex justify-end gap-2 pt-2">
                                     <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'cerrar-turno-{{ $t->id }}')">Cancelar</x-ui.button>
                                     <x-ui.button type="submit">Confirmar cierre</x-ui.button>
@@ -74,7 +77,7 @@
                             </form>
                         </x-ui.modal>
                     @endpush
-                @endpermiso
+                @endif
             @endforeach
         </div>
     @endif
@@ -85,9 +88,9 @@
 
         @forelse ($turnos as $t)
             @php
-                $cobrado = (int) ($t->pagos_sum_importe_centimos ?? 0);
-                $esperado = (int) $t->apertura_centimos + $cobrado;
-                $diferencia = $t->cerrado_en ? ((int) $t->conteo_centimos - $esperado) : 0;
+                $arqueo = $t->arqueo();
+                $esperado = $arqueo['efectivo_esperado_centimos'];
+                $diferencia = $arqueo['diferencia_centimos'];
             @endphp
             <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3">
                 <div>
@@ -104,7 +107,8 @@
 
                 <div class="flex items-center gap-3">
                     <div class="text-right text-caption tabular-nums">
-                        <p class="text-default-font">Esperado: {{ \App\Support\Dinero::formato($esperado) }}</p>
+                        <p class="text-default-font">Efectivo esperado: {{ \App\Support\Dinero::formato($esperado) }}</p>
+                        <p class="text-subtext-color">Otros medios (neto): {{ \App\Support\Dinero::formato($arqueo['otros_medios_neto_centimos']) }}</p>
                         @if ($t->cerrado_en)
                             <p class="text-subtext-color">Conteo: {{ \App\Support\Dinero::formato((int) $t->conteo_centimos) }}</p>
                         @endif

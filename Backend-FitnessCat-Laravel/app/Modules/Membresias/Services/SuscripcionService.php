@@ -10,6 +10,7 @@ use App\Modules\Personal\Models\Personal;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class SuscripcionService
@@ -22,6 +23,7 @@ class SuscripcionService
     public function listarOfertas(): Collection
     {
         return OfertaComercial::with('funciones')
+            ->whereRaw('revision = (select max(o.revision) from ofertas_comerciales o where o.modalidad = ofertas_comerciales.modalidad and o.nivel = ofertas_comerciales.nivel)')
             ->orderBy('modalidad')
             ->orderBy('mensualidad_centimos')
             ->get();
@@ -62,53 +64,56 @@ class SuscripcionService
      */
     public function crearContrato(int $organizacionId, array $data, string $hoy): ContratoServicio
     {
-        $modalidad = (string) $data['modalidad'];
+        return DB::transaction(function () use ($organizacionId, $data, $hoy) {
+            DB::table('organizaciones')->where('id', $organizacionId)->lockForUpdate()->first();
+            $modalidad = (string) $data['modalidad'];
 
-        if ($modalidad === 'local' && empty($data['sede_id'])) {
-            throw new InvalidArgumentException('La modalidad local requiere sede_id.');
-        }
+            if ($modalidad === 'local' && empty($data['sede_id'])) {
+                throw new InvalidArgumentException('La modalidad local requiere sede_id.');
+            }
 
-        if ($modalidad === 'nube' && ! empty($data['sede_id'])) {
-            throw new InvalidArgumentException('La modalidad nube no debe incluir sede_id.');
-        }
+            if ($modalidad === 'nube' && ! empty($data['sede_id'])) {
+                throw new InvalidArgumentException('La modalidad nube no debe incluir sede_id.');
+            }
 
-        $oferta = OfertaComercial::findOrFail((int) $data['oferta_inicial_id']);
-        if ($oferta->modalidad !== $modalidad) {
-            throw new InvalidArgumentException('La oferta seleccionada no coincide con la modalidad del contrato.');
-        }
+            $oferta = OfertaComercial::findOrFail((int) $data['oferta_inicial_id']);
+            if ($oferta->modalidad !== $modalidad) {
+                throw new InvalidArgumentException('La oferta seleccionada no coincide con la modalidad del contrato.');
+            }
 
-        // Unicidad del diccionario: un contrato en nube por organización y un contrato local por sede.
-        $yaExiste = ContratoServicio::where('organizacion_id', $organizacionId)
-            ->where('modalidad', $modalidad)
-            ->when(
-                $modalidad === 'local',
-                static fn ($q) => $q->where('sede_id', (int) $data['sede_id'])
-            )
-            ->exists();
+            // Unicidad del diccionario: un contrato en nube por organización y un contrato local por sede.
+            $yaExiste = ContratoServicio::where('organizacion_id', $organizacionId)
+                ->where('modalidad', $modalidad)
+                ->when(
+                    $modalidad === 'local',
+                    static fn ($q) => $q->where('sede_id', (int) $data['sede_id'])
+                )
+                ->exists();
 
-        if ($yaExiste) {
-            throw new InvalidArgumentException(
-                $modalidad === 'nube'
-                    ? 'La organización ya tiene un contrato en la nube.'
-                    : 'La sede ya tiene un contrato local.'
-            );
-        }
+            if ($yaExiste) {
+                throw new InvalidArgumentException(
+                    $modalidad === 'nube'
+                        ? 'La organización ya tiene un contrato en la nube.'
+                        : 'La sede ya tiene un contrato local.'
+                );
+            }
 
-        $fundador = ($modalidad === 'nube' && ! empty($data['fundador'])) ? 1 : 0;
-        $inicioPrueba = Carbon::parse($data['inicio_prueba'] ?? $hoy);
-        $finPruebaExclusivo = $inicioPrueba->copy()->addDays((int) ($data['dias_prueba'] ?? 14));
+            $fundador = ($modalidad === 'nube' && ! empty($data['fundador'])) ? 1 : 0;
+            $inicioPrueba = Carbon::parse($data['inicio_prueba'] ?? $hoy);
+            $finPruebaExclusivo = $inicioPrueba->copy()->addDays((int) ($data['dias_prueba'] ?? 14));
 
-        $contrato = ContratoServicio::create([
-            'organizacion_id' => $organizacionId,
-            'modalidad' => $modalidad,
-            'sede_id' => $data['sede_id'] ?? null,
-            'oferta_inicial_id' => $oferta->id,
-            'inicio_prueba' => $inicioPrueba->toDateString(),
-            'fin_prueba_exclusivo' => $finPruebaExclusivo->toDateString(),
-            'fundador' => $fundador,
-        ]);
+            $contrato = ContratoServicio::create([
+                'organizacion_id' => $organizacionId,
+                'modalidad' => $modalidad,
+                'sede_id' => $data['sede_id'] ?? null,
+                'oferta_inicial_id' => $oferta->id,
+                'inicio_prueba' => $inicioPrueba->toDateString(),
+                'fin_prueba_exclusivo' => $finPruebaExclusivo->toDateString(),
+                'fundador' => $fundador,
+            ]);
 
-        return $contrato->load(['sede', 'ofertaInicial.funciones']);
+            return $contrato->load(['sede', 'ofertaInicial.funciones']);
+        }, 3);
     }
 
     /**
@@ -116,54 +121,63 @@ class SuscripcionService
      */
     public function registrarPeriodo(ContratoServicio $contrato, array $data, int $usuarioId): PeriodoServicio
     {
-        $oferta = OfertaComercial::findOrFail((int) $data['oferta_id']);
-        if ($oferta->modalidad !== $contrato->modalidad) {
-            throw new InvalidArgumentException('La oferta no corresponde a la modalidad del contrato.');
-        }
+        return DB::transaction(function () use ($contrato, $data, $usuarioId) {
+            $contrato = ContratoServicio::lockForUpdate()->findOrFail($contrato->id);
+            if ($contrato->fecha_cancelacion && $data['fecha_inicio'] >= $contrato->fecha_cancelacion->toDateString()) {
+                throw new InvalidArgumentException('El contrato está cancelado. Reactívalo antes de renovarlo.');
+            }
+            $oferta = OfertaComercial::findOrFail((int) $data['oferta_id']);
+            if ($oferta->modalidad !== $contrato->modalidad) {
+                throw new InvalidArgumentException('La oferta no corresponde a la modalidad del contrato.');
+            }
 
-        // Los periodos de un mismo contrato no pueden solaparse.
-        $solapado = PeriodoServicio::where('contrato_id', $contrato->id)
-            ->where('fecha_inicio', '<', $data['fin_exclusivo'])
-            ->where('fin_exclusivo', '>', $data['fecha_inicio'])
-            ->exists();
+            // Los periodos de un mismo contrato no pueden solaparse.
+            $solapado = PeriodoServicio::where('contrato_id', $contrato->id)
+                ->where('fecha_inicio', '<', $data['fin_exclusivo'])
+                ->where('fin_exclusivo', '>', $data['fecha_inicio'])
+                ->exists();
 
-        if ($solapado) {
-            $ultimoFin = PeriodoServicio::where('contrato_id', $contrato->id)->max('fin_exclusivo');
+            if ($solapado) {
+                $ultimoFin = PeriodoServicio::where('contrato_id', $contrato->id)->max('fin_exclusivo');
 
-            throw new InvalidArgumentException(
-                'El periodo se solapa con otro ya registrado. El siguiente periodo libre empieza el '.$ultimoFin.'.'
-            );
-        }
+                throw new InvalidArgumentException(
+                    'El periodo se solapa con otro ya registrado. El siguiente periodo libre empieza el '.$ultimoFin.'.'
+                );
+            }
 
-        // Los importes de suscripción se toman exclusivamente de la oferta oficial en servidor.
-        return PeriodoServicio::create([
-            'contrato_id' => $contrato->id,
-            'modalidad' => $contrato->modalidad,
-            'oferta_id' => $oferta->id,
-            'fecha_inicio' => $data['fecha_inicio'],
-            'fin_exclusivo' => $data['fin_exclusivo'],
-            'dia_facturacion' => (int) $data['dia_facturacion'],
-            'alta_centimos' => $oferta->alta_centimos,
-            'cuota_centimos' => $oferta->mensualidad_centimos,
-            'moneda' => $oferta->moneda,
-            'comprobante' => trim((string) $data['comprobante']),
-            'registrado_por' => $usuarioId,
-            'registrado_en' => now()->toDateTimeString(),
-        ]);
+            // Los importes de suscripción se toman exclusivamente de la oferta oficial en servidor.
+            return PeriodoServicio::create([
+                'contrato_id' => $contrato->id,
+                'modalidad' => $contrato->modalidad,
+                'oferta_id' => $oferta->id,
+                'fecha_inicio' => $data['fecha_inicio'],
+                'fin_exclusivo' => $data['fin_exclusivo'],
+                'dia_facturacion' => (int) $data['dia_facturacion'],
+                'alta_centimos' => $oferta->alta_centimos,
+                'cuota_centimos' => $oferta->mensualidad_centimos,
+                'moneda' => $oferta->moneda,
+                'comprobante' => trim((string) $data['comprobante']),
+                'registrado_por' => $usuarioId,
+                'registrado_en' => now()->toDateTimeString(),
+            ]);
+        }, 3);
     }
 
     public function cancelarContrato(ContratoServicio $contrato, ?string $fechaCancelacion, string $hoy): ContratoServicio
     {
-        if ($contrato->fecha_cancelacion !== null) {
-            throw new InvalidArgumentException('El contrato ya tiene una cancelación registrada.');
-        }
+        return DB::transaction(function () use ($contrato, $fechaCancelacion, $hoy) {
+            $contrato = ContratoServicio::lockForUpdate()->findOrFail($contrato->id);
+            if ($contrato->fecha_cancelacion !== null) {
+                throw new InvalidArgumentException('El contrato ya tiene una cancelación registrada.');
+            }
 
-        // Solo deja de renovarse: los meses ya pagados (periodos_servicio) se conservan.
-        $contrato->update([
-            'fecha_cancelacion' => $fechaCancelacion ?: $hoy,
-        ]);
+            // Solo deja de renovarse: los meses ya pagados (periodos_servicio) se conservan.
+            $contrato->update([
+                'fecha_cancelacion' => $fechaCancelacion ?: $hoy,
+            ]);
 
-        return $contrato->fresh(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal']);
+            return $contrato->fresh(['sede', 'ofertaInicial.funciones', 'periodos', 'licenciaLocal']);
+        }, 3);
     }
 
     /**
@@ -177,24 +191,36 @@ class SuscripcionService
             throw new InvalidArgumentException('Solo los contratos locales emiten licencia local.');
         }
 
-        $licencia = LicenciaLocal::updateOrCreate(
-            ['contrato_id' => $contrato->id],
-            [
-                'modalidad' => 'local',
-                'identificador_instalacion' => trim($identificadorInstalacion),
-                'numero_version' => $numeroVersion,
-                'emitida_en' => now()->toDateTimeString(),
-            ]
-        );
+        return DB::transaction(function () use ($contrato, $identificadorInstalacion, $numeroVersion) {
+            $contrato = ContratoServicio::lockForUpdate()->findOrFail($contrato->id);
+            if ($contrato->licenciaLocal && $numeroVersion <= $contrato->licenciaLocal->numero_version) {
+                throw new InvalidArgumentException('Incrementa la versión para emitir una nueva licencia.');
+            }
+            if (LicenciaLocal::where('identificador_instalacion', trim($identificadorInstalacion))->where('contrato_id', '!=', $contrato->id)->exists()) {
+                throw new InvalidArgumentException('La instalación ya está vinculada a otro contrato.');
+            }
+            $licencia = LicenciaLocal::updateOrCreate(
+                ['contrato_id' => $contrato->id],
+                [
+                    'modalidad' => 'local',
+                    'identificador_instalacion' => trim($identificadorInstalacion),
+                    'numero_version' => $numeroVersion, 'revocada_en' => null,
+                    'emitida_en' => now()->toDateTimeString(),
+                ]
+            );
 
-        $contrato->loadMissing(['organizacion', 'ofertaInicial.funciones', 'periodos.oferta.funciones']);
-        $contrato->setRelation('licenciaLocal', $licencia);
+            $contrato->loadMissing(['organizacion', 'ofertaInicial.funciones', 'periodos.oferta.funciones']);
+            $contrato->setRelation('licenciaLocal', $licencia);
 
-        return $this->construirResultadoLicencia($contrato, $licencia);
+            $resultado = $this->construirResultadoLicencia($contrato, $licencia);
+            $licencia->update(['clave_firmada' => $resultado['clave_firmada']]);
+
+            return $resultado;
+        }, 3);
     }
 
     /**
-     * Reconstruye la clave firmada de un contrato que ya posee licencia local emitida.
+     * Devuelve la clave original sin recalcular condiciones ni firmar de nuevo.
      *
      * @return array{licencia: LicenciaLocal, clave_firmada: string, expira_en: string, payload: array<string, mixed>}|null
      */
@@ -204,15 +230,30 @@ class SuscripcionService
             return null;
         }
 
-        $contrato->loadMissing(['organizacion', 'ofertaInicial.funciones', 'periodos.oferta.funciones']);
+        $licencia = $contrato->licenciaLocal;
+        if ($licencia->revocada_en || ! $licencia->clave_firmada) {
+            return null;
+        }
+        $verificacion = $this->firmaService->verificar($licencia->clave_firmada);
+        if (! $verificacion['valida']) {
+            return null;
+        }
+        $payload = $verificacion['payload'];
 
-        return $this->construirResultadoLicencia($contrato, $contrato->licenciaLocal);
+        return ['licencia' => $licencia, 'clave_firmada' => $licencia->clave_firmada, 'expira_en' => $payload['expira_en'], 'payload' => $payload];
+    }
+
+    private function periodoActual(ContratoServicio $contrato): ?PeriodoServicio
+    {
+        $hoy = now('America/Lima')->toDateString();
+
+        return $contrato->periodos->first(fn ($p) => $p->fecha_inicio->toDateString() <= $hoy && $p->fin_exclusivo->toDateString() > $hoy);
     }
 
     public function calcularVigenciaHasta(ContratoServicio $contrato): string
     {
         $contrato->loadMissing(['periodos']);
-        $ultimoPeriodo = $contrato->periodos->sortByDesc('fin_exclusivo')->first();
+        $ultimoPeriodo = $this->periodoActual($contrato);
 
         if ($ultimoPeriodo) {
             return $ultimoPeriodo->fin_exclusivo->copy()->subDay()->toDateString();
@@ -226,9 +267,14 @@ class SuscripcionService
      */
     private function construirResultadoLicencia(ContratoServicio $contrato, LicenciaLocal $licencia): array
     {
-        $ultimoPeriodo = $contrato->periodos->sortByDesc('fin_exclusivo')->first();
+        $ultimoPeriodo = $this->periodoActual($contrato);
         $ofertaVigente = $ultimoPeriodo?->oferta ?? $contrato->ofertaInicial;
         $expiraEn = $this->calcularVigenciaHasta($contrato);
+
+        $hoy = now('America/Lima')->toDateString();
+        if (! $ultimoPeriodo && ($contrato->inicio_prueba->toDateString() > $hoy || $expiraEn < $hoy || ($contrato->fecha_cancelacion && $contrato->fecha_cancelacion->toDateString() <= $hoy))) {
+            throw new InvalidArgumentException('No existe un periodo vigente ni una prueba activa.');
+        }
 
         $payload = [
             'organizacion_id' => (int) $contrato->organizacion_id,

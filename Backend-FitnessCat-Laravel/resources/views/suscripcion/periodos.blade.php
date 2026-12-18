@@ -14,7 +14,7 @@
             </p>
         </div>
 
-        @if ($contrato->modalidad === 'local' && Route::has('suscripcion.licencia'))
+        @if ($contrato->modalidad === 'local' && auth()->user()->can('administrar-plataforma') && Route::has('suscripcion.licencia'))
             <x-ui.button variant="outlined" :href="route('suscripcion.licencia', $contrato->id)">
                 Licencia local
             </x-ui.button>
@@ -64,7 +64,8 @@
     <div class="grid w-full grid-cols-12 items-start gap-6 mobile:grid-cols-1">
         {{-- Columna izquierda: formulario y tarjeta futura --}}
         <div class="col-span-5 space-y-6 mobile:col-span-1">
-            <x-ui.card titulo="Registrar periodo de servicio" subtitulo="Agrega una mensualidad o periodo pagado sin solapar fechas">
+            @can('administrar-plataforma')
+<x-ui.card titulo="Registrar periodo de servicio" subtitulo="Agrega una mensualidad o periodo pagado sin solapar fechas">
                 <form method="POST" action="{{ route('suscripcion.periodos.store', $contrato->id) }}" class="space-y-4">
                     @csrf
 
@@ -115,6 +116,9 @@
                     </div>
                 </form>
             </x-ui.card>
+@else
+<p>Para renovar o cambiar de plan, contacta al equipo de FitnessCat.</p>
+@endcan
 
             <x-ui.card tonal
                        titulo="Pasarela de pago y suspensión automática por impago (próximamente)"
@@ -169,7 +173,7 @@
                         <td colspan="6" class="p-6">
                             <x-ui.empty-state icono="receipt"
                                               titulo="Sin periodos registrados"
-                                              descripcion="Registra el primer periodo pagado usando el formulario de la izquierda." />
+                                              descripcion="Aquí aparecerán los periodos confirmados por FitnessCat." />
                         </td>
                     </tr>
                 @endforelse
