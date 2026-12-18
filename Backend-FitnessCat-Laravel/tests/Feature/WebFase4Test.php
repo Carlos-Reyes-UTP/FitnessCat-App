@@ -139,7 +139,7 @@ class WebFase4Test extends TestCase
 
         // Cerrar turno
         $this->post("/caja/{$turno->id}/cerrar", [
-            'conteo' => '150.00',
+            'conteo' => '150.00', 'observacion' => 'Sobrante tras devolución',
         ])->assertRedirect()->assertSessionHas('exito');
 
         $this->assertNotNull($turno->fresh()->cerrado_en);

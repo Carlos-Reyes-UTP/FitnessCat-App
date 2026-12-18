@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\SocioController;
 use App\Http\Controllers\Api\SuscripcionController;
 use App\Http\Controllers\Api\TurnoCajaController;
 use App\Http\Controllers\Api\VentaController;
+use App\Http\Controllers\OperacionesCajaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/ofertas-comerciales', [SuscripcionController::class, 'ofertas']);
@@ -163,6 +164,9 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
         ->middleware(['permiso:inventario.ingresar', 'funcion:inventario']);
 
     // Caja, Ventas, Pagos y Devoluciones
+    Route::post('/caja/turnos/{id}/movimientos', [OperacionesCajaController::class, 'movimiento'])->middleware(['permiso:caja.operar', 'funcion:cierre_caja']);
+    Route::post('/caja/turnos/{id}/aprobar', [OperacionesCajaController::class, 'aprobar'])->middleware(['permiso:ingresos.ver', 'funcion:cierre_caja']);
+    Route::get('/auditoria', [OperacionesCajaController::class, 'auditoria'])->middleware(['permiso:ingresos.ver', 'funcion:cierre_caja']);
     Route::get('/caja/turnos', [TurnoCajaController::class, 'index'])
         ->middleware(['permiso:caja.operar,ingresos.ver', 'funcion:cierre_caja']);
     Route::post('/caja/turnos/abrir', [TurnoCajaController::class, 'abrir'])

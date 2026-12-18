@@ -21,7 +21,7 @@ class TurnoCajaWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['caja.operar', 'ingresos.ver']);
 
-        $query = TurnoCaja::with(['sede', 'puntoVenta.area', 'personal.usuario', 'cerradoPor.usuario'])
+        $query = TurnoCaja::visibles($request->attributes->get('personal_actual'))->with(['movimientos', 'aprobacion', 'sede', 'puntoVenta.area', 'personal.usuario', 'cerradoPor.usuario'])
             ->conImportes()
             ->where('organizacion_id', $organizacionId);
 
@@ -35,7 +35,7 @@ class TurnoCajaWebController extends Controller
             ->where('activo', true);
         $this->aplicarFiltroSedesPermitidas($request, $puntosVentaQuery);
 
-        $turnosAbiertos = TurnoCaja::with(['sede', 'puntoVenta.area', 'personal.usuario'])
+        $turnosAbiertos = TurnoCaja::visibles($request->attributes->get('personal_actual'))->with(['movimientos', 'aprobacion', 'sede', 'puntoVenta.area', 'personal.usuario'])
             ->conImportes()
             ->where('organizacion_id', $organizacionId)
             ->whereNull('cerrado_en')
@@ -90,11 +90,12 @@ class TurnoCajaWebController extends Controller
         $this->autorizarPermiso($request, 'caja.operar', (int) $turno->sede_id, (int) $turno->puntoVenta->area_id);
 
         $data = $request->validate([
-            'conteo' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            'observacion' => ['nullable', 'string', 'max:500'],
+            'conteo' => ['required', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999'],
         ]);
 
-        $turno = $this->servicio->cerrar($turno, $personalActual, (int) round(((float) $data['conteo']) * 100));
+        $turno = $this->servicio->cerrar($turno, $personalActual, (int) round(((float) $data['conteo']) * 100), $data['observacion'] ?? null);
 
-        return back()->with('exito', "Turno #{$turno->id} cerrado y arqueo guardado.");
+        return back()->with('exito', $turno->diferencia_centimos ? "Turno #{$turno->id} cerrado. Diferencia pendiente de aprobación." : "Turno #{$turno->id} cerrado y arqueo guardado.");
     }
 }

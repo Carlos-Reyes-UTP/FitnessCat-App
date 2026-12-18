@@ -8,6 +8,7 @@ use App\Modules\Organizacion\Models\Area;
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Models\TurnoCaja;
+use App\Modules\Ventas\Services\BitacoraService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +94,9 @@ class PersonalService
                 $this->exigirOtroTitular($persona);
             }
             $this->validarTurnos($persona);
+            $resumen = static fn ($roles) => $roles->map(fn ($r) => $r->only(['rol_id', 'sede_id', 'area_id']))->values()->all();
+            BitacoraService::registrar($persona, $actor->id, $id === null ? 'personal.alta' : 'personal.roles',
+                ['antes' => $resumen($anteriores), 'despues' => $resumen($persona->asignacionesRoles), 'sedes' => array_values($sedes)]);
 
             return $persona;
         }, 3);
@@ -112,6 +116,7 @@ class PersonalService
             $usuario = $persona->usuario()->lockForUpdate()->firstOrFail();
             $persona->update(['desactivado_en' => $activo ? null : ($persona->desactivado_en ?? now())]);
             $this->validarTurnos($persona);
+            BitacoraService::registrar($persona, $actor->id, $activo ? 'personal.reactivacion' : 'personal.baja');
             if (! $activo && $usuario->personalActivo()->doesntExist()) {
                 $usuario->tokens()->delete();
             }
@@ -197,7 +202,9 @@ class PersonalService
             $personas = Personal::where('organizacion_id', $rol->organizacion_id)
                 ->whereHas('asignacionesRoles', fn ($q) => $q->where('rol_id', $rol->id))
                 ->orderBy('id')->lockForUpdate()->get();
+            $antes = $rol->permisos()->pluck('codigo')->all();
             $rol->permisos()->syncWithPivotValues($ids, ['organizacion_id' => $rol->organizacion_id]);
+            BitacoraService::registrar($rol, $actor->id, 'rol.permisos', ['antes' => $antes, 'despues' => $rol->permisos()->pluck('codigo')->all()]);
             $abiertos = TurnoCaja::where('organizacion_id', $rol->organizacion_id)->whereNull('cerrado_en')->pluck('personal_id');
             foreach ($personas->whereIn('id', $abiertos) as $persona) {
                 $this->validarTurnos($persona);

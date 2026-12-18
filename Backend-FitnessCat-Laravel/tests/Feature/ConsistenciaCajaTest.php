@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Personal\Models\Personal;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -89,7 +91,7 @@ class ConsistenciaCajaTest extends TestCase
         $this->venta('Yape');
         $pago = DB::table('pagos')->where('venta_id', $venta)->value('id');
         $this->post('/devoluciones', ['turno_caja_id' => $this->turno, 'pago_id' => $pago, 'motivo' => 'Retorno'])->assertSessionHas('exito');
-        $this->postJson("/api/caja/turnos/{$this->turno}/cerrar", ['conteo_centimos' => 50])->assertOk()
+        $this->postJson("/api/caja/turnos/{$this->turno}/cerrar", ['conteo_centimos' => 50, 'observacion' => 'Sobrante de efectivo'])->assertOk()
             ->assertJsonPath('resumen.efectivo_esperado_centimos', 0)
             ->assertJsonPath('resumen.diferencia_centimos', 50)
             ->assertJsonPath('resumen.otros_medios_neto_centimos', 500);
@@ -115,6 +117,8 @@ class ConsistenciaCajaTest extends TestCase
         $datos['motivo'] = 'Otra razón';
         $this->post('/devoluciones', $datos)->assertSessionHasErrors('clave_solicitud');
         $this->assertSame(1, DB::table('devoluciones')->where('pago_id', $pago)->count());
+        $this->get('/caja')->assertOk()->assertDontSee('Efectivo esperado');
+        $this->post("/caja/{$this->turno}/cerrar", ['conteo' => '5'])->assertSessionHas('exito');
         $this->get('/caja')->assertOk()->assertSee('Efectivo esperado');
     }
 
@@ -138,5 +142,89 @@ class ConsistenciaCajaTest extends TestCase
         $datos['metodo'] = 'Efectivo';
         $this->postJson('/api/pagos', $datos)->assertUnprocessable();
         $this->assertSame(1, DB::table('pagos')->where('venta_id', $venta)->count());
+    }
+
+    public function test_movimientos_compartidos_solo_afectan_efectivo_y_no_se_duplican(): void
+    {
+        $url = "/api/caja/turnos/{$this->turno}";
+        $datos = ['tipo' => 'ingreso', 'motivo' => 'Sencillo', 'clave_solicitud' => 'fondo-1'];
+        $this->post("/caja/{$this->turno}/movimientos", $datos + ['importe' => '10.25'])->assertSessionHas('exito');
+        $this->postJson("$url/movimientos", $datos + ['importe_centimos' => 1025])->assertOk();
+        $this->postJson("$url/movimientos", $datos + ['importe_centimos' => 1026])->assertUnprocessable();
+        $this->postJson("$url/movimientos", ['tipo' => 'retiro', 'importe_centimos' => 500, 'motivo' => 'Depósito', 'clave_solicitud' => 'r1'])->assertCreated();
+        $this->postJson("$url/movimientos", ['tipo' => 'gasto', 'importe_centimos' => 125, 'motivo' => 'Limpieza', 'clave_solicitud' => 'g1'])->assertCreated();
+        $this->venta('Yape');
+        $this->postJson("$url/cerrar", ['conteo_centimos' => 900])->assertOk()
+            ->assertJsonPath('resumen.efectivo_esperado_centimos', 900)->assertJsonPath('resumen.diferencia_centimos', 0)
+            ->assertJsonPath('resumen.otros_medios_neto_centimos', 500)->assertJsonPath('resumen.gastos_centimos', 125);
+        $this->postJson("$url/movimientos", ['tipo' => 'ingreso', 'importe_centimos' => 100, 'motivo' => 'Cambio', 'clave_solicitud' => 'i2'])->assertUnprocessable();
+        $this->assertSame(3, DB::table('movimientos_caja')->where('turno_caja_id', $this->turno)->count());
+        $this->getJson("/api/auditoria?turno_caja_id={$this->turno}&accion=caja.ingreso")->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_rechaza_egresos_sin_saldo_motivo_o_responsable(): void
+    {
+        $url = "/api/caja/turnos/{$this->turno}/movimientos";
+        $datos = ['tipo' => 'gasto', 'clave_solicitud' => 'prueba'];
+        $this->postJson($url, $datos + ['importe_centimos' => 501, 'motivo' => 'Papel'])->assertUnprocessable();
+        $this->postJson($url, $datos + ['importe_centimos' => 10])->assertUnprocessable();
+        $this->postJson($url, $datos + ['importe_centimos' => 0, 'motivo' => 'Papel'])->assertUnprocessable();
+        $this->postJson($url, $datos + ['importe_centimos' => 100, 'motivo' => 'Papel'])->assertCreated();
+        $this->assertSame(1, DB::table('movimientos_caja')->where('turno_caja_id', $this->turno)->count());
+    }
+
+    public function test_arqueo_ciego_y_aprobacion_independiente(): void
+    {
+        $this->get('/caja')->assertOk()->assertDontSee('Efectivo esperado')->assertDontSee('Monto esperado en sistema');
+        $url = "/api/caja/turnos/{$this->turno}";
+        $this->postJson("$url/cerrar", ['conteo_centimos' => 450])->assertUnprocessable();
+        $this->postJson("$url/cerrar", ['conteo_centimos' => 450, 'observacion' => 'Faltante al contar'])->assertOk()
+            ->assertJsonPath('resumen.diferencia_centimos', -50)->assertJsonPath('resumen.estado', 'pendiente');
+        $this->postJson("$url/aprobar", ['motivo' => 'Revisado'])->assertForbidden();
+        $rol = DB::table('roles')->where('organizacion_id', $this->punto->organizacion_id)->where('nombre', 'Administrador')->value('id');
+        $id = $this->postJson('/api/personal', ['nombre' => 'Supervisora', 'correo' => 'super.caja@example.test', 'contrasena' => 'Secreto123!',
+            'asignaciones' => [['rol_id' => $rol, 'sede_id' => $this->punto->sede_id]]])->assertCreated()->json('id');
+        $this->actingAs(Personal::findOrFail($id)->usuario);
+        $this->get('/caja')->assertOk()->assertSee('Aprobar diferencia');
+        $this->postJson("$url/aprobar", ['motivo' => 'Conteo verificado'])->assertOk()->assertJsonPath('estado', 'aprobado');
+        $this->postJson("$url/aprobar", ['motivo' => 'Otra vez'])->assertUnprocessable();
+        $this->assertDatabaseHas('bitacora_auditoria', ['turno_caja_id' => $this->turno, 'accion' => 'caja.aprobacion', 'personal_id' => $id]);
+    }
+
+    public function test_bitacora_registra_venta_pago_anulacion_devolucion_y_stock(): void
+    {
+        $venta = $this->venta();
+        $this->patch("/ventas/$venta/anular")->assertSessionHas('exito');
+        $pago = DB::table('pagos')->where('venta_id', $venta)->value('id');
+        $this->post('/devoluciones', ['turno_caja_id' => $this->turno, 'pago_id' => $pago, 'motivo' => 'Retorno'])->assertSessionHas('exito');
+        $this->get('/auditoria')->assertOk()->assertSee('Retorno');
+        foreach (['caja.apertura', 'venta.registro', 'pago.registro', 'venta.anulacion', 'pago.devolucion', 'inventario.ingreso'] as $accion) {
+            $this->assertDatabaseHas('bitacora_auditoria', ['organizacion_id' => $this->punto->organizacion_id, 'accion' => $accion]);
+        }
+    }
+
+    public function test_postgres_conserva_el_cierre_y_la_bitacora(): void
+    {
+        $this->post("/caja/{$this->turno}/cerrar", ['conteo' => '5'])->assertSessionHas('exito');
+        foreach (['turnos_caja' => 'id', 'bitacora_auditoria' => 'turno_caja_id'] as $tabla => $campo) {
+            try {
+                DB::transaction(fn () => DB::table($tabla)->where($campo, $this->turno)->update([$campo => $this->turno]));
+                $this->fail('Se modificó '.$tabla);
+            } catch (QueryException $e) {
+                $this->assertSame('23514', (string) $e->getCode());
+            }
+        }
+    }
+
+    public function test_recepcion_no_consulta_bitacora_ni_opera_turno_ajeno(): void
+    {
+        $rol = DB::table('roles')->where('organizacion_id', $this->punto->organizacion_id)->where('nombre', 'Recepcionista')->value('id');
+        $id = $this->postJson('/api/personal', ['nombre' => 'Recepción', 'correo' => 'recepcion.caja@example.test', 'contrasena' => 'Secreto123!',
+            'asignaciones' => [['rol_id' => $rol, 'sede_id' => $this->punto->sede_id]]])->assertCreated()->json('id');
+        $this->getJson('/api/auditoria')->assertOk()->assertDontSee('Secreto123!');
+        $this->actingAs(Personal::findOrFail($id)->usuario);
+        $this->getJson('/api/auditoria')->assertForbidden();
+        $this->postJson("/api/caja/turnos/{$this->turno}/movimientos", ['tipo' => 'retiro', 'importe_centimos' => 100, 'motivo' => 'Cambio', 'clave_solicitud' => 'ajeno'])->assertForbidden();
+        $this->assertDatabaseMissing('movimientos_caja',['turno_caja_id' => $this->turno]);
     }
 }

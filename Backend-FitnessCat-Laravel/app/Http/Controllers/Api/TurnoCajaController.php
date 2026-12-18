@@ -20,7 +20,7 @@ class TurnoCajaController extends Controller
         $organizacionId = $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['caja.operar', 'ingresos.ver']);
 
-        $query = TurnoCaja::with(['sede', 'puntoVenta.area', 'personal.usuario'])
+        $query = TurnoCaja::visibles($request->attributes->get('personal_actual'))->with(['movimientos', 'aprobacion', 'sede', 'puntoVenta.area', 'personal.usuario'])
             ->where('organizacion_id', $organizacionId);
 
         $this->aplicarFiltroSedesPermitidas($request, $query);
@@ -81,10 +81,11 @@ class TurnoCajaController extends Controller
         $this->autorizarPermiso($request, 'caja.operar', (int) $turno->sede_id, (int) $turno->puntoVenta->area_id);
 
         $data = $request->validate([
+            'observacion' => ['nullable', 'string', 'max:500'],
             'conteo_centimos' => ['required', 'integer', 'min:0'],
         ]);
 
-        $turno = $this->servicio->cerrar($turno, $personalActual, (int) $data['conteo_centimos']);
+        $turno = $this->servicio->cerrar($turno, $personalActual, (int) $data['conteo_centimos'], $data['observacion'] ?? null);
 
         return response()->json([
             'turno' => $turno->load(['sede', 'puntoVenta.area', 'personal.usuario', 'cerradoPor.usuario']),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\OperacionesCajaController;
 use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AlmacenWebController;
 use App\Http\Controllers\Web\AreaWebController;
@@ -195,6 +196,9 @@ Route::middleware(['auth', 'organizacion', 'licencia.vigente'])->group(function 
     });
 
     Route::middleware(['funcion:cierre_caja', 'permiso:caja.operar,ingresos.ver'])->group(function () {
+        Route::post('/caja/{id}/movimientos', [OperacionesCajaController::class, 'movimiento'])->middleware('permiso:caja.operar')->name('caja.movimiento');
+        Route::post('/caja/{id}/aprobar', [OperacionesCajaController::class, 'aprobar'])->middleware('permiso:ingresos.ver')->name('caja.aprobar');
+        Route::get('/auditoria', [OperacionesCajaController::class, 'auditoria'])->middleware('permiso:ingresos.ver')->name('caja.auditoria');
         Route::get('/caja', [TurnoCajaWebController::class, 'index'])->name('caja.index');
         Route::post('/caja/abrir', [TurnoCajaWebController::class, 'abrir'])
             ->middleware('permiso:caja.operar')
