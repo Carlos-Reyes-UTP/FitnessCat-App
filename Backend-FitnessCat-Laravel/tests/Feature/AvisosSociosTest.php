@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 class AvisosSociosTest extends TestCase
 {
-    use DatabaseTransactions, RegistraGymUi;
+    use DatabaseTransactions, RegistraGymUi, \Tests\CorreoLocal;
 
     private int $org;
 
@@ -216,6 +216,19 @@ class AvisosSociosTest extends TestCase
         $trabajo->handle($this->servicio);
         $this->assertDatabaseHas('avisos_socios', ['id' => $trabajo->avisoId, 'estado' => 'enviando', 'intentos' => 1]);
         $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+    }
+
+    public function test_smtp_local_acepta_un_aviso_y_el_reintento_no_repite_la_entrega(): void
+    {
+        $id = $this->alta();
+        config(['fitnesscat.avisos_socios_enviar' => true]);
+        $this->servicio->programar($this->org);
+        $trabajo = $this->trabajo($id);
+        $this->recibirCorreo('socio@example.test', null, function () use ($trabajo) {
+            $trabajo->handle($this->servicio);
+            $trabajo->handle($this->servicio);
+        });
+        $this->assertDatabaseHas('avisos_socios', ['socio_id' => $id, 'estado' => 'enviado', 'intentos' => 1]);
     }
 
     public function test_el_modo_de_envio_relee_el_correo_y_se_puede_desactivar_con_avisos_en_cola(): void

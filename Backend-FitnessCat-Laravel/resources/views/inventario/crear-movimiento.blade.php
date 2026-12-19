@@ -79,7 +79,7 @@
              variacionFirmada() {
                  const qty = this.cantidadNormalizada();
                  if (qty <= 0) return 0;
-                 if (this.tipo === 'merma') return -qty;
+                 if (@js(\App\Modules\Inventario\Models\MovimientoInventario::SALIDAS).includes(this.tipo)) return -qty;
                  if (this.tipo === 'ajuste') return this.sentido === 'salida' ? -qty : qty;
                  return qty;
              },
@@ -116,7 +116,12 @@
                             <x-ui.select name="tipo" label="Tipo de movimiento" x-model="tipo" required>
                                 <option value="ingreso">Ingreso de mercadería (+)</option>
                                 <option value="apertura">Apertura de inventario (+)</option>
-                                <option value="merma">Merma / pérdida (−)</option>
+                                <option value="merma">Merma (−)</option>
+                                <option value="consumo">Consumo interno (−)</option>
+                                <option value="cortesia">Cortesía (−)</option>
+                                <option value="vencimiento">Vencimiento (−)</option>
+                                <option value="dano">Daño (−)</option>
+                                <option value="perdida">Pérdida (−)</option>
                                 <option value="ajuste">Ajuste de inventario (+/−)</option>
                             </x-ui.select>
 

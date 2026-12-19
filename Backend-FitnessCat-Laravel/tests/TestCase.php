@@ -18,7 +18,7 @@ abstract class TestCase extends BaseTestCase
         $turno = $this->postJson('/api/caja/turnos/abrir', ['sede_id' => $membresia->sede_id,
             'punto_venta_id' => $punto->id, 'apertura_centimos' => 0])->assertCreated()->json('id');
         $this->postJson('/api/pagos', ['sede_id' => $membresia->sede_id, 'turno_caja_id' => $turno,
-            'membresia_id' => $membresiaId, 'importe_centimos' => 100, 'abono' => true, 'metodo' => 'Efectivo'])->assertCreated();
+            'membresia_id' => $membresiaId, 'importe_centimos' => min($membresia->precio_centimos, max(100, $membresia->abono_minimo_centimos)), 'abono' => true, 'metodo' => 'Efectivo'])->assertCreated();
     }
 
     protected function enlacePropietario(string $correo): string

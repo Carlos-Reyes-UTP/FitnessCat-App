@@ -12,13 +12,12 @@ use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Personal\Models\PersonalSede;
+use App\Support\CorreoOperativo;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 class RegistroOrganizacionService
 {
@@ -81,13 +80,7 @@ class RegistroOrganizacionService
             return;
         }
         $url = rtrim(config('app.url'), '/').route('registro.verificar', [], false).'#'.$token;
-        try {
-            $transporte = config('mail.mailers.'.config('mail.default').'.transport');
-            $enviado = ! in_array($transporte, ['log', 'failover'], true)
-                && Mail::to($correo)->send(new VerificarPropietario($gimnasio, $url, $horas)) !== null;
-        } catch (Throwable) {
-            $enviado = false;
-        }
+        $enviado = CorreoOperativo::enviarEnlace($correo, new VerificarPropietario($gimnasio, $url, $horas));
         if (! $enviado) {
             DB::table('registros_propietarios')->where('huella', $huella)->update(['huella' => null, 'enviado_en' => null]);
             Log::warning('No se pudo entregar la verificación del propietario.');

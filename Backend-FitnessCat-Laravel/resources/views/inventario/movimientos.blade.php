@@ -22,7 +22,13 @@
             'ingreso' => 'Ingreso',
             'venta' => 'Venta',
             'reversion' => 'Reversión',
+            'compra' => 'Compra',
             'merma' => 'Merma',
+            'consumo' => 'Consumo interno',
+            'cortesia' => 'Cortesía',
+            'vencimiento' => 'Vencimiento',
+            'dano' => 'Daño',
+            'perdida' => 'Pérdida',
             'ajuste' => 'Ajuste',
         ];
         $tiposBadge = [
@@ -30,7 +36,13 @@
             'ingreso' => ['verde', 'Ingreso'],
             'venta' => ['gris', 'Venta'],
             'reversion' => ['ambar', 'Reversión'],
+            'compra' => ['verde', 'Compra'],
             'merma' => ['rojo', 'Merma'],
+            'consumo' => ['rojo', 'Consumo interno'],
+            'cortesia' => ['rojo', 'Cortesía'],
+            'vencimiento' => ['rojo', 'Vencimiento'],
+            'dano' => ['rojo', 'Daño'],
+            'perdida' => ['rojo', 'Pérdida'],
             'ajuste' => ['ambar', 'Ajuste'],
         ];
         $hayFiltros = $filtros['tipo'] !== ''

@@ -141,6 +141,7 @@ class ComercialMembresiasTest extends TestCase
 
     public function test_cambio_al_renovar_separa_deudas_y_sesiones(): void
     {
+        DB::table('organizaciones')->where('id', $this->punto->organizacion_id)->update(['abono_minimo_porcentaje' => 0]);
         $id = $this->postJson('/api/membresias', $this->datos)->assertCreated()->json('id');
         $this->abonarParaIngreso($id);
         $cambio = ['plan_id' => $this->plan('Nuevo'), 'cambio_desde_id' => $id, 'clave_solicitud' => 'cambio'] + $this->datos;

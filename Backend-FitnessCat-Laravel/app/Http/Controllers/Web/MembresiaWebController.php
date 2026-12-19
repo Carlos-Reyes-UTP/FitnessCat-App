@@ -7,7 +7,9 @@ use App\Http\Requests\RegistrarMembresiaRequest;
 use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Membresias\Models\Plan;
 use App\Modules\Membresias\Services\MembresiaService;
+use App\Modules\Membresias\Services\PoliticaMembresias;
 use App\Modules\Socios\Models\Socio;
+use App\Support\Dinero;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -64,6 +66,8 @@ class MembresiaWebController extends Controller
             'sedes' => $request->attributes->get('sedes_disponibles', collect()),
             'sedeActivaId' => $request->attributes->get('sede_activa_id'),
             'hoy' => $hoy,
+            'politica' => PoliticaMembresias::consultar($organizacionId),
+            'editaPolitica' => $actor->cubrePermiso('precios.cambiar'),
             'filtros' => [
                 'estado' => $estado,
                 'q' => $request->string('q')->toString(),
@@ -75,6 +79,10 @@ class MembresiaWebController extends Controller
     {
         [$m,$nueva] = $servicio->registrar($request->attributes->get('personal_actual'), $request->validated());
         $mensaje = "Membresía asignada a {$m->socio->nombre_completo} hasta el ".$m->fin_exclusivo->copy()->subDay()->format('d/m/Y').'.';
+
+        if ($m->matricula_centimos > 0) {
+            $mensaje .= ' Total '.Dinero::formato($m->precio_centimos).' con matrícula de '.Dinero::formato($m->matricula_centimos).'.';
+        }
 
         return (str_contains(url()->previous(), '/qr') ? redirect()->route('socios.index') : back())->with('exito', $mensaje);
     }

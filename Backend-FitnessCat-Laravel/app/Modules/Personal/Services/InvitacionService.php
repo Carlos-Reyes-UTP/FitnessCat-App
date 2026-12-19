@@ -11,14 +11,13 @@ use App\Modules\Personal\Mail\InvitacionEquipo;
 use App\Modules\Personal\Models\Invitacion;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Services\BitacoraService;
+use App\Support\CorreoOperativo;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 class InvitacionService
 {
@@ -100,12 +99,7 @@ class InvitacionService
         // El fragmento no viaja en el GET ni queda en los registros de acceso.
         $url = rtrim(config('app.url'), '/').route('invitaciones.consulta', [], false).'#'.$token;
         $mensaje = new InvitacionEquipo($actor->organizacion->nombre, $url, $invitacion->vence_en->timezone('America/Lima')->format('d/m/Y H:i'));
-        try {
-            $enviado = ! in_array(config('mail.default'), ['log', 'failover'], true)
-                && Mail::to($invitacion->correo)->send($mensaje) !== null;
-        } catch (Throwable) {
-            $enviado = false;
-        }
+        $enviado = CorreoOperativo::enviarEnlace($invitacion->correo, $mensaje);
 
         if (! $enviado) {
             DB::transaction(function () use ($invitacion, $actor) {

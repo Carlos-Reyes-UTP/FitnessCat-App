@@ -1,10 +1,12 @@
 # FitnessCat · Estado de las fases 0 a 8
 
+[Guía para el equipo y sus agentes](README.md) · Cambios desde `d7cff19`, migraciones, pruebas y pendientes del piloto.
+
 **Corte del 18 de diciembre de 2026 · Entorno local**
 
-Se completó el alcance local de las fases **0, 1, 2, 5, 6 y 7**. Las fases **3 y 4** tienen un núcleo operativo con reglas comerciales pendientes. La limpieza diaria de 7B.5 queda en simulación a la espera de la revisión del equipo.
+Se completó el alcance local de las fases **0, 1, 2, 4, 5, 6 y 7**. La fase **3** conserva su núcleo operativo y sigue pendiente de decisiones sobre planes y cobros. La limpieza diaria de 7B.5 queda en simulación a la espera de la revisión del equipo.
 
-**Próxima decisión — fase 8.** Priorizar la siguiente función con el gimnasio piloto tras 8E. En paralelo queda revisar la [política de conservación propuesta](limpieza-temporales-7B5.md) antes de autorizar borrados.
+**Fase 8.** El alcance acordado para el piloto incluye 8A, 8B, 8C, 8E, 8F y 8G. La pasarela 8D permanece en pausa. Antes del despliegue, validar el costo inicial del inventario, el navegador de marcación y la [política de conservación propuesta](limpieza-temporales-7B5.md).
 
 Este informe sigue la numeración del plan de producto. El [plan técnico de entregas](plan-fitnesscat-fases.md) contiene las rutas de la API, los casos de prueba y el historial por entrega.
 
@@ -16,11 +18,11 @@ Este informe sigue la numeración del plan de producto. El [plan técnico de ent
 | 1 · Ventas, pagos y caja | Completa con pagos mixtos desde 8A | Venta, descuento de existencias, pago, movimientos y cierre de turno. | Mantener coherentes ventas, efectivo y existencias al repetir una solicitud. |
 | 2 · Personal y permisos | Completa | Roles combinados, permisos por sede y área, protección del propietario y vinculación por invitación desde 6C. | Evitar que el acceso a una sede u organización se extienda a otra. |
 | 3 · SaaS y licencias | Parcial | Contratos del software, vigencia, gracia, suspensión, licencias locales, cuotas y cambios al renovar. | Evitar cobros duplicados y preservar datos al dar de baja. |
-| 4 · Membresías y acceso | Parcial | Renovación anticipada, pausas, horarios, aforo y control de sesiones de socios. | Resolver fechas y saldos cuando se superponen contratos o pausas. |
+| 4 · Membresías y acceso | Completada en entorno aislado | Renovación anticipada o vencida, tolerancia, matrícula, abonos, pausas, horarios, aforo y sesiones. | Validar la configuración de cada gimnasio antes del despliegue. |
 | 5 · Auditoría de caja | Completa con dos responsables | Arqueo ciego, motivo de diferencia, aprobación independiente y bitácora. | Mantener el control en gimnasios atendidos por una sola persona. |
 | 6 · Cuentas | Completa en local | Alta verificada, invitaciones, bajas, recuperación y revocación de sesiones. | Garantizar un único uso por enlace y comprobar la entrega fuera del entorno local. |
 | 7 · Automatizaciones | Validada en Local y Nube simulada | Colas, contratos SaaS, membresías, avisos de socios, alertas de caja y limpieza. | Mantener operativos el programador y el trabajador. Acordar envíos y retención para el piloto. |
-| 8 · Piloto | 8A a 8C y 8E implementadas | Dividir cobros, devolver por medio, conciliar el turno y emitir tickets de venta. Configurar cuotas y cambiar de plan al renovar. Gestionar pases, promociones y abonos de socios. | Priorizar las demás funciones con el gimnasio. |
+| 8 · Piloto | 8A a 8C y 8E a 8G implementadas | Pagos mixtos, devoluciones, tickets, cuotas, pases, promociones, abonos, compras, margen y asistencia del personal. | 8D en pausa por decisión del equipo. |
 
 ### Fase 6 por entrega
 
@@ -42,6 +44,19 @@ Este informe sigue la numeración del plan de producto. El [plan técnico de ent
 
 Las pruebas usaron correo en memoria. Quedan por validar SMTP real, apertura en el dispositivo del destinatario y operación en un servidor de Nube real. Los resultados anteriores corresponden al corte indicado.
 
+## Cierre de fase 4 tras la entrega 8E
+
+Se verificaron las 22 migraciones originales tanto al actualizar como al instalar desde cero. La migración 23 se aplicó, revirtió y reaplicó en PostgreSQL aislado, en Local y Nube simulada. La versión inicial pasó 211 pruebas PHP y 3 776 aserciones por modalidad. La versión final pasó 220 pruebas y 3 920 aserciones por modalidad, además de 19 pruebas JavaScript y la compilación con Vite.
+
+La configuración inicial renueva desde el regreso sin matrícula. Para nuevas membresías de pago se exige el 50 % para entrar y el total al cumplirse siete días. Las anteriores conservan su condición original. Consultar [las reglas por gimnasio](plan-fitnesscat-fases.md#reglas-de-membresías). La revisión visual del piloto y el despliegue siguen separados de la validación en laboratorio.
+
+## Validación adicional de cuentas y automatizaciones
+
+Con las 24 migraciones aplicadas, pasaron 225 pruebas PHP y 3 980 aserciones por modalidad, además de 19 pruebas JavaScript, Vite y Pint. Se ensayó la reversión y reaplicación de la migración de supervisión.
+
+- **Fase 6.** Un receptor SMTP aislado recibió las verificaciones de propietario, las invitaciones y los enlaces de recuperación. Se comprobó su uso en la aplicación. El diagnóstico de configuración está disponible con `php artisan correo:diagnostico`. Queda validar el buzón y el dispositivo del piloto. Cuando falte internet se podrá utilizar un servidor de correo interno accesible o esperar a recuperar la conexión para reenviar el enlace.
+- **Fase 7.** Un aviso de socio se entregó por SMTP al receptor de prueba sin duplicarlo al reintentar. En dos ciclos operativos con avisos y limpieza en simulación se completaron cuatro tareas en Local y cinco en Nube simulada. Los trabajadores finalizaron con la cola vacía. `php artisan tareas:salud` permite detectar señales ausentes, atrasos y fallos. Falta instalar la supervisión permanente en el servidor del piloto y aprobar las reglas de envío y conservación.
+
 ## Trabajo pendiente y criterios de cierre
 
 Las dificultades son estimaciones de complejidad técnica y de negocio. El orden es una propuesta de trabajo y cada entrega se puede validar por separado.
@@ -51,9 +66,8 @@ Las dificultades son estimaciones de complejidad técnica y de negocio. El orden
 | Fase y dificultad | Decisión y plan | Criterio de cierre |
 |---|---|---|
 | 3 · Alta | Acordar cobro recurrente, exportación y baja del cliente. | Probar reintentos y bajas en dos organizaciones. Preservar datos, aislar organizaciones y registrar un único cobro. |
-| 4 · Alta | Acordar desde cuándo se renueva una membresía vencida, tolerancia y matrícula. | Verificar el último día, el día posterior y el siguiente ingreso tras renovar, pausar o cambiar de plan. Comprobar fechas, saldo y sesiones restantes. |
 | 5 · Media | Decidir quién revisa diferencias si trabaja una sola persona. Conservar la regla actual de aprobación independiente hasta acordarlo. | Probar el caso de un único responsable y el de dos. Conservar conteo, motivo, identidad y fecha de revisión. |
-| 6 · Media | Configurar una URL accesible y un buzón autorizado para el piloto. Definir cómo verificar la identidad si el equipo local no tiene conexión. | Abrir invitación, recuperación y alta desde correo real. Verificar reenvío, caducidad, enlace sustituido y recuperación ante fallo de entrega. |
+| 6 · Media | Configurar una URL accesible y un buzón autorizado para el piloto. Comprobar la disponibilidad del correo interno o el reenvío tras recuperar la conexión. | Abrir invitación, recuperación y alta desde correo real. Verificar reenvío, caducidad, enlace sustituido y recuperación ante fallo de entrega. |
 
 ### Fase 7 · Automatizaciones
 
@@ -105,9 +119,9 @@ Elegir una función por entrega según frecuencia de uso, coste y dependencia de
 | 8B · Tickets, series y correlativos, completada en local | Media | Se comprobaron numeración concurrente por punto de venta, copias, anulaciones y devoluciones. Falta probar el ancho, los márgenes y el corte con la impresora del piloto. |
 | [8C · Cuotas y cambios de plan](plan-fitnesscat-fases.md#operación-de-8c), completada en local | Alta | Cuotas sin tope hasta que la central las configure. Cambios al renovar sin prorrateo. Se verificó que una reducción conserva los recursos existentes. |
 | [8D · Pasarela de cobros](plan-pasarela-saas-8D.md), en pausa | Alta | Seleccionar proveedor y probar en su entorno de pruebas confirmaciones auténticas, repetidas y fuera de orden. |
-| [8E · Membresías de socios](plan-fitnesscat-fases.md#operación-de-8e), completada en local | Alta | Pases de tres días y tres entradas cada seis meses, descuentos por plan y primer abono obligatorio. Se comprobaron devoluciones y cambios al renovar con saldos y sesiones separados. |
-| Compras, costes y margen | Media a alta | Definir el método de coste y conciliar compras, devoluciones, mermas y consumo interno con existencias. |
-| Asistencia laboral y dispositivos | Alta | Separar la jornada del trabajador del aforo de socios. Validar lectores o molinetes con el equipo disponible. |
+| [8E · Membresías de socios](plan-fitnesscat-fases.md#operación-de-8e), completada en local | Alta | Pases de tres días y tres entradas cada seis meses, descuentos por plan y mínimo de pago configurable. Se comprobaron devoluciones y cambios al renovar con saldos y sesiones separados. |
+| [8F · Compras y margen](plan-fitnesscat-fases.md#operación-de-8f), implementada | Media a alta | Proveedores opcionales, promedio ponderado por almacén, costo histórico al vender y salidas sin venta. |
+| [8G · Asistencia laboral](plan-fitnesscat-fases.md#operación-de-8g), implementada | Alta | Cuenta personal y terminal autorizada por sede. Jornadas, incidencias y resumen mensual separados del aforo. Los dispositivos biométricos quedan fuera de esta entrega. |
 
 ## Cómo retomar el desarrollo
 

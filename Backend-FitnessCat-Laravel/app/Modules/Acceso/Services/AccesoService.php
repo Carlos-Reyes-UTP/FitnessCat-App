@@ -107,8 +107,7 @@ class AccesoService
                 $abierta !== null => 'El socio ya tiene una entrada abierta',
                 $m->hora_inicio !== null && ($hora < $m->hora_inicio || $hora >= $m->hora_fin) => 'Fuera del horario del plan',
                 $m->sesiones !== null && RegistroAcceso::where('organizacion_id', $org)->where('membresia_id', $m->id)->where('resultado', 'permitido')->count() >= $m->sesiones => 'Sin sesiones disponibles',
-                $m->precio_centimos > 0 && $m->saldo_centimos >= $m->precio_centimos => 'Falta el primer abono de la membresía',
-                default => null,
+                default => $m->impedimentoPago($dia),
             };
 
             return RegistroAcceso::create([

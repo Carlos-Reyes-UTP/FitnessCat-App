@@ -1,20 +1,22 @@
 # FitnessCat · Plan de entregas locales
 
-Revisión del 18 de diciembre de 2026 sobre la base local 70edde2 y los cambios de las fases 8A a 8C y 8E. La numeración sigue el informe del 17 de diciembre. Algunos nombres de pruebas, como WebFase6Test, corresponden a una planificación anterior.
+[Guía para el equipo y sus agentes](README.md) · Cambios desde `d7cff19`, migraciones, pruebas y pendientes del piloto.
+
+Revisión del 18 de diciembre de 2026 sobre la base local d7cff19 y los cambios en aaroncito-rama. La numeración sigue el informe del 17 de diciembre. Algunos nombres de pruebas, como WebFase6Test, corresponden a una planificación anterior.
 
 ## Estado comprobado
 
 | Fase | Evidencia del repositorio | Trabajo pendiente |
 | --- | --- | --- |
-| 0 · Entorno | 22 migraciones aplicadas en PostgreSQL local y de prueba | Mantener el aislamiento en cada ejecución. phpunit.xml por sí solo no cambia la base. |
+| 0 · Entorno | 22 migraciones originales verificadas y migración 23 ensayada en PostgreSQL aislado | Mantener el aislamiento en cada ejecución. phpunit.xml por sí solo no cambia la base. |
 | 1 · Ventas y caja | VentaService, PagoService, TurnoCajaService y ConsistenciaCajaTest | Desde 8A se admiten cobros simples o mixtos y devoluciones parciales. |
 | 2 · Equipo | Roles combinados, alcance, protección del propietario y consentimiento por invitación desde 6C | Mantener la revalidación de permisos y alcance al aceptar. |
 | 3 · SaaS | Contratos, vigencia, gracia, suspensión, licencias, cuotas y cambios al renovar | Acordar cobro recurrente, exportación y salida del cliente. |
-| 4 · Socios | MembresiasAccesoTest cubre renovaciones anticipadas, pausas, aforo, horarios y sesiones | 8E incorpora pases, promociones, abonos y cambios. Falta acordar tolerancia y matrícula. |
+| 4 · Socios | Renovaciones, pausas, aforo, sesiones, matrícula y reglas de pago por gimnasio | Comprobar los valores elegidos con el piloto antes de desplegar. |
 | 5 · Auditoría | Cierre, aprobación independiente y bitácora comprobados con dos usuarios de prueba | Resolver la política para un único responsable. |
 | 6 · Cuentas | Bajas, invitaciones, vinculación, recuperación, revocación de sesiones y verificación del propietario implementadas | Validar entrega SMTP y apertura de enlaces desde el correo real del piloto. |
 | 7 · Automatizaciones | Validación integral superada en ambas modalidades | Validar operación en servidor y SMTP, decidir el canal comercial y aprobar retención. Mantener avisos y limpieza en simulación. |
-| 8 · Extensiones | 8A a 8C y 8E implementadas en local | Priorizar cada opción antes de desarrollarla. |
+| 8 · Extensiones | 8A a 8C y 8E a 8G implementadas | La pasarela 8D queda en pausa. |
 
 La referencia v4 describe el modelo inicial. Para las pruebas se utilizó el SQL del repositorio en una base nueva. El SQL del paquete de práctica y sus datos quedan separados. Se mantiene el alcance de inventario sin lotes ni transferencias.
 
@@ -31,7 +33,7 @@ Cada fila es una entrega revisable. La complejidad es relativa y depende de las 
 | 6E · Propietario, implementada | Media | Verificar el correo y confirmar la contraseña elegida antes de crear el gimnasio. La fecha de confirmación en Lima es el día 1. Las escrituras por prueba se cierran al empezar el día 15. |
 | 5 · Recorrido de caja validado en local | Baja | Dos sesiones independientes. Abrir con S/ 100, vender S/ 5 en efectivo y S/ 4 por Yape, ingresar S/ 20 y retirar S/ 13 entre retiro y gasto. Esperar S/ 112, declarar S/ 110 y comprobar motivo, aprobación ajena única y bitácora. |
 | 3 · Cierre comercial | Alta | Probar cobro recurrente, reintentos, exportación y baja en dos organizaciones. |
-| 4 · Cierre operativo | Alta | Revisar tolerancia, fecha de renovación vencida y matrícula. Se probaron primer abono, cambio de plan, saldo y siguiente ingreso. |
+| 4 · Cierre operativo | Implementado | Las condiciones se fijan al contratar. Ver [reglas de membresías](#reglas-de-membresías). |
 | 7A · Ejecución periódica, completada | Media | Se comprobó la recuperación de días omitidos, la concurrencia y la consulta de resultados por organización. |
 | 7B.1 · Suscripciones SaaS, completada | Alta | Revisar los contratos de Nube y las renovaciones sin duplicar periodos ni modificar suspensiones manuales. |
 | 7B.2 · Membresías, completada | Alta | Actualizar la vigencia y el retorno tras una pausa sin alterar fechas pactadas, pagos, sesiones o renovaciones. |
@@ -43,6 +45,8 @@ Cada fila es una entrega revisable. La complejidad es relativa y depende de las 
 | 8C · Cuotas y cambios de plan, implementada | Alta | Se verificaron aumentos y reducciones al renovar, sin prorrateo y sin eliminar recursos. |
 | [8D · Pasarela](plan-pasarela-saas-8D.md), en pausa | Alta | Seleccionar proveedor antes de retomar. |
 | 8E · Membresías de socios, implementada | Alta | Tres entradas durante tres días, promociones por plan, abonos y cambios al renovar. |
+| 8F · Compras y margen, implementada | Media a alta | Validar los costos de apertura con el encargado de almacén. |
+| 8G · Asistencia laboral, implementada | Alta | Autorizar el navegador de cada sede y programar horarios. |
 
 ## Decisiones previas a la próxima entrega
 
@@ -52,6 +56,16 @@ Cada fila es una entrega revisable. La complejidad es relativa y depende de las 
 - El alta directa queda limitada a cuentas nuevas sin invitaciones no canceladas en ese gimnasio. Para cuentas existentes se requiere invitación. Si ya existe una ficha desactivada en el gimnasio, se conserva la reactivación administrativa. Después de un rechazo se puede emitir una invitación nueva.
 - Las sesiones web guardan la versión de acceso del usuario. Tras recuperar la contraseña o perder el último vínculo activo, las sesiones anteriores se rechazan en su siguiente petición aunque se haya reactivado la cuenta. También se invalidan los tokens de Sanctum y la opción de recordar la sesión.
 - Desde el inicio de sesión, «¿Olvidaste tu contraseña?» solicita un correo. El enlace dura 60 minutos y puede sustituirse tras 60 segundos. La API admite POST en `/api/auth/recuperar-contrasena` con `correo` y en `/api/auth/restablecer-contrasena` con `token`, `contrasena_nueva` y `contrasena_nueva_confirmation`. Los límites de solicitud son tres por correo y diez por IP al minuto. El restablecimiento permite diez intentos por IP al minuto.
+
+## Diagnóstico y entrega de enlaces de cuenta
+
+Antes del piloto, ejecutar `php artisan correo:diagnostico`. El comando revisa la URL de los enlaces, el remitente y la configuración del transporte sin conectar al proveedor ni enviar mensajes. Una salida de 1 señala una configuración por revisar. Una salida de 0 no acredita que el destinatario reciba el mensaje.
+
+- Configurar `APP_URL` con la dirección HTTPS que pueda abrir el destinatario. Un enlace a localhost apunta al dispositivo que lo abre.
+- Usar un transporte directo. Para SMTP configurar el host, puerto, remitente y credenciales del proveedor cuando corresponda. `MAIL_TIMEOUT` limita la espera por operación del transporte SMTP a 10 segundos por defecto. Las credenciales se mantienen fuera del repositorio.
+- Los enlaces no se entregan a transportes de registro, rotación ni respaldo. El transporte en memoria para enlaces solo se permite en pruebas. Si falla la entrega, el enlace se invalida. En recuperación se mantiene la respuesta genérica. Para invitaciones y altas se puede solicitar un reenvío.
+- En una instalación sin internet se puede usar SMTP interno si el destinatario dispone de buzón en esa red y acceso a la aplicación. Si tampoco hay correo interno, recuperar la conexión y solicitar otro enlace. El personal no puede omitir la verificación ni leer el token en la bitácora.
+- `OperacionCorreoTest` y `AvisosSociosTest` usan un receptor SMTP de un solo mensaje en la interfaz de bucle local. Las pruebas verifican los enlaces y su consumo sin contactar a buzones externos. Queda probar el proveedor autorizado, el certificado y la apertura desde el dispositivo del piloto.
 
 ## Activación del propietario
 
@@ -98,6 +112,15 @@ php -d extension=sodium vendor/bin/phpunit
 1. Confirmar con el gimnasio si las referencias digitales deben ser obligatorias por medio. Priorizar la próxima entrega del piloto.
 2. Para el piloto, verificar reinicio y supervisión de los dos procesos en el servidor, entrega SMTP autorizada y umbrales de socios y caja. Definir si se requiere correo comercial al propietario.
 3. Conservar la simulación de limpieza hasta revisar los conteos y aprobar la [política de retención](limpieza-temporales-7B5.md). Las decisiones comerciales y operativas de fases anteriores figuran en el [estado de fases](estado-fitnesscat-fases-0-a-8.md#cierres-de-las-fases-anteriores).
+
+## Supervisión de automatizaciones
+
+Aplicar la migración 24 antes de reiniciar el programador y los trabajadores. La tabla `estado_automatizaciones` guarda la última señal del programador y del trabajador de la cola `automatizaciones` de PostgreSQL. Son señales de la instalación compartida y no contienen datos de socios.
+
+1. Iniciar los procesos descritos en 7A. El programador registra su señal después de ejecutar correctamente la programación de tareas. El trabajador la registra al consultar la cola. Usar `queue:work database --queue=automatizaciones` para la operación continua.
+2. Ejecutar `php artisan tareas:salud` desde el supervisor externo cada minuto. El código de salida 1 indica que falta alguna señal en los últimos tres minutos o hay incidencias. Una señal reciente puede permanecer visible hasta tres minutos tras una parada.
+3. Revisar trabajos disponibles desde hace diez minutos, ejecuciones fallidas, avisos fallidos y avisos en envío sin actualizar durante diez minutos. Consultar `php artisan tareas:estado --pendientes` y `php artisan queue:failed`. Antes de repetir un aviso de entrega incierta, comprobar la aceptación del proveedor para evitar duplicados.
+4. El diagnóstico informa los modos de avisos y limpieza sin modificarlos. La retención y los envíos a clientes requieren una decisión del equipo. El diagnóstico no instala procesos ni los reinicia.
 
 ## Operación de 7A
 
@@ -173,6 +196,38 @@ El responsable con permiso de caja ve su turno. Los supervisores con `ingresos.v
 
 El programador revisa una vez al día en Lima los registros temporales de toda la base. Consultar candidatos con `php artisan temporales:limpiar` e historial con `php artisan temporales:estado`. El [acuerdo pendiente de conservación](limpieza-temporales-7B5.md) detalla las excepciones, los plazos propuestos y la activación futura.
 
+## Operación de 8F
+
+En **Catálogo e inventario → Compras y margen**, elegir sede y mes. El plan debe habilitar `inventario`. El permiso `inventario.ingresar` con alcance sobre la sede permite administrar proveedores y registrar compras. El permiso `ingresos.ver` de sede permite consultar el margen. Ambos perfiles pueden consultar costos e historial.
+
+1. Opcionalmente, registrar el proveedor. Desactivarlo impide nuevas compras con ese proveedor y conserva sus operaciones anteriores.
+2. Seleccionar el almacén y agregar productos con cantidad y costo unitario en soles. Si hay unidades sin valorar, indicar su costo anterior. Las compras se registran con la fecha actual, incluso al consultar un mes pasado.
+3. Registrar una sola vez. La transacción valida todo el detalle, actualiza existencias y deja movimientos y auditoría. La compra registra inventario y costo. Los pagos a proveedores y los egresos de caja se gestionan por separado.
+4. Usar **Registrar movimiento** para consumo interno, cortesía, vencimiento, daño, pérdida, merma o ajuste. Los ingresos manuales conservan el promedio existente. Para incorporar un costo distinto usar una compra. Se mantiene el inventario simple sin lotes ni transferencias.
+
+**Ejemplo.** Diez aguas a S/ 1,00 y cinco a S/ 1,30 dan un costo promedio de S/ 1,10 por unidad en ese almacén. Dos unidades vendidas a S/ 2,50 generan S/ 2,80 de ganancia bruta y un margen de 56 %. Las compras posteriores conservan el costo grabado en la venta. Una anulación repone stock al costo original y excluye la venta del informe.
+
+El informe agrupa por producto y mes de venta en Lima. Incluye las ventas pendientes de cobro y distribuye los reembolsos monetarios entre las líneas según su importe. Un reembolso por sí solo no repone unidades. Si falta algún costo histórico se omite la ganancia y el margen de ese producto. El margen no incluye gastos operativos ni pérdidas ajenas a la venta.
+
+**API.** GET y POST `/api/compras`, POST `/api/proveedores` y PUT `/api/proveedores/{id}`. Para comprar enviar `sede_id`, `almacen_id`, `clave_solicitud` única e `items` con `producto_id`, `cantidad` y `costo_unitario_centimos`. Usar `costo_inicial_centimos` solo para stock previo sin costo. Se admiten `proveedor_id` y `referencia`.
+
+## Operación de 8G
+
+En **Operación → Asistencia del personal**, seleccionar la sede. Cada trabajador consulta sus jornadas y marca con su propia sesión. El permiso `personal.gestionar` de sede permite administrar la terminal, programar, revisar incidencias y ver el resumen del equipo.
+
+1. El responsable autoriza el navegador de la sede. La cookie dura 30 días. Reemplazar o revocar la terminal invalida la anterior. Es un control por navegador, independiente de lectores y biometría.
+2. Programar hasta 31 días por vez, con una jornada por trabajador y fecha de inicio. Si el fin es anterior al inicio, termina al día siguiente. Se impiden superposiciones entre sedes. Para corregir un horario futuro sin entrada, cancelar esa jornada y crear otra.
+3. Iniciar sesión con la cuenta personal, marcar y cerrar sesión en la terminal compartida. Se permite entrar desde una hora antes y hasta antes del fin. Para salir hay hasta seis horas después del fin. El sistema usa la hora del servidor, muestra la hora de Lima y mantiene el aforo de socios separado.
+4. Consultar el mes de inicio del turno para revisar tardanzas, horas, salidas anticipadas y ausencias. El aviso de jornadas sin salida se calcula al consultar el mes. El responsable puede justificar una ausencia o registrar una salida olvidada con la hora real y el motivo. El historial de auditoría identifica al responsable. Las horas trabajadas solo suman jornadas cerradas.
+
+**API.** GET `/api/asistencia` admite `sede_id` y `mes` con formato AAAA-MM. Bajo el mismo prefijo, POST y DELETE `/terminal` autorizan o revocan la terminal. Guardar el token devuelto de forma segura y enviarlo en `X-Terminal` al marcar. POST `/horarios` recibe sede, trabajador, desde, hasta, inicio, fin y opcionalmente `dias` del lunes 1 al domingo 7. DELETE `/horarios/{id}` cancela una jornada futura. POST `/marcar` recibe `sede_id` y `tipo` (entrada o salida). POST `/{id}/justificar` recibe `motivo` y, para una salida olvidada, `salida` en formato AAAA-MM-DDTHH:mm.
+
+## Verificación de 8F y 8G
+
+En PostgreSQL aislado pasaron 233 pruebas PHP con 4 131 aserciones por modalidad (Local y Nube simulada), incluidas las ocho de `ComprasAsistenciaTest`. También pasaron las 19 de JavaScript, Vite y Pint sobre los archivos de esta entrega. Pint global señaló diferencias en 21 archivos ajenos al alcance. La validación web cubrió respuestas y formularios con Laravel. Queda probar la interacción en el navegador y el equipo del piloto.
+
+Las migraciones 25 y 26 requieren PostgreSQL. Se ensayaron aplicación, reversión y reaplicación en dos bases aisladas. Aplicarlas con respaldo previo en los entornos de trabajo antes de usar las pantallas. La reversión elimina los datos de las tablas nuevas y los costos, y reclasifica las compras y las salidas nuevas como ingresos y mermas. Usar una copia desechable para ensayar la reversión.
+
 ## Operación de 8A
 
 En **POS** o **Pagos → Registrar cobro**, activar **Dividir pago**. Elegir medios diferentes e indicar cada importe en soles con hasta dos decimales. La web admite efectivo, Yape, Plin, tarjeta y transferencia. La referencia es opcional. La aplicación registra operaciones manuales y no transfiere dinero ni comprueba números de operación con un proveedor.
@@ -235,17 +290,35 @@ En **Membresías → Promociones por plan**, el personal con permiso de precios 
 
 ### Abonos y acceso
 
-En **Pagos → Registrar cobro**, elegir el turno y la membresía. Escribir el abono en soles o dejar el campo vacío para cancelar el saldo. Se puede repartir el abono entre medios. El saldo es el precio acordado menos los pagos más sus devoluciones. El gimnasio debe verificar los pagos históricos de membresías activas antes del piloto, pues se exige un importe neto positivo para ingresar a cualquier membresía con coste. Un reembolso total vuelve a bloquear el siguiente ingreso. Los pases y las membresías gratuitas están exentos.
+En **Pagos → Registrar cobro**, elegir el turno y la membresía. Escribir el abono en soles o dejar el campo vacío para cancelar el saldo. Se puede repartir el abono entre medios. El saldo es el precio acordado menos los pagos más sus devoluciones. El gimnasio debe verificar los pagos históricos de membresías activas antes del piloto, pues los contratos anteriores a la migración 23 mantienen el requisito de un pago neto positivo. Las nuevas altas aplican el mínimo y el vencimiento pactados. Un reembolso total vuelve a bloquear el siguiente ingreso. Los pases y las membresías gratuitas están exentos.
 
 ### Cambiar de membresía
 
-En el detalle de la membresía vigente, elegir **Cambiar plan al renovar**. El cambio comienza al terminar el último período contratado. Si ya venció, el nuevo plan comienza hoy. También se puede elegir otra tarifa en el alta normal y aplicar allí una promoción. La nueva membresía mantiene su propio saldo y sus sesiones. No hay prorrateo ni transferencia de deuda o sesiones. Para retirar una renovación programada se utiliza la cancelación de esa membresía y se tramita por separado cualquier devolución.
+En el detalle de la membresía vigente, elegir **Cambiar plan al renovar**. El cambio comienza al terminar el último período contratado. Si ya venció, el nuevo plan comienza hoy salvo que la tolerancia configurada conserve la continuidad. También se puede elegir otra tarifa en el alta normal y aplicar allí una promoción. La nueva membresía mantiene su propio saldo y sus sesiones. No hay prorrateo ni transferencia de deuda o sesiones. Para retirar una renovación programada se utiliza la cancelación de esa membresía y se tramita por separado cualquier devolución.
 
 ### API de 8E
 
 - `GET /api/promociones`, `POST /api/promociones` y `DELETE /api/promociones/{id}` permiten consultar, crear y retirar promociones. La creación recibe `plan_id`, `nombre`, `desde`, `hasta`, `tipo` (porcentaje o fijo) y `valor`.
 - En `POST /api/membresias`, añadir `es_prueba=true` y `documento_prueba` para un pase. En un contrato de pago se admite `promocion_id`. Para cambiar de plan, enviar el nuevo `plan_id` y `cambio_desde_id` con la última membresía. Omitir la fecha para calcular el inicio.
 - En `POST /api/pagos`, enviar `abono=true`, `importe_centimos`, `membresia_id`, sede, turno y método o desglose de pagos. Sin el indicador se exige el saldo completo. Reutilizar la misma `clave_solicitud` al reintentar una operación. Consultar `saldo_centimos` en `GET /api/membresias/{id}`.
+
+## Reglas de membresías
+
+La migración 23 añade reglas por organización y conserva en cada membresía el importe de matrícula, el mínimo de acceso y la fecha de bloqueo por saldo. Las membresías anteriores mantienen el criterio del primer abono neto positivo. Un cambio posterior de política solo afecta a las próximas contrataciones.
+
+En **Membresías → Reglas de renovación y acceso**, un trabajador con `precios.cambiar` de alcance global puede consultar y editar las reglas de todas las sedes. Los cambios quedan en la bitácora. La API utiliza `GET` y `PUT /api/membresias/politica`. El formulario expresa la matrícula en soles y la API en céntimos.
+
+| Campo en la API | Valor inicial | Efecto |
+|---|---:|---|
+| `tolerancia_dias` | 0 | Una renovación vencida comienza por defecto al volver. Con tolerancia positiva se conserva la continuidad hasta el límite inclusive, salvo que todo el nuevo periodo ya hubiera pasado. La tolerancia no habilita entradas sin renovar. |
+| `matricula_tras_dias` | null | Días transcurridos desde el fin exclusivo anterior hasta el nuevo inicio. El umbral se incluye y debe superar la tolerancia. |
+| `matricula_centimos` | 0 | La matrícula de reingreso se suma una sola vez después de descuentos. No se aplica al primer contrato ni a los pases de prueba. |
+| `abono_minimo_porcentaje` | 50 | Porcentaje del total con matrícula, redondeado hacia arriba al céntimo. Cero exige algún pago neto positivo en contratos de pago. Cien exige pagar todo. |
+| `plazo_saldo_dias` | 7 | A partir de la fecha de bloqueo se exige el saldo completo. El plazo empieza en la fecha más tardía entre inicio y venta, según el día de Lima. Una pausa no aplaza la deuda. Un valor null desactiva este plazo. |
+
+Ejemplo con las condiciones iniciales. Una membresía de S/ 95,01 vendida e iniciada el 1 de febrero exige S/ 47,51 acumulados para ingresar. Desde el 8 de febrero exige el total si sigue vigente. Se descuentan las devoluciones de los abonos. La restricción afecta al próximo ingreso y permite registrar la salida. El saldo de un contrato anterior permanece separado.
+
+Para verificar el cambio, revisar `PoliticaMembresiasTest`, `PersonalRolesTest` y `ComercialMembresiasTest`. Las pruebas de la primera entrega 8E que siguen a continuación corresponden al estado anterior.
 
 ## Verificación por entrega
 

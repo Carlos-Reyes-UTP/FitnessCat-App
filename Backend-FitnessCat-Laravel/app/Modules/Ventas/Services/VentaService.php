@@ -103,6 +103,7 @@ class VentaService
                     'almacen_id' => $item['almacen_id'],
                     'producto_id' => $item['producto_id'],
                     'nombre_ticket' => $item['nombre_ticket'],
+                    'costo_unitario_centimos' => $existencia->costo_promedio_centimos,
                     'cantidad' => $item['cantidad'],
                     'precio_unitario_centimos' => $item['precio_unitario_centimos'],
                 ]);
@@ -163,7 +164,7 @@ class VentaService
                 if (! $existencia) {
                     throw new OperacionRechazada('No existe el saldo de inventario que se debe restituir.');
                 }
-                $existencia->increment('cantidad', $detalle->cantidad);
+                $existencia->incorporar($detalle->cantidad, $detalle->costo_unitario_centimos);
 
                 MovimientoInventario::create([
                     'organizacion_id' => $organizacionId,

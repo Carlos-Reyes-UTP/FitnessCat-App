@@ -289,6 +289,9 @@ class InvitacionesTest extends TestCase
         $this->postJson(self::API."/$id/reenviar")->assertUnprocessable()->assertJsonValidationErrors('correo');
         $this->assertSame('sin enviar', Invitacion::sole()->estado);
         $this->postJson('/api/invitaciones/consultar', compact('token'))->assertGone();
+        config(['mail.default' => 'alias_registro', 'mail.mailers.alias_registro.transport' => 'log']);
+        $this->postJson(self::API."/$id/reenviar")->assertUnprocessable()->assertJsonValidationErrors('correo');
+        $this->assertNull(Invitacion::sole()->huella);
         config(['mail.default' => 'array']);
         $this->postJson(self::API."/$id/reenviar")->assertOk();
         $this->postJson('/api/invitaciones/consultar', ['token' => $this->token()])->assertOk();

@@ -157,6 +157,15 @@ class PersonalRolesTest extends TestCase
         $this->assertTrue($ana->refresh()->tienePermiso('caja.operar'));
     }
 
+    public function test_administrador_de_sede_no_modifica_la_politica_global(): void
+    {
+        $ana = $this->alta([$this->rol('Administrador')]);
+        $this->actingAs($ana->usuario);
+        $this->putJson('/api/membresias/politica', [])->assertForbidden();
+        $this->getJson('/api/membresias/politica')->assertForbidden();
+        $this->get('/membresias')->assertOk()->assertDontSee('Guardar reglas');
+    }
+
     public function test_entrenador_no_ve_importes_del_dashboard(): void
     {
         $ana = $this->alta([$this->rol('Entrenador')]);

@@ -3,6 +3,7 @@
 namespace App\Modules\Socios\Jobs;
 
 use App\Modules\Socios\Services\AvisosSociosService;
+use App\Support\CorreoOperativo;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class EnviarAvisoSocio implements ShouldQueue
         try {
             $mailer = $envio['simulacion'] ? 'array' : config('mail.default');
             $transporte = config('mail.mailers.'.$mailer.'.transport');
-            if ($envio['simulacion'] ? $transporte !== 'array' : in_array($transporte, ['array', 'log', 'failover'], true)) {
+            if ($envio['simulacion'] ? $transporte !== 'array' : ! CorreoOperativo::transporteReal()) {
                 throw new RuntimeException('Transporte de avisos incompatible.');
             }
             $correo = Mail::mailer($mailer);

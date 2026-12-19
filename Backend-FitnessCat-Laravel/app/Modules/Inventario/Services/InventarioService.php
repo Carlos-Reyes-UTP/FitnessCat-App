@@ -152,8 +152,8 @@ class InventarioService
             throw new InvalidArgumentException('La variación para apertura o ingreso debe ser positiva.');
         }
 
-        if ($tipo === 'merma' && $variacion >= 0) {
-            throw new InvalidArgumentException('La variación para merma debe ser negativa.');
+        if (in_array($tipo, MovimientoInventario::SALIDAS, true) && $variacion >= 0) {
+            throw new InvalidArgumentException('La variación de una salida debe ser negativa.');
         }
 
         $nota = isset($data['nota']) && trim((string) $data['nota']) !== ''

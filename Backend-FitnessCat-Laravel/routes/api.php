@@ -20,8 +20,11 @@ use App\Http\Controllers\Api\SocioController;
 use App\Http\Controllers\Api\SuscripcionController;
 use App\Http\Controllers\Api\TurnoCajaController;
 use App\Http\Controllers\Api\VentaController;
+use App\Http\Controllers\AsistenciaController;
+use App\Http\Controllers\CompraController;
 use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\OperacionesCajaController;
+use App\Http\Controllers\PoliticaMembresiasController;
 use App\Http\Controllers\PromocionController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\Web\RegistroOrganizacionWebController;
@@ -53,6 +56,21 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(function () {
+    Route::middleware('funcion:inventario')->controller(CompraController::class)->group(function () {
+        Route::get('/compras', 'index');
+        Route::post('/compras', 'store');
+        Route::post('/proveedores', 'proveedor');
+        Route::put('/proveedores/{id}', 'proveedor')->whereNumber('id');
+    });
+    Route::controller(AsistenciaController::class)->prefix('asistencia')->group(function () {
+        Route::get('/', 'index');
+        Route::match(['post', 'delete'], '/terminal', 'terminal');
+        Route::post('/horarios', 'horarios');
+        Route::post('/marcar', 'marcar');
+        Route::post('/{id}/justificar', 'justificar')->whereNumber('id');
+        Route::delete('/horarios/{id}', 'cancelar')->whereNumber('id');
+    });
+
     // Organización, Sedes, Áreas, Almacenes y Puntos de Venta
     Route::get('/organizacion', [OrganizacionController::class, 'show']);
     Route::put('/organizacion', [OrganizacionController::class, 'update'])
@@ -129,6 +147,10 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
         ->middleware(['permiso:socios.registrar,socios.asignados', 'funcion:socios']);
 
     // Planes y Membresías
+    Route::middleware(['funcion:membresias', 'permiso:precios.cambiar'])->group(function () {
+        Route::get('/membresias/politica', [PoliticaMembresiasController::class, 'show']);
+        Route::put('/membresias/politica', [PoliticaMembresiasController::class, 'update']);
+    });
     Route::middleware('funcion:membresias')->controller(PromocionController::class)->group(function () {
         Route::get('/promociones', 'index');
         Route::post('/promociones', 'store')->middleware('permiso:precios.cambiar');
