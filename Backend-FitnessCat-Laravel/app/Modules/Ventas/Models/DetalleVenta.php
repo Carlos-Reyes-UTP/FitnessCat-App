@@ -13,6 +13,8 @@ class DetalleVenta extends Model
 
     public $timestamps = false;
 
+    protected $hidden = ['costo_unitario_centimos'];
+
     protected $fillable = [
         'organizacion_id',
         'sede_id',
@@ -21,6 +23,7 @@ class DetalleVenta extends Model
         'almacen_id',
         'producto_id',
         'nombre_ticket',
+        'costo_unitario_centimos',
         'cantidad',
         'precio_unitario_centimos',
     ];

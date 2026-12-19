@@ -202,7 +202,12 @@
                     <x-ui.select id="rapido-tipo" name="tipo" label="Tipo de movimiento" x-model="tipo" required>
                         <option value="ingreso">Ingreso de mercadería (+)</option>
                         <option value="apertura">Apertura de inventario (+)</option>
-                        <option value="merma">Merma / pérdida (−)</option>
+                        <option value="merma">Merma (−)</option>
+                        <option value="consumo">Consumo interno (−)</option>
+                        <option value="cortesia">Cortesía (−)</option>
+                        <option value="vencimiento">Vencimiento (−)</option>
+                        <option value="dano">Daño (−)</option>
+                        <option value="perdida">Pérdida (−)</option>
                         <option value="ajuste">Ajuste de inventario (+/−)</option>
                     </x-ui.select>
 

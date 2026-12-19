@@ -15,6 +15,7 @@
 
 @section('contenido')
     @include('partials.subnav-socios')
+    @include('membresias.politica')
     @include('membresias.promociones')
 
     {{-- Filtros por vigencia --}}
@@ -133,8 +134,19 @@
                                 <p class="text-caption">Promoción #{{ $m->promocion_id }} · Ahorro {{ \App\Support\Dinero::formato($m->descuento_centimos) }}</p>
                             @endif
                             <p class="text-caption">Saldo pendiente · {{ \App\Support\Dinero::formato($m->saldo_centimos) }}</p>
-                            @if ($m->saldo_centimos > 0 && $m->saldo_centimos === $m->precio_centimos)
-                                <p class="text-caption font-body-bold">Se requiere el primer abono para ingresar.</p>
+                            @if ($m->matricula_centimos > 0)
+                                <p class="text-caption">Matrícula incluida · {{ \App\Support\Dinero::formato($m->matricula_centimos) }}</p>
+                            @endif
+                            @if ($m->saldo_centimos > 0)
+                                @if ($m->abono_minimo_centimos > 1)
+                                    <p class="text-caption">Abono mínimo acumulado · {{ \App\Support\Dinero::formato($m->abono_minimo_centimos) }}</p>
+                                @endif
+                                @if ($m->bloqueo_saldo_desde)
+                                    <p class="text-caption">Pago completo desde {{ \Illuminate\Support\Carbon::parse($m->bloqueo_saldo_desde)->format('d/m/Y') }}</p>
+                                @endif
+                                @if ($motivoPago = $m->impedimentoPago($hoy))
+                                    <p class="text-caption font-body-bold text-error-text">{{ $motivoPago }}</p>
+                                @endif
                             @endif
                             @foreach ($m->pausas as $pausa)
                                 <p class="text-caption">Pausa desde {{ $pausa->fecha_inicio }} · Retorno {{ $pausa->fin_exclusivo }} · {{ $pausa->motivo }}</p>
@@ -238,7 +250,17 @@
                                 <option value="{{ $promo->id }}" :disabled="plan != {{ $promo->plan_id }}" x-show="plan == {{ $promo->plan_id }}">{{ $promo->nombre }} · {{ $promo->tipo === 'fijo' ? \App\Support\Dinero::formato($promo->valor) : $promo->valor.'%' }}</option>
                             @endforeach
                         </x-ui.select>
-                        <p class="text-caption">Elige otro plan para cambiar al renovar. Se exige un abono para ingresar con una membresía de pago.</p>
+                        <p class="text-caption">Elige otro plan para cambiar al renovar. Para ingresar se exige {{ $politica->abono_minimo_porcentaje ? 'el '.$politica->abono_minimo_porcentaje.' % del total' : 'un primer abono' }}.
+                            @if ($politica->plazo_saldo_dias)
+                                El saldo vence al cumplir {{ $politica->plazo_saldo_dias }} días desde el inicio o la venta, lo que ocurra después.
+                            @endif
+                            @if ($politica->matricula_centimos)
+                                Se suman {{ \App\Support\Dinero::formato($politica->matricula_centimos) }} de matrícula tras {{ $politica->matricula_tras_dias }} días sin contrato.
+                            @endif
+                            @if ($politica->tolerancia_dias)
+                                Hasta {{ $politica->tolerancia_dias }} días después del vencimiento se conserva la continuidad si quedan días utilizables.
+                            @endif
+                        </p>
                     </div>
                     <x-ui.input name="periodos" label="Periodos" type="number" min="1" max="36" value="1" required />
                     <x-ui.input name="fecha_inicio" label="Inicio (opcional)" type="date" hint="Vacío = acumular días." />

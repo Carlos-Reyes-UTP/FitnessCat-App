@@ -4,13 +4,12 @@ namespace App\Modules\Auth\Services;
 
 use App\Modules\Auth\Mail\RecuperarContrasena;
 use App\Modules\Auth\Models\Usuario;
+use App\Support\CorreoOperativo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
-use Throwable;
 
 class ContrasenaService
 {
@@ -47,13 +46,7 @@ class ContrasenaService
         }
 
         $url = rtrim(config('app.url'), '/').route('password.reset', [], false).'#'.$token;
-        try {
-            $transporte = config('mail.mailers.'.config('mail.default').'.transport');
-            $enviado = ! in_array($transporte, ['log', 'failover'], true)
-                && Mail::to($destino)->send(new RecuperarContrasena($url, config('auth.passwords.users.expire'))) !== null;
-        } catch (Throwable) {
-            $enviado = false;
-        }
+        $enviado = CorreoOperativo::enviarEnlace($destino, new RecuperarContrasena($url, config('auth.passwords.users.expire')));
 
         if (! $enviado) {
             DB::table('password_reset_tokens')->where('token', $huella)->delete();

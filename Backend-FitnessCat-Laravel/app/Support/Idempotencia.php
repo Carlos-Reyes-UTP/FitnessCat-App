@@ -11,6 +11,7 @@ class Idempotencia
 {
     /** @var array<string,string> Operaciones cuyo resultado conserva una clave única por organización. */
     public const RESULTADOS = [
+        'compra' => 'compras',
         'venta' => 'ventas',
         'cobro' => 'pagos',
         'devolucion' => 'devoluciones',

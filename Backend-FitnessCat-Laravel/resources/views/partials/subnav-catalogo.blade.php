@@ -56,4 +56,13 @@
             </a>
         @endfuncion
     @endpermiso
+    @permiso('inventario.ingresar', 'ingresos.ver')
+        @funcion('inventario')
+            <a href="{{ route('compras.index') }}" @class([
+                'rounded-pill px-4 py-2 text-caption font-caption transition',
+                'bg-brand-primary text-on-brand-primary' => request()->routeIs('compras.*'),
+                'bg-surface-lowest text-subtext-color hover:bg-surface-container' => !request()->routeIs('compras.*'),
+            ])>Compras y margen</a>
+        @endfuncion
+    @endpermiso
 </div>

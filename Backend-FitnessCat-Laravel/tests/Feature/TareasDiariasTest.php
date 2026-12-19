@@ -51,6 +51,12 @@ class TareasDiariasTest extends TestCase
         ])->id;
     }
 
+    public function test_estado_acepta_identificadores_enteros_pequenos_y_rechaza_texto(): void
+    {
+        $this->artisan('tareas:estado', ['--organizacion' => 1])->assertSuccessful();
+        $this->artisan('tareas:estado', ['--organizacion' => '1a'])->assertFailed();
+    }
+
     public function test_programa_una_vez_por_organizacion_y_recupera_dias_de_lima(): void
     {
         $a = $this->crearOrganizacion();

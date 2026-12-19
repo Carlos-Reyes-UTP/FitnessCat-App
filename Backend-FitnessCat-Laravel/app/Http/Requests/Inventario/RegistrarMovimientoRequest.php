@@ -36,7 +36,7 @@ class RegistrarMovimientoRequest extends FormRequest
 
             $tipo = (string) $this->input('tipo');
             $variacion = match ($tipo) {
-                'merma' => -$cantidad,
+                'merma','consumo','cortesia','vencimiento','dano','perdida' => -$cantidad,
                 'ajuste' => $this->input('sentido', 'entrada') === 'salida' ? -$cantidad : $cantidad,
                 default => $cantidad,
             };

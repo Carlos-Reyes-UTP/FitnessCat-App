@@ -2,7 +2,9 @@
 
 use App\Modules\Organizacion\Services\TareasDiariasService;
 use App\Modules\Ventas\Services\AlertasCajaService;
+use App\Support\CorreoOperativo;
 use App\Support\LimpiezaTemporales;
+use App\Support\MonitorAutomatizaciones;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,33 @@ Artisan::command('tareas:programar', function (TareasDiariasService $tareas): vo
     $this->info('Ejecuciones encoladas: '.$tareas->programar());
 })->purpose('Encolar el día de Lima y recuperar periodos pendientes por organización');
 
-Schedule::command('tareas:programar')->timezone('America/Lima')->everyMinute();
+Schedule::command('tareas:programar')->timezone('America/Lima')->everyMinute()
+    ->onSuccess(static fn () => MonitorAutomatizaciones::programador());
+
+Artisan::command('correo:diagnostico', function (): int {
+    $problemas = CorreoOperativo::problemas();
+    foreach ($problemas as $problema) {
+        $this->error($problema);
+    }
+    $this->line('Solo se revisó la configuración. La entrega al buzón requiere una prueba autorizada.');
+
+    return $problemas === [] ? 0 : 1;
+})->purpose('Revisar remitente, transporte y URL de los enlaces sin enviar correo');
+
+Artisan::command('tareas:salud', function (): int {
+    $activos = MonitorAutomatizaciones::activos();
+    $incidencias = MonitorAutomatizaciones::incidencias();
+    foreach (['programador', 'trabajador'] as $proceso) {
+        $this->line(ucfirst($proceso).(in_array($proceso, $activos, true) ? ' activo' : ' sin señal en los últimos tres minutos'));
+    }
+    foreach ($incidencias as $tipo => $cantidad) {
+        $this->line($tipo.': '.$cantidad);
+    }
+    $this->line('Avisos de socios en '.(config('fitnesscat.avisos_socios_enviar') ? 'envío' : 'simulación'));
+    $this->line('Limpieza en '.(config('fitnesscat.limpieza.aplicar') ? 'borrado' : 'simulación'));
+
+    return array_diff(['programador', 'trabajador'], $activos) === [] && array_sum($incidencias) === 0 ? 0 : 1;
+})->purpose('Comprobar las señales de automatización y las operaciones que requieren revisión');
 
 Artisan::command('caja:revisar-turnos', function (AlertasCajaService $alertas): void {
     $this->info('Alertas de caja generadas: '.$alertas->revisar());
@@ -64,7 +92,7 @@ Artisan::command('temporales:estado', function (): void {
 
 Artisan::command('tareas:estado {--organizacion= : ID de la organización} {--pendientes : Solo ejecuciones sin completar} {--historial : Incluir periodos anteriores}', function (): int {
     $organizacion = $this->option('organizacion');
-    if ($organizacion !== null && ! ctype_digit($organizacion)) {
+    if ($organizacion !== null && ! ctype_digit((string) $organizacion)) {
         $this->error('El identificador de organización debe ser numérico.');
 
         return 1;

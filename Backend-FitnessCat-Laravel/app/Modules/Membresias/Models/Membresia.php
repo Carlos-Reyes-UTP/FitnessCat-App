@@ -148,6 +148,22 @@ class Membresia extends Model
         return $query->select('membresias.*')->selectRaw('('.self::SALDO.')::bigint as saldo_centimos');
     }
 
+    public function impedimentoPago(string $dia): ?string
+    {
+        if ($this->saldo_centimos <= 0) {
+            return null;
+        }
+        if ($this->bloqueo_saldo_desde && $dia >= $this->bloqueo_saldo_desde) {
+            return 'Saldo vencido de la membresía';
+        }
+        $pagado = $this->precio_centimos - $this->saldo_centimos;
+        if ($pagado <= 0) {
+            return 'Falta el primer abono de la membresía';
+        }
+
+        return $pagado < $this->abono_minimo_centimos ? 'Abono inferior al mínimo de la membresía' : null;
+    }
+
     public function pagos(): HasMany
     {
         return $this->hasMany(Pago::class, 'membresia_id');

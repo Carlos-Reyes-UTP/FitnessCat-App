@@ -27,6 +27,12 @@ return [
             ],
         ],
         [
+            'titulo' => 'Asistencia del personal', 'icono' => 'users',
+            'items' => [
+                ['titulo' => 'Asistencia del personal', 'ruta' => 'asistencia.index'],
+            ],
+        ],
+        [
             'titulo' => 'Punto de venta', 'icono' => 'cart',
             'items' => [
                 ['titulo' => 'Punto de venta', 'ruta' => 'pos.index', 'permisos' => ['ventas.crear'], 'funcion' => 'ventas'],
@@ -58,6 +64,7 @@ return [
                 ['titulo' => 'Productos', 'ruta' => 'productos.index', 'permisos' => ['precios.cambiar', 'inventario.ingresar'], 'funcion' => 'ventas'],
                 ['titulo' => 'Categorías', 'ruta' => 'categorias.index', 'permisos' => ['precios.cambiar', 'inventario.ingresar'], 'funcion' => 'ventas'],
                 ['titulo' => 'Existencias', 'ruta' => 'inventario.index', 'permisos' => ['inventario.ver', 'inventario.ingresar'], 'funcion' => 'inventario'],
+                ['titulo' => 'Compras y margen', 'ruta' => 'compras.index', 'permisos' => ['inventario.ingresar', 'ingresos.ver'], 'funcion' => 'inventario'],
                 ['titulo' => 'Movimientos de inventario', 'ruta' => 'inventario.movimientos', 'permisos' => ['inventario.ver', 'inventario.ingresar'], 'funcion' => 'movimientos_detallados'],
                 ['titulo' => 'Registrar movimiento', 'ruta' => 'inventario.movimientos.crear', 'permisos' => ['inventario.ingresar'], 'funcion' => 'inventario'],
             ],

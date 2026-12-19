@@ -17,7 +17,9 @@ class MovimientoInventario extends Model
 
     public $timestamps = false;
 
-    public const TIPOS_MANUALES = ['apertura', 'ingreso', 'merma', 'ajuste'];
+    public const SALIDAS = ['merma', 'consumo', 'cortesia', 'vencimiento', 'dano', 'perdida'];
+
+    public const TIPOS_MANUALES = ['apertura', 'ingreso', 'ajuste', ...self::SALIDAS];
 
     protected $fillable = [
         'organizacion_id',

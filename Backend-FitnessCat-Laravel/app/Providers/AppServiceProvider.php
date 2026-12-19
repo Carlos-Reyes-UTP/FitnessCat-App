@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Modules\Membresias\Services\PlanComercialService;
 use App\Modules\Ventas\Services\BitacoraService;
 use App\Support\Menu;
+use App\Support\MonitorAutomatizaciones;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -65,6 +67,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(Looping::class, [MonitorAutomatizaciones::class, 'trabajador']);
+
         Event::listen(Login::class, static function (Login $evento): void {
             if ($evento->guard === 'web' && request()->hasSession()) {
                 request()->session()->put('version_sesion', (int) $evento->user->version_sesion);

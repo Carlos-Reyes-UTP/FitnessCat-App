@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\AsistenciaController;
+use App\Http\Controllers\CompraController;
 use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\OperacionesCajaController;
+use App\Http\Controllers\PoliticaMembresiasController;
 use App\Http\Controllers\PromocionController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\Web\AccesoWebController;
@@ -72,6 +75,21 @@ Route::middleware(['auth', VerificarPersonalActivo::class])->group(function () {
 });
 
 Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'licencia.vigente'])->group(function () {
+    Route::middleware('funcion:inventario')->controller(CompraController::class)->group(function () {
+        Route::get('/compras', 'index')->name('compras.index');
+        Route::post('/compras', 'store')->name('compras.store');
+        Route::post('/proveedores', 'proveedor')->name('proveedores.store');
+        Route::put('/proveedores/{id}', 'proveedor')->whereNumber('id')->name('proveedores.update');
+    });
+    Route::controller(AsistenciaController::class)->prefix('asistencia')->group(function () {
+        Route::get('/', 'index')->name('asistencia.index');
+        Route::match(['post', 'delete'], '/terminal', 'terminal')->name('asistencia.terminal');
+        Route::post('/horarios', 'horarios')->name('asistencia.horarios');
+        Route::post('/marcar', 'marcar')->name('asistencia.marcar');
+        Route::post('/{id}/justificar', 'justificar')->whereNumber('id')->name('asistencia.justificar');
+        Route::delete('/horarios/{id}', 'cancelar')->whereNumber('id')->name('asistencia.cancelar');
+    });
+
     Route::get('/buscar/productos', [BusquedaWebController::class, 'productos'])->middleware('throttle:120,1')->name('buscar.productos');
     Route::get('/buscar/socios', [BusquedaWebController::class, 'socios'])->middleware('throttle:120,1')->name('buscar.socios');
 
@@ -147,6 +165,7 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
     Route::middleware('funcion:membresias')->group(function () {
         Route::get('/planes', [PlanWebController::class, 'index'])->name('planes.index');
         Route::middleware('permiso:precios.cambiar')->group(function () {
+            Route::put('/membresias/politica', [PoliticaMembresiasController::class, 'update'])->name('membresias.politica');
             Route::post('/promociones', [PromocionController::class, 'store'])->name('promociones.store');
             Route::delete('/promociones/{id}', [PromocionController::class, 'retirar'])->name('promociones.retirar');
             Route::post('/planes', [PlanWebController::class, 'store'])->name('planes.store');

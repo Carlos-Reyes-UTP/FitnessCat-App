@@ -78,8 +78,15 @@ class MembresiaService
             $ultima = (clone $vigentes)->orderByDesc('fin_exclusivo')->first();
             $prueba = isset($datos['huella_documento']);
             $cambio = $ultima && $ultima->plan_id !== $plan->id && ! $prueba;
-            $renovacion = max($hoy, $ultima?->fin_exclusivo->toDateString());
+            $reglas = PoliticaMembresias::consultar($org);
+            $duracion = $plan->duracion * $datos['periodos'];
+            $renovacion = PoliticaMembresias::renovacion($reglas, $ultima, $hoy, $prueba, $duracion, $plan->unidad);
             $inicio = $datos['fecha_inicio'] ?? ($prueba ? $hoy : $renovacion);
+            $finAnterior = ! $prueba && $ultima ? (clone $vigentes)->where('es_prueba', false)->max('fin_exclusivo') : null;
+            if ($finAnterior && $finAnterior < $hoy && ($reglas->tolerancia_dias || $reglas->matricula_centimos)
+                && ($inicio < $renovacion || ($renovacion < $hoy && $inicio !== $renovacion))) {
+                throw ValidationException::withMessages(['fecha_inicio' => 'Por la política de renovación, deja el inicio vacío para aplicar la fecha '.$renovacion.'.']);
+            }
             if (isset($datos['cambio_desde_id']) && (! $cambio || (int) $datos['cambio_desde_id'] !== $ultima->id)) {
                 throw ValidationException::withMessages(['plan_id' => 'Elige otro plan desde la última membresía del socio.']);
             }
@@ -94,8 +101,8 @@ class MembresiaService
             }
             $precio = $prueba ? 0 : (int) ($datos['precio_centimos'] ?? $plan->precio_centimos * $datos['periodos']);
             $descuento = $this->descuento($plan, $datos, $precio, $hoy);
+            $condiciones = PoliticaMembresias::condiciones($reglas, $finAnterior, $inicio, $hoy, $precio - $descuento, $prueba);
             $fin = Carbon::parse($inicio, 'America/Lima');
-            $duracion = $plan->duracion * $datos['periodos'];
             $fin = $prueba ? $fin->addDays(3)->toDateString() : ($plan->unidad === 'mes' ? $fin->addMonthsNoOverflow($duracion) : $fin->addDays($duracion))->toDateString();
             if ($vigentes->where('fecha_inicio', '<', $fin)->where('fin_exclusivo', '>', $inicio)->exists()) {
                 throw ValidationException::withMessages(['fecha_inicio' => 'La membresía se cruza con otra. Deja la fecha vacía para acumular días.']);
@@ -103,11 +110,11 @@ class MembresiaService
             $m = new Membresia([
                 'organizacion_id' => $org, 'socio_id' => $socio->id, 'plan_id' => $plan->id, 'sede_id' => $sede, 'personal_id' => $actor->id,
                 'fecha_inicio' => $inicio, 'fin_exclusivo' => $fin, 'clave_solicitud' => $clave, 'registrado_en' => now(),
-                'precio_centimos' => $precio - $descuento,
+                'precio_centimos' => $precio - $descuento + $condiciones['matricula_centimos'],
                 'sesiones' => $prueba ? 3 : ($plan->sesiones === null ? null : $plan->sesiones * $datos['periodos']),
                 'hora_inicio' => $plan->hora_inicio, 'hora_fin' => $plan->hora_fin,
             ]);
-            $m->forceFill(['es_prueba' => $prueba, 'huella_documento' => $datos['huella_documento'] ?? null,
+            $m->forceFill($condiciones + ['es_prueba' => $prueba, 'huella_documento' => $datos['huella_documento'] ?? null,
                 'promocion_id' => $datos['promocion_id'] ?? null, 'descuento_centimos' => $descuento,
                 'cambio_desde_id' => $cambio ? $ultima->id : null]);
             $m->setRelation('pausas', collect());

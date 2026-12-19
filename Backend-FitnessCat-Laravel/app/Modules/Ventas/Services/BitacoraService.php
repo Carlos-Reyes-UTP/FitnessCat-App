@@ -31,6 +31,15 @@ class BitacoraService
         });
     }
 
+    public static function evento(Personal $actor, int $sede, string $accion, string $tabla, int $id, array $datos = []): void
+    {
+        DB::table('bitacora_auditoria')->insert([
+            'organizacion_id' => $actor->organizacion_id, 'sede_id' => $sede, 'personal_id' => $actor->id,
+            'accion' => $accion, 'entidad' => $tabla, 'entidad_id' => $id, 'registrado_en' => now(),
+            'detalles' => json_encode($datos, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+        ]);
+    }
+
     public static function registrar(Model $entidad, int $personalId, string $accion, array $detalles = []): void
     {
         DB::table('bitacora_auditoria')->insert([
