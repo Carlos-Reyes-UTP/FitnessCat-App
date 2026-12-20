@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="min-h-dvh">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="flex h-full flex-col bg-background font-body text-default-font antialiased">
+<body class="flex min-h-dvh flex-col bg-background font-body text-default-font antialiased lg:h-dvh lg:overflow-hidden">
     @include('partials.carga', ['variante' => 'pos'])
     <header class="flex h-14 shrink-0 items-center justify-between border-b border-solid border-surface-high bg-surface-lowest px-4">
         <div class="flex items-center gap-3">
@@ -33,7 +33,7 @@
             </button>
         </div>
     </header>
-    <main class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+    <main class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 lg:overflow-hidden">
         <x-ui.flash />
         @yield('contenido')
     </main>

@@ -66,6 +66,10 @@ Route::middleware(['auth:sanctum', 'organizacion', 'licencia.vigente'])->group(f
         Route::get('/', 'index');
         Route::match(['post', 'delete'], '/terminal', 'terminal');
         Route::post('/horarios', 'horarios');
+        Route::get('/plantillas', 'horariosIndex');
+        Route::post('/plantillas', 'guardarPlantilla');
+        Route::put('/plantillas/{id}', 'guardarPlantilla')->whereNumber('id');
+        Route::delete('/plantillas/{id}', 'eliminarPlantilla')->whereNumber('id');
         Route::post('/marcar', 'marcar');
         Route::post('/{id}/justificar', 'justificar')->whereNumber('id');
         Route::delete('/horarios/{id}', 'cancelar')->whereNumber('id');

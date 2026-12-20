@@ -5,6 +5,7 @@ namespace App\Modules\Personal\Services;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Services\BitacoraService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -12,43 +13,291 @@ class AsistenciaService
 {
     private const ZONA = 'America/Lima';
 
+    public function listarPlantillas(int $org, int $sede): Collection
+    {
+        return DB::table('plantillas_horario')
+            ->where('organizacion_id', $org)
+            ->where('sede_id', $sede)
+            ->orderBy('nombre')
+            ->get(['id', 'sede_id', 'nombre', 'inicio', 'fin', 'dias'])
+            ->map(static fn (object $f): object => (object) [
+                'id' => (int) $f->id,
+                'sede_id' => (int) $f->sede_id,
+                'nombre' => (string) $f->nombre,
+                'inicio' => substr((string) $f->inicio, 0, 5),
+                'fin' => substr((string) $f->fin, 0, 5),
+                'dias' => array_values(array_map('intval', json_decode((string) $f->dias, true) ?: [])),
+            ]);
+    }
+
+    public function guardarPlantilla(Personal $actor, array $datos, ?int $id = null): object
+    {
+        $org = $actor->organizacion_id;
+        $nombre = trim((string) $datos['nombre']);
+        $dias = collect($datos['dias'] ?? [])
+            ->map(static fn ($d): int => (int) $d)
+            ->filter(static fn (int $d): bool => $d >= 1 && $d <= 7)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($nombre === '') {
+            throw ValidationException::withMessages(['nombre' => 'Ingresa un nombre para el horario.']);
+        }
+        if ($dias === []) {
+            throw ValidationException::withMessages(['dias' => 'Selecciona al menos un día de la semana.']);
+        }
+
+        return DB::transaction(function () use ($actor, $org, $datos, $id, $nombre, $dias): object {
+            if ($id !== null) {
+                $actual = DB::table('plantillas_horario')
+                    ->where('organizacion_id', $org)
+                    ->where('id', $id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $sede = (int) $actual->sede_id;
+                abort_unless($actor->cubrePermiso('personal.gestionar', $sede), 403);
+            } else {
+                $sede = (int) $datos['sede_id'];
+                abort_unless(
+                    $sede > 0
+                    && $actor->cubrePermiso('personal.gestionar', $sede)
+                    && DB::table('sedes')->where('organizacion_id', $org)->where('id', $sede)->exists(),
+                    403
+                );
+            }
+
+            $duplicado = DB::table('plantillas_horario')
+                ->where('organizacion_id', $org)
+                ->where('sede_id', $sede)
+                ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($nombre)])
+                ->when($id !== null, static fn ($q) => $q->where('id', '!=', $id))
+                ->exists();
+
+            if ($duplicado) {
+                throw ValidationException::withMessages(['nombre' => 'Ya existe un horario con ese nombre en esta sede.']);
+            }
+
+            $payload = [
+                'nombre' => $nombre,
+                'inicio' => (string) $datos['inicio'],
+                'fin' => (string) $datos['fin'],
+                'dias' => json_encode($dias),
+            ];
+
+            if ($id !== null) {
+                DB::table('plantillas_horario')
+                    ->where('organizacion_id', $org)
+                    ->where('id', $id)
+                    ->update($payload);
+                $plantillaId = $id;
+            } else {
+                $plantillaId = DB::table('plantillas_horario')->insertGetId($payload + [
+                    'organizacion_id' => $org,
+                    'sede_id' => $sede,
+                ]);
+            }
+
+            BitacoraService::evento(
+                $actor,
+                $sede,
+                $id !== null ? 'personal.plantilla.actualizada' : 'personal.plantilla.creada',
+                'plantillas_horario',
+                $plantillaId,
+                ['nombre' => $nombre, 'inicio' => $payload['inicio'], 'fin' => $payload['fin'], 'dias' => $dias]
+            );
+
+            return (object) [
+                'id' => (int) $plantillaId,
+                'sede_id' => $sede,
+                'nombre' => $nombre,
+                'inicio' => substr($payload['inicio'], 0, 5),
+                'fin' => substr($payload['fin'], 0, 5),
+                'dias' => $dias,
+            ];
+        });
+    }
+
+    public function eliminarPlantilla(Personal $actor, int $id): void
+    {
+        DB::transaction(function () use ($actor, $id): void {
+            $fila = DB::table('plantillas_horario')
+                ->where('organizacion_id', $actor->organizacion_id)
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless($actor->cubrePermiso('personal.gestionar', (int) $fila->sede_id), 403);
+
+            DB::table('plantillas_horario')
+                ->where('organizacion_id', $actor->organizacion_id)
+                ->where('id', $id)
+                ->delete();
+
+            BitacoraService::evento($actor, (int) $fila->sede_id, 'personal.plantilla.eliminada', 'plantillas_horario', $id, [
+                'nombre' => $fila->nombre,
+            ]);
+        });
+    }
+
     public function asignar(Personal $actor, array $datos): array
     {
         $sede = (int) $datos['sede_id'];
         $org = $actor->organizacion_id;
         abort_unless($actor->cubrePermiso('personal.gestionar', $sede), 403);
 
-        return DB::transaction(function () use ($actor, $sede, $org, $datos) {
-            $empleado = Personal::where('organizacion_id', $org)->whereNull('desactivado_en')->lockForUpdate()->findOrFail($datos['personal_id']);
-            abort_unless($empleado->tieneAccesoASede($sede), 403);
+        $personalIds = collect($datos['personal_ids'] ?? [$datos['personal_id'] ?? null])
+            ->filter(static fn ($id): bool => is_numeric($id) && (int) $id > 0)
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($personalIds === []) {
+            throw ValidationException::withMessages(['personal_ids' => 'Selecciona al menos un trabajador.']);
+        }
+
+        $omitirConflictos = (bool) ($datos['omitir_conflictos'] ?? false);
+
+        return DB::transaction(function () use ($actor, $sede, $org, $datos, $personalIds, $omitirConflictos) {
+            $empleados = Personal::with(['usuario', 'sedes', 'asignacionesRoles'])
+                ->where('organizacion_id', $org)
+                ->whereNull('desactivado_en')
+                ->whereIn('id', $personalIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($empleados->count() !== count($personalIds)) {
+                throw ValidationException::withMessages(['personal_ids' => 'Uno o más trabajadores seleccionados no están disponibles.']);
+            }
+
+            foreach ($empleados as $empleado) {
+                abort_unless($empleado->tieneAccesoASede($sede), 403);
+            }
+
             $desde = CarbonImmutable::parse($datos['desde'], self::ZONA);
             $hasta = CarbonImmutable::parse($datos['hasta'], self::ZONA);
             if ($desde->diffInDays($hasta) > 30 || $desde->lt(CarbonImmutable::today(self::ZONA))) {
                 throw ValidationException::withMessages(['desde' => 'Programa desde hoy y hasta 31 días por vez.']);
             }
-            $ids = [];
-            for ($dia = $desde; $dia->lte($hasta); $dia = $dia->addDay()) {
-                if (! in_array($dia->dayOfWeekIso, $datos['dias'] ?? range(1, 7))) {
-                    continue;
+
+            $plantilla = null;
+            if (! empty($datos['plantilla_horario_id'])) {
+                $plantilla = DB::table('plantillas_horario')
+                    ->where('organizacion_id', $org)
+                    ->where('sede_id', $sede)
+                    ->where('id', (int) $datos['plantilla_horario_id'])
+                    ->first();
+
+                if (! $plantilla) {
+                    throw ValidationException::withMessages(['plantilla_horario_id' => 'El horario seleccionado no existe en esta sede.']);
                 }
-                $inicio = $dia->setTimeFromTimeString($datos['inicio']);
-                $fin = $dia->setTimeFromTimeString($datos['fin']);
-                if ($fin->lt($inicio)) {
-                    $fin = $fin->addDay();
-                }
-                if (DB::table('jornadas_personal')->where('organizacion_id', $org)->where('personal_id', $empleado->id)
-                    ->where(fn ($q) => $q->where('fecha', $dia->toDateString())->orWhere(fn ($r) => $r->where('inicio', '<', $fin->utc())->where('fin', '>', $inicio->utc())))->exists()) {
-                    throw ValidationException::withMessages(['desde' => 'Hay una jornada asignada o superpuesta el '.$dia->format('d/m/Y').'.']);
-                }
-                $ids[] = DB::table('jornadas_personal')->insertGetId(['organizacion_id' => $org, 'sede_id' => $sede, 'personal_id' => $empleado->id,
-                    'fecha' => $dia->toDateString(), 'inicio' => $inicio->utc(), 'fin' => $fin->utc()]);
             }
-            if (! $ids) {
+
+            $inicioHora = $plantilla ? substr((string) $plantilla->inicio, 0, 5) : (string) $datos['inicio'];
+            $finHora = $plantilla ? substr((string) $plantilla->fin, 0, 5) : (string) $datos['fin'];
+            $diasPermitidos = $datos['dias'] ?? ($plantilla ? (json_decode((string) $plantilla->dias, true) ?: range(1, 7)) : range(1, 7));
+
+            $fechas = [];
+            for ($dia = $desde; $dia->lte($hasta); $dia = $dia->addDay()) {
+                if (in_array($dia->dayOfWeekIso, $diasPermitidos)) {
+                    $fechas[] = $dia;
+                }
+            }
+
+            if ($fechas === []) {
                 throw ValidationException::withMessages(['dias' => 'Selecciona días incluidos en el intervalo.']);
             }
-            BitacoraService::evento($actor, $sede, 'personal.horario', 'jornadas_personal', $ids[0], ['jornadas' => $ids, 'trabajador' => $empleado->id]);
 
-            return ['id' => $ids[0], 'jornadas' => $ids];
+            $existentesPorPersonal = DB::table('jornadas_personal')
+                ->where('organizacion_id', $org)
+                ->whereIn('personal_id', $personalIds)
+                ->whereBetween('fecha', [$desde->subDay()->toDateString(), $hasta->addDay()->toDateString()])
+                ->get(['personal_id', 'fecha', 'inicio', 'fin'])
+                ->groupBy('personal_id')
+                ->map(static fn ($filas): array => $filas->map(static fn ($f): array => [
+                    'fecha' => (string) $f->fecha,
+                    'inicio' => CarbonImmutable::parse($f->inicio, 'UTC'),
+                    'fin' => CarbonImmutable::parse($f->fin, 'UTC'),
+                ])->all())
+                ->all();
+
+            $porInsertar = [];
+            $omitidas = 0;
+
+            foreach ($personalIds as $personalId) {
+                $existentes = $existentesPorPersonal[$personalId] ?? [];
+
+                foreach ($fechas as $dia) {
+                    $inicio = $dia->setTimeFromTimeString($inicioHora);
+                    $fin = $dia->setTimeFromTimeString($finHora);
+                    if ($fin->lt($inicio)) {
+                        $fin = $fin->addDay();
+                    }
+
+                    $inicioUtc = $inicio->utc();
+                    $finUtc = $fin->utc();
+                    $fechaStr = $dia->toDateString();
+
+                    $conflicto = false;
+                    foreach ($existentes as $existente) {
+                        if ($existente['fecha'] === $fechaStr || ($existente['inicio']->lt($finUtc) && $existente['fin']->gt($inicioUtc))) {
+                            $conflicto = true;
+                            break;
+                        }
+                    }
+
+                    if ($conflicto) {
+                        if (! $omitirConflictos) {
+                            $sufijo = count($personalIds) > 1 ? ' ('.$empleados[$personalId]->usuario->nombre.')' : '';
+                            throw ValidationException::withMessages(['desde' => 'Hay una jornada asignada o superpuesta el '.$dia->format('d/m/Y').$sufijo.'.']);
+                        }
+
+                        $omitidas++;
+
+                        continue;
+                    }
+
+                    $existentes[] = ['fecha' => $fechaStr, 'inicio' => $inicioUtc, 'fin' => $finUtc];
+                    $porInsertar[] = [
+                        'organizacion_id' => $org,
+                        'sede_id' => $sede,
+                        'personal_id' => $personalId,
+                        'fecha' => $fechaStr,
+                        'inicio' => $inicioUtc,
+                        'fin' => $finUtc,
+                    ];
+                }
+            }
+
+            if ($porInsertar === []) {
+                throw ValidationException::withMessages(['desde' => 'Todos los días seleccionados ya tienen una jornada programada.']);
+            }
+
+            $ids = [];
+            foreach ($porInsertar as $fila) {
+                $ids[] = DB::table('jornadas_personal')->insertGetId($fila);
+            }
+
+            BitacoraService::evento($actor, $sede, 'personal.horario', 'jornadas_personal', $ids[0], [
+                'jornadas' => $ids,
+                'trabajador' => $personalIds[0],
+                'trabajadores' => $personalIds,
+                'creadas' => count($ids),
+                'omitidas' => $omitidas,
+            ]);
+
+            return [
+                'id' => $ids[0],
+                'jornadas' => $ids,
+                'trabajadores' => count($personalIds),
+                'creadas' => count($ids),
+                'omitidas' => $omitidas,
+            ];
         }, 3);
     }
 

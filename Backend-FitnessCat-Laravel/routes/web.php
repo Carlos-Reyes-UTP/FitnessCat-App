@@ -90,6 +90,13 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
         Route::delete('/horarios/{id}', 'cancelar')->whereNumber('id')->name('asistencia.cancelar');
     });
 
+    Route::middleware('permiso:personal.gestionar')->controller(AsistenciaController::class)->prefix('horarios')->group(function () {
+        Route::get('/', 'horariosIndex')->name('horarios.index');
+        Route::post('/plantillas', 'guardarPlantilla')->name('horarios.plantillas.store');
+        Route::put('/plantillas/{id}', 'guardarPlantilla')->whereNumber('id')->name('horarios.plantillas.update');
+        Route::delete('/plantillas/{id}', 'eliminarPlantilla')->whereNumber('id')->name('horarios.plantillas.destroy');
+    });
+
     Route::get('/buscar/productos', [BusquedaWebController::class, 'productos'])->middleware('throttle:120,1')->name('buscar.productos');
     Route::get('/buscar/socios', [BusquedaWebController::class, 'socios'])->middleware('throttle:120,1')->name('buscar.socios');
 

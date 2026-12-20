@@ -76,6 +76,7 @@ return [
             'titulo' => 'Equipo y sedes', 'icono' => 'shield',
             'items' => [
                 ['titulo' => 'Personal', 'ruta' => 'personal.index', 'permisos' => ['personal.gestionar', 'roles.gestionar']],
+                ['titulo' => 'Horarios', 'ruta' => 'horarios.index', 'permisos' => ['personal.gestionar']],
                 ['titulo' => 'Roles y permisos', 'ruta' => 'roles.index', 'permisos' => ['roles.gestionar']],
                 ['titulo' => 'Sedes', 'ruta' => 'sedes.index', 'permisos' => ['roles.gestionar', 'personal.gestionar']],
                 ['titulo' => 'Áreas', 'ruta' => 'areas.index', 'permisos' => ['personal.gestionar', 'roles.gestionar'], 'funcion' => 'gestion_areas'],

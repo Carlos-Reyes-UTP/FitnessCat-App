@@ -1,3 +1,4 @@
+import horarioMasivo, { filtroJornadas } from '../components/asistencia';
 import mediosPago from '../components/pagos';
 import posCatalogo from '../components/pos';
 import Alpine from 'alpinejs';
@@ -16,6 +17,8 @@ Alpine.data('comboboxRemoto', comboboxRemoto);
 Alpine.data('mediosPago', mediosPago);
 Alpine.data('posCatalogo', posCatalogo);
 Alpine.data('tablaDensidad', tablaDensidad);
+Alpine.data('horarioMasivo', horarioMasivo);
+Alpine.data('filtroJornadas', filtroJornadas);
 Alpine.data('alertasCaja', alertasCaja);
 
 export function iniciarAlpine() {

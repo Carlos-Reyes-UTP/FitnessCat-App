@@ -171,4 +171,108 @@ class ComprasAsistenciaTest extends TestCase
         $this->getJson('/api/asistencia')->assertJsonPath('jornadas.0.estado', 'sin salida');
         $this->postJson('/api/asistencia/marcar', $this->sede + ['tipo' => 'salida'])->assertOk()->assertJsonPath('trabajados_minutos', 540);
     }
+
+    public function test_programacion_masiva_para_varios_trabajadores_y_omision_de_conflictos(): void
+    {
+        $rol = DB::table('roles')->where('organizacion_id', $this->pv->organizacion_id)->where('nombre', 'Entrenador')->value('id');
+        $emp2 = $this->postJson('/api/personal', [
+            'nombre' => 'Luis Prado',
+            'correo' => 'luis.prado@fitnesscat.local',
+            'contrasena' => 'Secreto123!',
+            'asignaciones' => [$this->sede + ['rol_id' => $rol]],
+        ])->assertCreated()->json('id');
+
+        // Jornada previa para el primer trabajador el 2027-02-02
+        $this->postJson('/api/asistencia/horarios', $this->sede + [
+            'personal_id' => $this->empleado,
+            'desde' => '2027-02-02',
+            'hasta' => '2027-02-02',
+            'inicio' => '06:00',
+            'fin' => '14:00',
+        ])->assertCreated();
+
+        $lote = $this->sede + [
+            'personal_ids' => [$this->empleado, $emp2],
+            'desde' => '2027-02-02',
+            'hasta' => '2027-02-04',
+            'inicio' => '06:00',
+            'fin' => '14:00',
+            'omitir_conflictos' => false,
+        ];
+
+        // Sin omitir_conflictos, falla atómicamente y no crea jornadas para el segundo trabajador
+        $this->postJson('/api/asistencia/horarios', $lote)->assertUnprocessable()->assertJsonValidationErrors('desde');
+        $this->assertSame(0, DB::table('jornadas_personal')->where('personal_id', $emp2)->count());
+
+        // Con omitir_conflictos, crea las 5 jornadas disponibles (2 para emp1 + 3 para emp2) y omite 1
+        $this->post('/asistencia/horarios', array_replace($lote, ['omitir_conflictos' => 1]))
+            ->assertRedirect()
+            ->assertSessionHas('exito');
+
+        $this->assertSame(3, DB::table('jornadas_personal')->where('personal_id', $this->empleado)->count());
+        $this->assertSame(3, DB::table('jornadas_personal')->where('personal_id', $emp2)->count());
+        $this->assertDatabaseHas('bitacora_auditoria', [
+            'accion' => 'personal.horario',
+            'sede_id' => $this->pv->sede_id,
+        ]);
+
+        // Reintentar con todo ocupado devuelve error de validación
+        $this->postJson('/api/asistencia/horarios', array_replace($lote, ['omitir_conflictos' => true]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('desde');
+    }
+
+    public function test_crud_plantillas_horario_y_reparto_en_lote(): void
+    {
+        $rol = DB::table('roles')->where('organizacion_id', $this->pv->organizacion_id)->where('nombre', 'Entrenador')->value('id');
+        $emp2 = $this->postJson('/api/personal', [
+            'nombre' => 'Ana Torres',
+            'correo' => 'ana.torres@fitnesscat.local',
+            'contrasena' => 'Secreto123!',
+            'asignaciones' => [$this->sede + ['rol_id' => $rol]],
+        ])->assertCreated()->json('id');
+
+        $payload = $this->sede + [
+            'nombre' => 'Apertura 5:30',
+            'inicio' => '05:30',
+            'fin' => '13:30',
+            'dias' => [1, 2, 3, 4, 5, 6],
+        ];
+
+        // Crear plantilla y verificar vista /horarios
+        $plantillaId = $this->postJson('/api/asistencia/plantillas', $payload)->assertCreated()->json('id');
+        $this->get('/horarios')->assertOk()->assertSee('Apertura 5:30')->assertSee('05:30 a 13:30');
+
+        // Nombre duplicado en misma sede (case-insensitive)
+        $this->postJson('/api/asistencia/plantillas', array_replace($payload, ['nombre' => 'apertura 5:30']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nombre');
+
+        // Editar plantilla
+        $this->putJson("/api/asistencia/plantillas/{$plantillaId}", array_replace($payload, ['fin' => '14:00']))
+            ->assertOk()
+            ->assertJsonPath('fin', '14:00');
+
+        // Repartir usando la plantilla guardada (sin enviar inicio/fin explícitos)
+        $this->post('/asistencia/horarios', $this->sede + [
+            'plantilla_horario_id' => $plantillaId,
+            'personal_ids' => [$this->empleado, $emp2],
+            'desde' => '2027-02-01',
+            'hasta' => '2027-02-03',
+            'omitir_conflictos' => 1,
+        ])->assertRedirect()->assertSessionHas('exito');
+
+        $this->assertSame(6, DB::table('jornadas_personal')->where('sede_id', $this->pv->sede_id)->count());
+        $this->get('/asistencia')->assertOk()->assertSee('05:30')->assertSee('14:00');
+
+        // Eliminar plantilla conserva las jornadas ya creadas
+        $this->deleteJson("/api/asistencia/plantillas/{$plantillaId}")->assertOk();
+        $this->assertDatabaseMissing('plantillas_horario', ['id' => $plantillaId]);
+        $this->assertSame(6, DB::table('jornadas_personal')->where('sede_id', $this->pv->sede_id)->count());
+
+        // Personal sin permiso personal.gestionar no accede a /horarios ni puede crear plantillas
+        $this->actingAs(Personal::findOrFail($emp2)->usuario);
+        $this->get('/horarios')->assertForbidden();
+        $this->postJson('/api/asistencia/plantillas', $payload)->assertForbidden();
+    }
 }

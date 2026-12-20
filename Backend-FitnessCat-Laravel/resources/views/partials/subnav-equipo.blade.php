@@ -10,6 +10,17 @@
         </a>
     @endpermiso
 
+    @permiso('personal.gestionar')
+        <a href="{{ route('horarios.index') }}"
+           @class([
+               'rounded-pill px-4 py-2 text-caption font-caption transition',
+               'bg-brand-primary text-on-brand-primary' => request()->routeIs('horarios.*'),
+               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('horarios.*'),
+           ])>
+            Horarios
+        </a>
+    @endpermiso
+
     @permiso('roles.gestionar')
         <a href="{{ route('roles.index') }}"
            @class([

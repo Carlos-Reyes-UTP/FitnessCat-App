@@ -58,6 +58,21 @@ export default ({ endpoint, turno }) => ({
         if (item.cantidad <= 0) this.carrito = this.carrito.filter(i => i.id !== id);
         if (item.cantidad > item.stock) item.cantidad = item.stock;
     },
+    cantidadEnCarrito(id) {
+        return this.carrito.find(i => i.id === id)?.cantidad ?? 0;
+    },
+    quitar(id) {
+        this.carrito = this.carrito.filter(i => i.id !== id);
+    },
+    vaciar() {
+        this.carrito = [];
+    },
+    limpiarBusqueda() {
+        this.q = '';
+        this.catId = '';
+        this.buscar(1);
+    },
+    get unidadesTotal() { return this.carrito.reduce((s, i) => s + i.cantidad, 0); },
     get total() { return this.carrito.reduce((s, i) => s + i.precio * i.cantidad, 0); },
     fmt(c) { return 'S/ ' + (c / 100).toFixed(2); },
 });

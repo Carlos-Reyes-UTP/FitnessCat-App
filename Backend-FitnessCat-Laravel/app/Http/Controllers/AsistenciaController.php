@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -31,6 +32,38 @@ class AsistenciaController extends Controller
         return $actor;
     }
 
+    /**
+     * @return array{0: Collection<int, array{id: int, nombre: string, rol: string, jornadas_mes: int}>, 1: Collection<int, string>}
+     */
+    private function cargarEquipo(int $org, int $sede, Collection $jornadas): array
+    {
+        $conteoPorPersonal = $jornadas->groupBy('personal_id')->map->count();
+        $equipo = Personal::with(['usuario', 'sedes', 'asignacionesRoles.rol'])
+            ->where('organizacion_id', $org)
+            ->whereNull('desactivado_en')
+            ->get()
+            ->filter(fn (Personal $p): bool => $p->tieneAccesoASede($sede))
+            ->map(static function (Personal $p) use ($sede, $conteoPorPersonal): array {
+                $rolSede = $p->asignacionesRoles
+                    ->first(static fn ($a): bool => (int) $a->sede_id === $sede && $a->rol !== null)?->rol?->nombre
+                    ?? $p->asignacionesRoles->first(static fn ($a): bool => $a->sede_id === null && $a->rol !== null)?->rol?->nombre
+                    ?? 'Equipo';
+
+                return [
+                    'id' => $p->id,
+                    'nombre' => $p->usuario->nombre,
+                    'rol' => $rolSede,
+                    'jornadas_mes' => (int) ($conteoPorPersonal[$p->id] ?? 0),
+                ];
+            })
+            ->sortBy('nombre', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        $rolesEquipo = $equipo->pluck('rol')->unique()->sort()->values();
+
+        return [$equipo, $rolesEquipo];
+    }
+
     public function index(Request $request): View|JsonResponse
     {
         $actor = $request->attributes->get('personal_actual');
@@ -42,20 +75,77 @@ class AsistenciaController extends Controller
         abort_unless($sede && $sedes->contains('id', $sede), 403);
         $gestiona = $actor->cubrePermiso('personal.gestionar', $sede);
         $terminal = $this->servicio->autorizada($actor, $sede, $this->token($request, $sede));
-        $equipo = $gestiona ? Personal::with(['usuario', 'sedes', 'asignacionesRoles'])->where('organizacion_id', $org)->whereNull('desactivado_en')
-            ->get()->filter(fn ($p) => $p->tieneAccesoASede($sede))->map(fn ($p) => ['id' => $p->id, 'nombre' => $p->usuario->nombre])->values() : collect();
         $jornadas = DB::table('jornadas_personal as j')->join('personal as p', 'p.id', '=', 'j.personal_id')->join('usuarios as u', 'u.id', '=', 'p.usuario_id')
             ->where('j.organizacion_id', $org)->where('j.sede_id', $sede)->whereBetween('j.fecha', [$mes.'-01', Carbon::parse($mes.'-01')->endOfMonth()->toDateString()])
             ->when(! $gestiona, fn ($q) => $q->where('j.personal_id', $actor->id))
             ->orderByDesc('j.inicio')->get(['j.*', 'u.nombre'])->map(fn ($j) => $this->servicio->resumen($j));
+        [$equipo, $rolesEquipo] = $gestiona ? $this->cargarEquipo($org, $sede, $jornadas) : [collect(), collect()];
         $resumen = $jornadas->groupBy('personal_id')->map(fn ($filas) => [
             'nombre' => $filas->first()->nombre, 'minutos' => $filas->sum('trabajados_minutos'),
             'tardanzas' => $filas->where('tardanza_minutos', '>', 0)->count(), 'ausencias' => $filas->where('estado', 'ausente')->count(),
             'justificadas' => $filas->where('estado', 'justificada')->count(), 'pendientes' => $filas->where('estado', 'sin salida')->count(),
         ]);
-        $datos = compact('sedes', 'sede', 'mes', 'terminal', 'gestiona', 'equipo', 'resumen', 'jornadas');
+        $datos = compact('sedes', 'sede', 'mes', 'terminal', 'gestiona', 'equipo', 'rolesEquipo', 'resumen', 'jornadas');
 
         return $request->is('api/*') ? response()->json($datos) : view('personal.asistencia', $datos);
+    }
+
+    public function horariosIndex(Request $request): View|JsonResponse
+    {
+        $actor = $request->attributes->get('personal_actual');
+        $org = $actor->organizacion_id;
+        $request->validate(['mes' => 'nullable|date_format:Y-m', 'sede_id' => 'nullable|integer']);
+        $mes = $request->input('mes') ?: now('America/Lima')->format('Y-m');
+        $sedes = DB::table('sedes')
+            ->where('organizacion_id', $org)
+            ->get(['id', 'nombre'])
+            ->filter(fn ($s): bool => $actor->cubrePermiso('personal.gestionar', (int) $s->id))
+            ->values();
+        $sede = $request->integer('sede_id') ?: ($request->attributes->get('sede_activa_id') ?? $sedes->first()?->id);
+        abort_unless($sede && $sedes->contains('id', $sede), 403);
+
+        $jornadas = DB::table('jornadas_personal')
+            ->where('organizacion_id', $org)
+            ->where('sede_id', $sede)
+            ->whereBetween('fecha', [$mes.'-01', Carbon::parse($mes.'-01')->endOfMonth()->toDateString()])
+            ->get(['personal_id']);
+
+        [$equipo, $rolesEquipo] = $this->cargarEquipo($org, $sede, $jornadas);
+        $plantillas = $this->servicio->listarPlantillas($org, $sede);
+        $datos = compact('sedes', 'sede', 'mes', 'plantillas', 'equipo', 'rolesEquipo');
+
+        return $request->is('api/*') ? response()->json($datos) : view('personal.horarios', $datos);
+    }
+
+    public function guardarPlantilla(Request $request, ?int $id = null): JsonResponse|RedirectResponse
+    {
+        $actor = $id === null ? $this->gestor($request) : $request->attributes->get('personal_actual');
+        $datos = $request->validate([
+            'sede_id' => $id === null ? 'required|integer' : 'nullable|integer',
+            'nombre' => 'required|string|max:80',
+            'inicio' => 'required|date_format:H:i',
+            'fin' => 'required|date_format:H:i|different:inicio',
+            'dias' => 'required|array|min:1',
+            'dias.*' => 'integer|between:1,7|distinct',
+        ]);
+        $plantilla = $this->servicio->guardarPlantilla($actor, $datos, $id);
+
+        if ($request->is('api/*')) {
+            return response()->json($plantilla, $id === null ? 201 : 200);
+        }
+
+        return back()
+            ->with('exito', $id === null ? 'Horario creado.' : 'Horario actualizado.')
+            ->with('plantilla_seleccionada_id', $plantilla->id);
+    }
+
+    public function eliminarPlantilla(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $this->servicio->eliminarPlantilla($request->attributes->get('personal_actual'), $id);
+
+        return $request->is('api/*')
+            ? response()->json(['id' => $id])
+            : back()->with('exito', 'Horario eliminado del catálogo.');
     }
 
     public function terminal(Request $request): JsonResponse|RedirectResponse
@@ -83,12 +173,41 @@ class AsistenciaController extends Controller
     public function horarios(Request $request): JsonResponse|RedirectResponse
     {
         $actor = $this->gestor($request);
-        $datos = $request->validate(['sede_id' => 'required|integer', 'personal_id' => 'required|integer', 'desde' => 'required|date_format:Y-m-d',
-            'hasta' => 'required|date_format:Y-m-d|after_or_equal:desde', 'inicio' => 'required|date_format:H:i', 'fin' => 'required|date_format:H:i|different:inicio',
-            'dias' => 'required_if:seleccion_dias,1|array|min:1', 'dias.*' => 'integer|between:1,7|distinct']);
+        $datos = $request->validate([
+            'sede_id' => 'required|integer',
+            'personal_id' => 'required_without:personal_ids|nullable|integer',
+            'personal_ids' => 'required_without:personal_id|nullable|array|min:1|max:200',
+            'personal_ids.*' => 'integer|distinct',
+            'desde' => 'required|date_format:Y-m-d',
+            'hasta' => 'required|date_format:Y-m-d|after_or_equal:desde',
+            'plantilla_horario_id' => 'nullable|integer',
+            'inicio' => 'required_without:plantilla_horario_id|nullable|date_format:H:i',
+            'fin' => 'required_without:plantilla_horario_id|nullable|date_format:H:i|different:inicio',
+            'dias' => 'required_if:seleccion_dias,1|array|min:1',
+            'dias.*' => 'integer|between:1,7|distinct',
+            'omitir_conflictos' => 'nullable|boolean',
+        ]);
         $resultado = $this->servicio->asignar($actor, $datos);
 
-        return $request->is('api/*') ? response()->json($resultado, 201) : back()->with('exito', 'Horario registrado.');
+        if ($request->is('api/*')) {
+            return response()->json($resultado, 201);
+        }
+
+        $creadas = (int) $resultado['creadas'];
+        $trabajadores = (int) $resultado['trabajadores'];
+        $omitidas = (int) $resultado['omitidas'];
+        $mensaje = sprintf(
+            'Horario registrado: %d %s para %d %s%s',
+            $creadas,
+            $creadas === 1 ? 'jornada' : 'jornadas',
+            $trabajadores,
+            $trabajadores === 1 ? 'trabajador' : 'trabajadores',
+            $omitidas > 0
+                ? sprintf(' (%d %s por jornada existente).', $omitidas, $omitidas === 1 ? 'día omitido' : 'días omitidos')
+                : '.'
+        );
+
+        return back()->with('exito', $mensaje);
     }
 
     public function marcar(Request $request): JsonResponse|RedirectResponse
