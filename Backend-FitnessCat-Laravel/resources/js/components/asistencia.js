@@ -271,9 +271,9 @@ export function filtroJornadas() {
                 return false;
             }
             if (this.estado === 'todas') return true;
-            if (this.estado === 'pendientes') return ['ausente', 'sin salida', 'tardanza'].includes(estado);
+            if (this.estado === 'pendientes') return ['ausente', 'sin salida'].includes(estado);
             if (this.estado === 'programadas') return ['programada', 'trabajando'].includes(estado);
-            if (this.estado === 'completadas') return ['puntual', 'justificada', 'completada', 'asistió'].includes(estado);
+            if (this.estado === 'completadas') return ['puntual', 'tardanza', 'justificada', 'completada', 'asistió'].includes(estado);
             return true;
         },
     };

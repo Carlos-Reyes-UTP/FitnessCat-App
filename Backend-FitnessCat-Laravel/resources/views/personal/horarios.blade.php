@@ -46,7 +46,8 @@
             ->values()
             ->all();
 
-        $modoPuntualInicial = old('plantilla_horario_id') === null && old('inicio') !== null && ! $errors->has('nombre');
+        $reintentoReparto = (int) old('seleccion_dias') === 1 || old('personal_ids') !== null || old('personal_id') !== null;
+        $modoPuntualInicial = $reintentoReparto && old('plantilla_horario_id') === null;
         $plantillaInicial = (int) old('plantilla_horario_id', session('plantilla_seleccionada_id', $plantillas->first()?->id ?? 0));
 
         $configHorario = [
@@ -60,7 +61,7 @@
             'hasta' => old('hasta', $hoy),
             'inicio' => $modoPuntualInicial ? old('inicio', '') : '',
             'fin' => $modoPuntualInicial ? old('fin', '') : '',
-            'dias' => $modoPuntualInicial ? array_map('intval', (array) old('dias', [1, 2, 3, 4, 5, 6])) : null,
+            'dias' => $reintentoReparto ? array_map('intval', (array) old('dias', [])) : null,
             'omitirConflictos' => (bool) old('omitir_conflictos', true),
         ];
     @endphp

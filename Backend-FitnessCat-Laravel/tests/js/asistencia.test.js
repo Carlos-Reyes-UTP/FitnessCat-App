@@ -4,7 +4,21 @@ import horarioMasivo, {
     calcularDuracionMinutos,
     calcularPeriodo,
     contarDiasProgramables,
+    filtroJornadas,
 } from '../../resources/js/components/asistencia.js';
+
+test('una tardanza con salida está completada y solo las incidencias abiertas requieren revisión', () => {
+    const filtro = filtroJornadas();
+    const estados = ['tardanza', 'puntual', 'justificada', 'ausente', 'sin salida', 'programada', 'trabajando'];
+    const visibles = () => estados.filter(estado => filtro.coincide('Ana', estado));
+
+    filtro.estado = 'pendientes';
+    assert.deepEqual(visibles(), ['ausente', 'sin salida']);
+    filtro.estado = 'completadas';
+    assert.deepEqual(visibles(), ['tardanza', 'puntual', 'justificada']);
+    filtro.q = 'Luis';
+    assert.deepEqual(visibles(), []);
+});
 
 test('contarDiasProgramables filtra días laborables, detecta exceso de 31 días y rangos invertidos', () => {
     const semana = contarDiasProgramables('2027-02-01', '2027-02-07', [1, 2, 3, 4, 5]);

@@ -146,7 +146,9 @@ class ComprasAsistenciaTest extends TestCase
         $this->travel(7)->hours();
         $this->postJson('/api/asistencia/marcar', $this->sede + ['tipo' => 'salida'])->assertOk()->assertJsonPath('trabajados_minutos', 420)->assertJsonPath('anticipada_minutos', 60);
         $this->assertDatabaseMissing('registros_acceso', $this->sede);
-        $this->get('/asistencia')->assertOk()->assertSee('07:50');
+        $this->get('/asistencia')->assertOk()->assertSee('07:50')
+            ->assertSee('Completada con tardanza')->assertSee('Tardanza 10 min')
+            ->assertDontSee('Corregir salida');
         $this->deleteJson('/api/asistencia/terminal', $this->sede)->assertOk();
         $this->postJson('/api/asistencia/marcar', $entrada)->assertForbidden();
     }
@@ -229,6 +231,22 @@ class ComprasAsistenciaTest extends TestCase
         $this->postJson('/api/asistencia/horarios', array_replace($lote, ['omitir_conflictos' => true]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('desde');
+    }
+
+    public function test_reparto_con_plantilla_conserva_dias_personalizados_tras_un_conflicto(): void
+    {
+        $this->horario();
+        $plantilla = $this->postJson('/api/asistencia/plantillas', $this->sede + [
+            'nombre' => 'Mañana', 'inicio' => '08:00', 'fin' => '16:00', 'dias' => [1, 2, 3, 4, 5],
+        ])->assertCreated()->json('id');
+
+        $this->from('/horarios')->post('/asistencia/horarios', $this->sede + [
+            'plantilla_horario_id' => $plantilla, 'personal_ids' => [$this->empleado],
+            'desde' => '2027-02-01', 'hasta' => '2027-02-05', 'omitir_conflictos' => '0',
+            'seleccion_dias' => '1', 'dias' => ['1', '3'],
+        ])->assertRedirect('/horarios')->assertSessionHasErrors('desde');
+
+        $this->get('/horarios')->assertOk()->assertSee('[1,3]', false);
     }
 
     public function test_crud_plantillas_horario_y_reparto_en_lote(): void

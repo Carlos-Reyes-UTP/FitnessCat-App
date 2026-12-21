@@ -272,7 +272,7 @@
                             <strong class="text-body-bold font-body-bold text-default-font">{{ $j->nombre }}</strong>
                             <span class="font-mono text-caption text-subtext-color">{{ substr($j->inicio, 0, 16) }} a {{ substr($j->fin, 0, 16) }}</span>
                         </div>
-                        <x-ui.badge :tono="$tonoEstado">{{ ucfirst($j->estado) }}</x-ui.badge>
+                        <x-ui.badge :tono="$tonoEstado">{{ $j->estado === 'tardanza' ? 'Completada con tardanza' : ucfirst($j->estado) }}</x-ui.badge>
                     </div>
 
                     @if ($j->entrada)

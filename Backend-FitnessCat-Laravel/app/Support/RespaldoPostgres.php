@@ -40,6 +40,20 @@ class RespaldoPostgres
         }
     }
 
+    private function verificarCopia(string $ruta): void
+    {
+        clearstatcache(true, $ruta);
+        if (! is_file($ruta) || ! filesize($ruta) || ! is_file($ruta.'.sha256')) {
+            throw new RuntimeException('Falta la copia, está vacía o no tiene suma de control.');
+        }
+        $suma = file_get_contents($ruta.'.sha256');
+        $hash = hash_file('sha256', $ruta);
+        if ($suma === false || $hash === false || ! hash_equals(trim($suma), $hash)) {
+            throw new RuntimeException('No coincide la suma de control de la copia.');
+        }
+        $this->ejecutar('pg_restore', ['--list', $ruta]);
+    }
+
     public function crear(bool $diario): string
     {
         $dir = $this->directorio();
@@ -53,11 +67,10 @@ class RespaldoPostgres
         }
         $temporal = $dir.$archivo.'.'.Str::random(12).'.part';
         try {
-            if (is_file($dir.$archivo) && is_file($dir.$archivo.'.sha256')) {
-                return $archivo;
-            }
             if (file_exists($dir.$archivo)) {
-                throw new RuntimeException('Existe un archivo sin suma de control. Verifícalo antes de continuar.');
+                $this->verificarCopia($dir.$archivo);
+
+                return $archivo;
             }
             $this->ejecutar('pg_dump', ['--format=custom', '--file='.$temporal]);
             chmod($temporal, 0600);
@@ -85,10 +98,7 @@ class RespaldoPostgres
             throw new RuntimeException('Usa el nombre de la copia y una base nueva con nombre distinto al origen.');
         }
         $ruta = $this->directorio().$archivo;
-        if (! is_file($ruta) || ! is_file($ruta.'.sha256') || ! hash_equals(trim(file_get_contents($ruta.'.sha256')), hash_file('sha256', $ruta))) {
-            throw new RuntimeException('Falta la copia o no coincide la suma de control.');
-        }
-        $this->ejecutar('pg_restore', ['--list', $ruta]);
+        $this->verificarCopia($ruta);
         // createdb falla si el destino existe. No borrar ni reutilizar bases, incluso tras un fallo.
         $this->ejecutar('createdb', ['--maintenance-db='.DB::connection()->getDatabaseName(), '--template=template0', $destino]);
         $this->ejecutar('pg_restore', ['--single-transaction', '--no-owner', '--no-privileges', '--dbname='.$destino, $ruta]);
