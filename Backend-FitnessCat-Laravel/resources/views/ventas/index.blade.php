@@ -42,7 +42,7 @@
                         {{ $v->numero_ticket }} · Ticket #{{ $v->id }} · {{ $v->puntoVenta?->nombre }}
                     </a>
                     <p class="text-caption font-caption text-subtext-color">
-                        {{ \Illuminate\Support\Carbon::parse($v->vendido_en)->format('d/m/Y H:i') }}
+                        {{ \Illuminate\Support\Carbon::parse($v->vendido_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
                         · {{ $v->socio?->nombre_completo ?? 'Público general' }}
                         · {{ $v->detalles->sum('cantidad') }} ítems
                     </p>

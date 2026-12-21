@@ -84,6 +84,13 @@
     {{-- Historial de turnos --}}
     <div class="w-full space-y-2 rounded-card bg-surface-lowest p-4">
         <p class="px-2 pb-1 text-title-medium font-title-medium text-default-font">Historial de turnos</p>
+        <div class="flex flex-wrap gap-3">
+            <x-ui.button variant="outlined" :href="route('caja.index', request()->only('sede_id'))">Todos</x-ui.button>
+            <x-ui.button variant="outlined" :href="route('caja.index', request()->only('sede_id') + ['pendientes'=>1])">Por revisar ({{ $cantidadPendiente }})</x-ui.button>
+        </div>
+        @if ($cantidadPendiente)
+            <p class="rounded-xl bg-surface-low p-3 text-caption">Revisión independiente · Si atendiste solo, el cierre queda registrado y puedes abrir el siguiente turno. Pide a otro responsable con acceso a ingresos y gestión de personal que revise la diferencia. El cajero no puede aprobar su propio cierre.</p>
+        @endif
 
         @forelse ($turnos as $t)
             @php
@@ -148,7 +155,11 @@
                 </div>
             </article>
         @empty
-            <x-ui.empty-state icono="cash" titulo="Sin turnos registrados" descripcion="Abre tu primer turno de caja para comenzar a operar." />
+            @if (request()->boolean('pendientes'))
+                <p>Sin diferencias pendientes</p>
+            @else
+                <x-ui.empty-state icono="cash" titulo="Sin turnos registrados" descripcion="Abre tu primer turno de caja para comenzar a operar." />
+            @endif
         @endforelse
 
         @if ($turnos->hasPages())

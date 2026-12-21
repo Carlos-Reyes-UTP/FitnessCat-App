@@ -24,7 +24,7 @@
                         Devolución #{{ $dev->id }} · Pago #{{ $dev->pago_id }} · {{ $dev->pago?->metodo }} @if ($dev->referencia) · Ref. {{ $dev->referencia }} @endif
                     </p>
                     <p class="text-caption font-caption text-subtext-color">
-                        Motivo: {{ $dev->motivo }} · {{ \Illuminate\Support\Carbon::parse($dev->devuelto_en)->format('d/m/Y H:i') }}
+                        Motivo: {{ $dev->motivo }} · {{ \Illuminate\Support\Carbon::parse($dev->devuelto_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
                     </p>
                 </div>
                 <div class="flex items-center gap-2">

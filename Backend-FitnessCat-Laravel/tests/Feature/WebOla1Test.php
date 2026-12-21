@@ -16,17 +16,29 @@ class WebOla1Test extends TestCase
 
     public function test_landing_planes_saas_es_publica_y_lista_ofertas(): void
     {
-        $this->get('/planes-saas')
+        $pagina = $this->get('/planes-saas')
             ->assertOk()
             ->assertSee('Elige el plan ideal para tu gimnasio')
-            ->assertSee('Nube (SaaS)');
+            ->assertSee('Nube (SaaS)')
+            ->assertDontSee('14 días')
+            ->assertDontSee('/registro');
+
+        preg_match_all('/href="https:\/\/wa\.me\/51935460673\?text=([^"]+)"/', $pagina->getContent(), $enlaces);
+        $mensajes = array_map('rawurldecode', $enlaces[1]);
+        $this->assertCount(OfertaComercial::count(), $mensajes);
+        foreach (['Nube', 'Local'] as $modalidad) {
+            foreach (['Básico', 'Plus', 'Profesional'] as $plan) {
+                $this->assertTrue(collect($mensajes)->contains(fn ($texto) => str_contains($texto, "plan {$plan} en modalidad {$modalidad}")));
+            }
+        }
+        $this->get('/login')->assertOk()->assertSee('Consultar planes por WhatsApp')->assertDontSee('/registro');
+        $this->get('/registro?oferta_id=1')->assertRedirect('/planes-saas');
+        $this->post('/registro')->assertRedirect('/planes-saas');
     }
 
-    public function test_registro_web_crea_organizacion_y_autentica_al_propietario(): void
+    public function test_verificacion_web_de_alta_pendiente_autentica_al_propietario(): void
     {
         $oferta = OfertaComercial::where('modalidad', 'nube')->where('nivel', 'plus')->firstOrFail();
-
-        $this->get('/registro')->assertOk()->assertSee('Crea tu organización');
 
         $this->registrarWebVerificado([
             'nombre' => 'Carla Propietaria',

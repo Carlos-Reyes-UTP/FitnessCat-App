@@ -54,7 +54,7 @@ class VerificacionPropietarioTest extends TestCase
     public function test_web_no_habilita_sesion_ni_contrato_hasta_confirmar(): void
     {
         $contratos = DB::table('contratos_servicio')->count();
-        $this->post('/registro', self::DATOS)->assertRedirect('/registro/pendiente');
+        $this->postJson('/api/auth/register-organizacion', self::DATOS)->assertAccepted();
         $this->get('/registro/pendiente')->assertOk()->assertSee('Reenviar enlace');
         $this->get('/registro/verificar')->assertOk()->assertSee('Verificar y activar mi gimnasio');
         $this->assertGuest();

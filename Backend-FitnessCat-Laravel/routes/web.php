@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\AuthWebController;
 use App\Http\Controllers\Web\BusquedaWebController;
 use App\Http\Controllers\Web\CategoriaWebController;
 use App\Http\Controllers\Web\DashboardWebController;
+use App\Http\Controllers\Web\ImportacionSociosController;
 use App\Http\Controllers\Web\InventarioWebController;
 use App\Http\Controllers\Web\LicenciaWebController;
 use App\Http\Controllers\Web\MembresiaWebController;
@@ -53,16 +54,14 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:auth-login')
         ->name('login.post');
 
-    Route::get('/registro', [RegistroOrganizacionWebController::class, 'mostrar'])->name('registro');
+    Route::redirect('/registro', '/planes-saas', 303)->name('registro');
     Route::view('/registro/pendiente', 'auth.registro-pendiente')->name('registro.pendiente');
     Route::view('/registro/verificar', 'auth.verificar-propietario')->name('registro.verificar');
     Route::post('/registro/verificar', [RegistroOrganizacionWebController::class, 'verificar'])
         ->middleware('throttle:verificar-propietario')->name('registro.confirmar');
     Route::post('/registro/reenviar', [RegistroOrganizacionWebController::class, 'reenviar'])
         ->middleware('throttle:reenviar-propietario')->name('registro.reenviar');
-    Route::post('/registro', [RegistroOrganizacionWebController::class, 'registrar'])
-        ->middleware('throttle:auth-register')
-        ->name('registro.post');
+
 });
 
 Route::post('/logout', [AuthWebController::class, 'logout'])->middleware('auth')->name('logout');
@@ -199,7 +198,13 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
         Route::get('/socios/buscar', [SocioWebController::class, 'buscar'])
             ->middleware('throttle:60,1')
             ->name('socios.buscar');
-        Route::get('/socios/{id}', [SocioWebController::class, 'show'])->name('socios.show');
+        Route::middleware(['permiso:personal.gestionar', 'permiso:socios.registrar', 'funcion:membresias'])
+            ->controller(ImportacionSociosController::class)->group(function () {
+                Route::get('/socios/importar/plantilla', 'plantilla')->name('socios.plantilla');
+                Route::match(['get', 'post'], '/socios/importar', 'importar')->name('socios.importar');
+                Route::post('/socios/importar/confirmar', 'importar')->name('socios.confirmar');
+            });
+        Route::get('/socios/{id}', [SocioWebController::class, 'show'])->whereNumber('id')->name('socios.show');
         Route::get('/socios/{id}/qr', [SocioWebController::class, 'qr'])->name('socios.qr');
 
         Route::middleware('permiso:socios.registrar')->group(function () {

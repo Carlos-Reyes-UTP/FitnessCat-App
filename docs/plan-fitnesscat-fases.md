@@ -1,6 +1,44 @@
 # FitnessCat · Plan de entregas locales
 
-[Guía para el equipo y sus agentes](README.md) · Cambios desde `d7cff19`, migraciones, pruebas y pendientes del piloto.
+[Guía para el equipo y sus agentes](README.md) · La fase 9 parte de `475eb2c` y 27 migraciones. Los apartados anteriores conservan su fecha de corte.
+
+## Operación de la fase 9
+
+### 9A · Horarios
+
+La pantalla `/horarios` permite crear plantillas por sede, editarlas, eliminarlas y programar turnos puntuales. La API expone GET y POST en `/api/asistencia/plantillas`, PUT y DELETE en `/api/asistencia/plantillas/{id}`. El reparto en `POST /api/asistencia/horarios` admite `personal_ids`, `plantilla_horario_id` y `omitir_conflictos`. Al omitir conflictos, `seleccionados` cuenta las personas elegidas y `trabajadores` aquellas con al menos una jornada nueva. Si no hay jornadas disponibles se rechaza el lote.
+
+### 9B · Carga inicial
+
+Abrir `/socios/importar` con gestión de personal y registro de socios en la sede. Para membresías se requieren además los permisos de renovación y cambio de precios. Descargar la plantilla y guardar desde Excel como CSV UTF-8 separado por coma o punto y coma. Máximo 300 filas y 256 KB. Formatear el número de socio como texto antes de exportar. El identificador es el número de socio del gimnasio.
+
+- Columnas en orden obligatorio `numero_socio;nombre_completo;telefono;correo;fecha_alta;plan_id;inicio;ultimo_dia;saldo_soles;sesiones_restantes`.
+- Para un alta simple bastan número y nombre. La carga crea únicamente socios nuevos. Para una membresía se debe elegir una tarifa activa del gimnasio, indicar fechas AAAA-MM-DD, último día incluido y saldo en soles. Usar cero para una membresía pagada. Indicar las sesiones disponibles solo para planes limitados.
+- Se traslada el saldo de apertura como importe pendiente en la nueva membresía de esa sede. El historial original de precios y pagos permanece en el archivo de origen. La carga no crea ingresos en caja. Las reglas de abono del gimnasio se aplican al saldo importado. Revisar esta condición y la vigencia con el responsable antes de confirmar.
+- Revisar la sede, los datos y los totales. La confirmación cifrada dura 15 minutos y está vinculada al operador, gimnasio y sede. La transacción comprueba nuevamente planes y duplicados. Una fila inválida impide guardar todo el lote. Conservar el original de forma privada y conciliar número de altas, vencimientos y saldos.
+
+### 9C · Respaldo y recuperación
+
+Usar los binarios PostgreSQL compatibles con el servidor. Configurar `FITNESSCAT_PG_BIN` si están fuera del PATH. Establecer `FITNESSCAT_RESPALDOS_DIR` en una carpeta privada existente, escribible y fuera del proyecto. Activar `FITNESSCAT_RESPALDOS_AUTOMATICOS=true` únicamente donde exista ese almacenamiento. Con el programador Laravel activo, se revisa cada hora si corresponde crear la copia diaria de Lima. Una ejecución manual con `--diario` permite recuperar el día al iniciar una PC. No se borran copias automáticamente.
+
+```shell
+php artisan schedule:list
+php artisan respaldos:crear
+php artisan respaldos:crear --diario
+php artisan respaldos:restaurar NOMBRE_GENERADO.dump fitnesscat_recuperacion
+```
+
+El último comando utiliza el nombre de archivo devuelto al crear la copia. La base de destino debe ser nueva. El operador de restauración requiere permisos para crear bases. Si falla la restauración, revisar el destino antes de volver a intentarlo con otro nombre. Verificar migraciones, registros y funcionamiento en una conexión aislada antes de decidir el cambio de conexión. El comando mantiene la conexión actual.
+
+La copia contiene la base completa, incluidas todas las organizaciones si se usa Nube. Guardar el archivo y su suma de control juntos en almacenamiento cifrado con acceso restringido. La suma detecta daños y se comprueba al restaurar. Usar solo copias de procedencia confiable. Respaldar por separado la configuración y los archivos necesarios para la recuperación. Los roles y privilegios del servidor se administran aparte. Mantener una segunda copia fuera del equipo y supervisar espacio y ejecuciones.
+
+### 9D a 9F · Pruebas de recepción y cierre
+
+1. Probar con usuarios de cada rol en la instalación de destino. Importar una membresía pagada, registrar una entrada y comprobar que la carga no generó ventas ni pagos. Revisar que el personal marque en su propia sesión.
+2. En POS realizar una venta mixta y comprobar unidades, saldo y hora de Lima. Verificar una devolución en otro turno y revisar existencias. Imprimir una copia física de un ticket, comprobar texto y corte, y verificar que reimprimir mantiene el correlativo.
+3. Si hay una diferencia, el cajero cuenta, registra el motivo y cierra. Puede abrir otro turno. En Caja → Por revisar, una persona distinta con `personal.gestionar` e `ingresos.ver` en el ámbito correspondiente contrasta el cierre, registra su motivo y aprueba una sola vez. Si no existe revisor, el cierre continúa pendiente. No compartir cuentas ni autoaprobar.
+
+## Historial de entregas previas
 
 Revisión del 18 de diciembre de 2026 sobre la base local d7cff19 y los cambios en aaroncito-rama. La numeración sigue el informe del 17 de diciembre. Algunos nombres de pruebas, como WebFase6Test, corresponden a una planificación anterior.
 

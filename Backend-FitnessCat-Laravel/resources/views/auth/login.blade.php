@@ -7,7 +7,7 @@
     <div class="flex w-1/2 flex-col items-start justify-between border-r border-solid border-surface-high bg-surface-low px-14 py-12 mobile:w-full mobile:border-r-0 mobile:px-6 mobile:py-8">
         <div class="flex w-full justify-end">
             <a href="{{ route('planes.saas') }}" class="rounded-pill bg-surface-lowest px-4 py-2 text-caption font-caption text-default-font hover:bg-surface-container">
-                Ver licencias de FitnessCat
+                Ver planes de FitnessCat
             </a>
         </div>
 
@@ -78,11 +78,10 @@
                 </button>
             </form>
 
-            <a href="{{ route('registro') }}"
+            <a href="{{ route('planes.saas') }}"
                class="flex h-10 w-full items-center justify-center rounded-[8px] border border-solid border-surface-high bg-surface-low px-5 text-caption font-caption text-default-font hover:bg-surface-container">
-                Registrar nueva organización (14 días gratis)
+                Consultar planes por WhatsApp
             </a>
-            <a href="{{ route('registro.pendiente') }}" class="text-caption font-body-bold text-brand-primary hover:underline">Reenviar verificación de registro</a>
         </div>
 
         <span class="w-full text-caption font-caption text-subtext-color">

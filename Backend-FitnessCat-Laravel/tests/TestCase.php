@@ -41,7 +41,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function registrarWebVerificado(array $datos): TestResponse
     {
-        $this->post('/registro', $datos)->assertRedirect('/registro/pendiente');
+        $this->postJson('/api/auth/register-organizacion', $datos)->assertAccepted();
         $token = $this->enlacePropietario($datos['correo']);
         Mail::mailer()->getSymfonyTransport()->flush();
 
