@@ -1,8 +1,23 @@
 # FitnessCat · Guía de continuidad para el equipo y sus agentes
 
-**Corte del 18 de diciembre de 2026.** Rama de trabajo `aaroncito-rama`, base `d7cff19`. La entrega más reciente implementa **8F y 8G**. La fase 3 sigue parcial y **8D, pasarela de cobros, permanece en pausa** por decisión del equipo.
+Comenzar por el estado de la fase 9. El historial del 18 de diciembre describe la entrega anterior sobre `d7cff19`. Antes de intervenir en otro clon, comprobar la revisión recibida, las 27 migraciones y la presencia de `ImportacionSociosTest.php`. La fase 9 incluye archivos nuevos que deben incorporarse al compartir la rama.
 
-Al redactar esta guía, los cambios estaban en el árbol de trabajo local, incluidos archivos nuevos sin seguimiento. El hash anterior identifica el punto de partida. Antes de intervenir en otra copia, verificar que contiene las cuatro migraciones y las pruebas de esta entrega. Si faltan, comprobar qué rama y revisión se recibió antes de reconstruir el código.
+## Actualización del 21 de diciembre · Fase 9
+
+La base actual de `aaroncito-rama` es `475eb2c`. El equipo integró plantillas y reparto masivo en `/horarios` con la migración 27, `2027_01_10_000001_plantillas_horario.php`. La fase 9 reutiliza el esquema de 27 migraciones. La fase 3 y la pasarela 8D mantienen su estado previo. Los conteos del 18 de diciembre se conservan como referencia histórica.
+
+| Entrega | Resultado | Verificación pendiente en el piloto |
+|---|---|---|
+| 9A · Horarios | El reparto distingue trabajadores seleccionados de quienes recibieron jornadas. La auditoría conserva ambos grupos. | Confirmar el calendario con el responsable de sede. |
+| 9B · Migración de socios | En Socios → Importar CSV hay plantilla, revisión, confirmación y bitácora. | Conciliar una muestra autorizada del Excel del gimnasio antes de cargar datos reales. |
+| 9C · Respaldos PostgreSQL | Copia diaria opcional, comprobación SHA-256 y restauración en base nueva. | Configurar almacenamiento privado, supervisión, conservación y restauraciones periódicas por instalación. |
+| 9D · Navegador | Chrome en Nube simulada con datos ficticios. Alta por CSV, acceso, compra, POS mixto, devolución, caja, horarios, autorización y revocación de terminal, entrada y salida. Se unificó la hora de Lima en ventas, pagos y devoluciones. | Validar dispositivos, perfiles y rendimiento en el entorno real. |
+| 9E · Tickets | Copias de 58 y 80 mm impresas en PDF, una página por formato. | Probar ambos anchos compatibles, márgenes y corte en impresora física. |
+| 9F · Caja | Filtro «Por revisar» y procedimiento de revisión independiente. | Acordar quién revisa diferencias si el titular trabaja solo. |
+
+**Evidencia.** En Local y Nube simulada se ejecutaron 240 pruebas PHP con 4 264 aserciones por modalidad. Tras corregir las horas se repitieron por separado las pruebas de tickets. Pasaron 24 pruebas JavaScript y la compilación Vite. Se compararon los datos de 59 tablas en cada base restaurada con su original. El detalle de uso está en el [plan técnico de la fase 9](plan-fitnesscat-fases.md#operación-de-la-fase-9).
+
+## Historial del 18 de diciembre
 
 ## Por dónde empezar
 

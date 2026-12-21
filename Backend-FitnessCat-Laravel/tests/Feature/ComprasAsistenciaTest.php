@@ -216,6 +216,15 @@ class ComprasAsistenciaTest extends TestCase
             'sede_id' => $this->pv->sede_id,
         ]);
 
+        $dia = array_replace($lote, ['desde' => '2027-02-05', 'hasta' => '2027-02-05', 'omitir_conflictos' => true]);
+        $this->postJson('/api/asistencia/horarios', array_replace($dia, ['personal_ids' => [$this->empleado]]))->assertCreated();
+        $this->postJson('/api/asistencia/horarios', $dia)->assertCreated()
+            ->assertJsonPath('seleccionados', 2)->assertJsonPath('trabajadores', 1)
+            ->assertJsonPath('creadas', 1)->assertJsonPath('omitidas', 1);
+        $dia['desde'] = $dia['hasta'] = '2027-02-06';
+        $this->postJson('/api/asistencia/horarios', array_replace($dia, ['personal_ids' => [$this->empleado]]))->assertCreated();
+        $this->post('/asistencia/horarios', $dia)->assertSessionHas('exito', fn ($mensaje) => str_contains($mensaje, '1 jornada para 1 trabajador'));
+
         // Reintentar con todo ocupado devuelve error de validación
         $this->postJson('/api/asistencia/horarios', array_replace($lote, ['omitir_conflictos' => true]))
             ->assertUnprocessable()

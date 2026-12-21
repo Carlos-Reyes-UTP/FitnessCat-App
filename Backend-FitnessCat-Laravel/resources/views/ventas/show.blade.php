@@ -34,7 +34,7 @@
 
 @section('contenido')
     <div class="grid w-full max-w-3xl gap-6">
-        <x-ui.card titulo="Detalle de la venta" subtitulo="{{ $venta->puntoVenta?->nombre }} · {{ $venta->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($venta->vendido_en)->format('d/m/Y H:i') }}">
+        <x-ui.card titulo="Detalle de la venta" subtitulo="{{ $venta->puntoVenta?->nombre }} · {{ $venta->sede?->nombre }} · {{ \Illuminate\Support\Carbon::parse($venta->vendido_en)->timezone('America/Lima')->format('d/m/Y H:i') }}">
             <div class="mb-4 grid gap-3 rounded-2xl bg-surface-low p-4 sm:grid-cols-2 text-caption font-caption">
                 <div>
                     <span class="text-subtext-color">Cliente:</span>
@@ -71,7 +71,7 @@
                 <div class="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3">
                     <div>
                         <p class="text-body-bold font-body-bold text-default-font">{{ $p->metodo }} · Pago #{{ $p->id }} @if ($p->referencia) · Ref. {{ $p->referencia }} @endif</p>
-                        <p class="font-mono text-caption text-subtext-color">{{ \Illuminate\Support\Carbon::parse($p->pagado_en)->format('d/m/Y H:i') }}</p>
+                        <p class="font-mono text-caption text-subtext-color">{{ \Illuminate\Support\Carbon::parse($p->pagado_en)->timezone('America/Lima')->format('d/m/Y H:i') }}</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <x-ui.money :centimos="(int) $p->importe_centimos" class="text-body-bold font-body-bold text-default-font" />

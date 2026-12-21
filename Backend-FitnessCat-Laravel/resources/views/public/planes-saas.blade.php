@@ -13,14 +13,14 @@
                     <x-ui.icon name="moon" class="text-[18px]" />
                 </button>
                 <x-ui.button variant="outlined" :href="route('login')">Iniciar sesión</x-ui.button>
-                <x-ui.button :href="route('registro')">Crear gimnasio</x-ui.button>
+
             </div>
         </header>
 
         <div class="mx-auto max-w-2xl text-center">
             <p class="text-caption font-label-medium uppercase tracking-widest text-subtext-color">Modalidad Local o Nube</p>
             <h1 class="mt-2 text-display-hero font-display-hero text-default-font mobile:text-headline-medium">Elige el plan ideal para tu gimnasio</h1>
-            <p class="mt-3 text-body font-body text-subtext-color">Empieza con 14 días de prueba gratuita. Cambia entre instalación local (offline) o nube multi-sede.</p>
+            <p class="mt-3 text-body font-body text-subtext-color">Elige Nube o Local y consulta el plan que te interesa por WhatsApp.</p>
 
             <div class="mt-6 inline-flex rounded-pill bg-surface-low p-1">
                 <button type="button" @click="modalidad = 'nube'"
@@ -70,8 +70,15 @@
                         </div>
 
                         <div class="mt-6 pt-4">
-                            <x-ui.button :href="route('registro', ['oferta_id' => $oferta->id])" class="w-full">
-                                Probar 14 días gratis
+                            @php
+                                $plan = $oferta->nivel === 'basico' ? 'Básico' : ucfirst($oferta->nivel);
+                                $modalidad = $mod === 'nube' ? 'Nube' : 'Local';
+                                $mensaje = "¡Hola, FitnessCat! Me interesa el plan {$plan} en modalidad {$modalidad} para mi gimnasio. ¿Podrían contarme qué incluye y cómo contratarlo?";
+                                $whatsapp = 'https://wa.me/51935460673?text='.rawurlencode($mensaje);
+                            @endphp
+                            <x-ui.button :href="$whatsapp" class="w-full" target="_blank" rel="noopener noreferrer"
+                                aria-label="Consultar plan {{ $plan }} · {{ $modalidad }} por WhatsApp">
+                                Consultar plan
                             </x-ui.button>
                         </div>
                     </div>

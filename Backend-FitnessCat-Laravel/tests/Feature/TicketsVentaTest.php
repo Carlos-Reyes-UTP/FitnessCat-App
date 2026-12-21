@@ -36,13 +36,18 @@ class TicketsVentaTest extends TestCase
             ['metodo' => 'Efectivo', 'importe_centimos' => 4000],
             ['metodo' => 'Yape', 'importe_centimos' => 5000, 'referencia' => 'YP-123'],
         ]];
+        $this->freezeTime();
         $numero = sprintf('T%03d-00000001', $this->punto->id);
         $venta = $this->postJson('/api/ventas', $datos)->assertCreated()->assertJsonPath('numero_ticket', $numero)
             ->assertJsonMissingPath('cabecera_ticket')->json();
         $this->postJson('/api/ventas', $datos)->assertOk()->assertJsonPath('numero_ticket', $numero);
         $id = $venta['id'];
         $this->assertDatabaseHas('bitacora_auditoria', ['accion' => 'venta.registro', 'entidad_id' => $id, 'detalles->numero_ticket' => $numero]);
-        $this->get("/ventas/$id")->assertOk()->assertSee(route('ventas.ticket', $id));
+        $hora = now('America/Lima')->format('d/m/Y H:i');
+        $this->get("/ventas/$id")->assertOk()->assertSee(route('ventas.ticket', $id))->assertSee($hora);
+        $this->get("/ventas/$id/ticket")->assertOk()->assertSee($hora);
+        $this->get('/ventas')->assertOk()->assertSee($hora);
+        $this->get('/pagos')->assertOk()->assertSee($hora);
         $this->get("/ventas/$id/ticket")->assertOk()->assertSee('80mm')->assertSee($numero)->assertSee('PAGADA')
             ->assertSee('S/ 40.00')->assertSee('S/ 50.00')->assertSee('YP-123')->assertSee('Sin valor fiscal');
         DB::table('productos')->where('id', $datos['items'][0]['producto_id'])->update(['nombre' => 'Otro nombre']);
@@ -50,6 +55,7 @@ class TicketsVentaTest extends TestCase
         $this->postJson('/api/devoluciones', ['turno_caja_id' => $datos['turno_caja_id'],
             'pago_id' => collect($venta['pagos'])->firstWhere('metodo', 'Yape')['id'],
             'importe_centimos' => 1251, 'motivo' => 'Ajuste'])->assertCreated();
+        $this->get('/devoluciones')->assertOk()->assertSee($hora);
         $this->get("/ventas/$id/ticket?papel=58&copia=1")->assertOk()->assertSee('58mm')->assertSee('COPIA')
             ->assertSee('Kit original')->assertSee('Gym tickets')->assertDontSee('Otro nombre')->assertSee('DEVOLUCIÓN PARCIAL')
             ->assertSee('S/ 77.49')->assertSee($numero);

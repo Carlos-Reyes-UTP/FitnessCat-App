@@ -283,10 +283,12 @@ class AsistenciaService
                 $ids[] = DB::table('jornadas_personal')->insertGetId($fila);
             }
 
+            $asignados = array_values(array_unique(array_column($porInsertar, 'personal_id')));
             BitacoraService::evento($actor, $sede, 'personal.horario', 'jornadas_personal', $ids[0], [
                 'jornadas' => $ids,
-                'trabajador' => $personalIds[0],
-                'trabajadores' => $personalIds,
+                'trabajador' => $asignados[0],
+                'trabajadores' => $asignados,
+                'seleccionados' => $personalIds,
                 'creadas' => count($ids),
                 'omitidas' => $omitidas,
             ]);
@@ -294,7 +296,8 @@ class AsistenciaService
             return [
                 'id' => $ids[0],
                 'jornadas' => $ids,
-                'trabajadores' => count($personalIds),
+                'seleccionados' => count($personalIds),
+                'trabajadores' => count($asignados),
                 'creadas' => count($ids),
                 'omitidas' => $omitidas,
             ];

@@ -8,7 +8,14 @@
             <h1 class="text-headline-small font-headline-small text-default-font">Socios</h1>
         </div>
         @permiso('socios.registrar')
-            <x-ui.button @click="$dispatch('abrir-modal', 'nuevo-socio')">Registrar socio</x-ui.button>
+            <div class="flex flex-wrap gap-2">
+                @permiso('personal.gestionar')
+                    @funcion('membresias')
+                        <x-ui.button variant="outlined" :href="route('socios.importar')">Importar CSV</x-ui.button>
+                    @endfuncion
+                @endpermiso
+                <x-ui.button @click="$dispatch('abrir-modal', 'nuevo-socio')">Registrar socio</x-ui.button>
+            </div>
         @endpermiso
     </header>
 @endsection

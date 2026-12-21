@@ -5,10 +5,24 @@ use App\Modules\Ventas\Services\AlertasCajaService;
 use App\Support\CorreoOperativo;
 use App\Support\LimpiezaTemporales;
 use App\Support\MonitorAutomatizaciones;
+use App\Support\RespaldoPostgres;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('respaldos:crear {--diario}', function (RespaldoPostgres $copias): void {
+    $this->info($copias->crear((bool) $this->option('diario')));
+})->purpose('Crear una copia de PostgreSQL y verificar su catálogo');
+
+if (config('fitnesscat.respaldos.automaticos')) {
+    Schedule::command('respaldos:crear --diario')->hourly()->timezone('America/Lima')->withoutOverlapping(90);
+}
+
+Artisan::command('respaldos:restaurar {archivo} {destino}', function (RespaldoPostgres $copias): void {
+    $copias->restaurar($this->argument('archivo'), $this->argument('destino'));
+    $this->info('Restauración terminada en una base nueva. La conexión actual se conserva.');
+})->purpose('Restaurar una copia de confianza en una base PostgreSQL nueva');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

@@ -45,7 +45,7 @@
                         @endif
                     </p>
                     <p class="text-caption font-caption text-subtext-color">
-                        {{ $p->metodo }} @if ($p->referencia) · Ref. {{ $p->referencia }} @endif · Turno #{{ $p->turno_caja_id }} · {{ \Illuminate\Support\Carbon::parse($p->pagado_en)->format('d/m/Y H:i') }}
+                        {{ $p->metodo }} @if ($p->referencia) · Ref. {{ $p->referencia }} @endif · Turno #{{ $p->turno_caja_id }} · {{ \Illuminate\Support\Carbon::parse($p->pagado_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
                     </p>
                 </div>
 

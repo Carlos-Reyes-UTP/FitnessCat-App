@@ -60,7 +60,15 @@ class TurnoCajaWebController extends Controller
             ->orderByDesc('abierto_en')
             ->get();
 
+        $pendientes = (clone $query)->whereNotNull('cerrado_en')
+            ->where('diferencia_centimos', '<>', 0)->whereDoesntHave('aprobacion');
+        $cantidadPendiente = (clone $pendientes)->count();
+        if ($request->boolean('pendientes')) {
+            $query = $pendientes;
+        }
+
         return view('caja.index', [
+            'cantidadPendiente' => $cantidadPendiente,
             'turnos' => $query->orderByDesc('abierto_en')->paginate(15)->withQueryString(),
             'turnosAbiertos' => $turnosAbiertos,
             'puntosVenta' => $puntosVentaQuery->orderBy('nombre')->get(),

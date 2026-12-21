@@ -1,6 +1,6 @@
 # FitnessCat · Estado de las fases 0 a 8
 
-[Guía para el equipo y sus agentes](README.md) · Cambios desde `d7cff19`, migraciones, pruebas y pendientes del piloto.
+[Actualización de fase 9](README.md#actualización-del-21-de-diciembre--fase-9) · La revisión posterior incluye 27 migraciones, importación CSV, respaldos, cambios en caja y pruebas del piloto. Este archivo mantiene el historial de las fases 0 a 8.
 
 **Corte del 18 de diciembre de 2026 · Entorno local**
 

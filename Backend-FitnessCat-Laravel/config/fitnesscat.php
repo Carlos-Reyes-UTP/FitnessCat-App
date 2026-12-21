@@ -10,6 +10,11 @@ return [
     |   nube  : multi-organización, contratos y periodos de servicio.
     */
     'modalidad' => env('FITNESSCAT_MODALIDAD', 'local'),
+    'respaldos' => [
+        'automaticos' => env('FITNESSCAT_RESPALDOS_AUTOMATICOS', false),
+        'directorio' => env('FITNESSCAT_RESPALDOS_DIR'),
+        'bin' => env('FITNESSCAT_PG_BIN'),
+    ],
 
     'administradores' => array_map('intval', array_filter(explode(',', (string) env('FITNESSCAT_ADMIN_IDS', '')))),
     'instalacion' => env('FITNESSCAT_INSTALACION'),

@@ -30,7 +30,7 @@ class OperacionCorreoTest extends TestCase
             'contrasena_confirmation' => 'ClaveAlta9!', 'organizacion_nombre' => 'Gimnasio SMTP', 'organizacion_identificador' => 'smtp-fc',
             'sede_nombre' => 'Central', 'sede_codigo' => 'CEN'];
         $token = $this->recibirCorreo('ana@example.test', '/registro/verificar', function () use ($alta) {
-            $this->post('/registro', $alta)->assertRedirect('/registro/pendiente');
+            $this->postJson('/api/auth/register-organizacion', $alta)->assertAccepted();
         });
         $this->get('/registro/verificar')->assertOk();
         $this->postJson('/registro/verificar', ['token' => $token, 'contrasena' => $alta['contrasena']])->assertOk();

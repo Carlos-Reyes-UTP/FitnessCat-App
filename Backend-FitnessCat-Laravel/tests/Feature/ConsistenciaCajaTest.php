@@ -181,12 +181,14 @@ class ConsistenciaCajaTest extends TestCase
         $this->postJson("$url/cerrar", ['conteo_centimos' => 450, 'observacion' => 'Faltante al contar'])->assertOk()
             ->assertJsonPath('resumen.diferencia_centimos', -50)->assertJsonPath('resumen.estado', 'pendiente');
         $this->postJson("$url/aprobar", ['motivo' => 'Revisado'])->assertForbidden();
+        $this->get('/caja?pendientes=1')->assertOk()->assertSee('Revisión independiente')->assertDontSee('Aprobar diferencia');
         $rol = DB::table('roles')->where('organizacion_id', $this->punto->organizacion_id)->where('nombre', 'Administrador')->value('id');
         $id = $this->postJson('/api/personal', ['nombre' => 'Supervisora', 'correo' => 'super.caja@example.test', 'contrasena' => 'Secreto123!',
             'asignaciones' => [['rol_id' => $rol, 'sede_id' => $this->punto->sede_id]]])->assertCreated()->json('id');
         $this->actingAs(Personal::findOrFail($id)->usuario);
         $this->get('/caja')->assertOk()->assertSee('Aprobar diferencia');
         $this->postJson("$url/aprobar", ['motivo' => 'Conteo verificado'])->assertOk()->assertJsonPath('estado', 'aprobado');
+        $this->get('/caja?pendientes=1')->assertOk()->assertSee('Sin diferencias pendientes');
         $this->postJson("$url/aprobar", ['motivo' => 'Otra vez'])->assertUnprocessable();
         $this->assertDatabaseHas('bitacora_auditoria', ['turno_caja_id' => $this->turno, 'accion' => 'caja.aprobacion', 'personal_id' => $id]);
     }
@@ -225,6 +227,6 @@ class ConsistenciaCajaTest extends TestCase
         $this->actingAs(Personal::findOrFail($id)->usuario);
         $this->getJson('/api/auditoria')->assertForbidden();
         $this->postJson("/api/caja/turnos/{$this->turno}/movimientos", ['tipo' => 'retiro', 'importe_centimos' => 100, 'motivo' => 'Cambio', 'clave_solicitud' => 'ajeno'])->assertForbidden();
-        $this->assertDatabaseMissing('movimientos_caja',['turno_caja_id' => $this->turno]);
+        $this->assertDatabaseMissing('movimientos_caja', ['turno_caja_id' => $this->turno]);
     }
 }
