@@ -76,9 +76,9 @@
 @endsection
 
 @section('contenido')
-    <x-ui.tabs :tabs="['resumen' => 'Resumen y Carnet QR', 'membresias' => 'Historial de membresías', 'accesos' => 'Historial de accesos', 'avisos' => 'Avisos']" class="w-full">
+    <x-ui.tabs etiqueta="Ficha del socio" :tabs="['resumen' => 'Resumen y Carnet QR', 'membresias' => 'Historial de membresías', 'accesos' => 'Historial de accesos', 'avisos' => 'Avisos']" class="w-full">
         {{-- Pestaña 1: Superficie única de detalle + Credencial QR equilibrada --}}
-        <div x-show="tab === 'resumen'" class="grid items-stretch gap-5 lg:grid-cols-12">
+        <div x-show="tab === 'resumen'" role="tabpanel" :id="$id('panel', 'resumen')" :aria-labelledby="$id('tab', 'resumen')" class="grid items-stretch gap-5 lg:grid-cols-12">
             {{-- Columna izquierda: 3 bandas separadas por divisores sutiles (sin tarjetas anidadas) --}}
             <section class="flex flex-col justify-between divide-y divide-surface-high/60 rounded-card bg-surface-lowest lg:col-span-8">
                 {{-- Banda 1: Membresía vigente --}}
@@ -206,7 +206,7 @@
         </div>
 
         {{-- Pestaña 2: Historial de membresías en lista compacta --}}
-        <div x-show="tab === 'membresias'" x-cloak>
+        <div x-show="tab === 'membresias'" role="tabpanel" :id="$id('panel', 'membresias')" :aria-labelledby="$id('tab', 'membresias')" x-cloak>
             @if ($socio->membresias->isEmpty())
                 <div class="rounded-card bg-surface-lowest p-6">
                     <x-ui.empty-state icono="card" titulo="Sin historial de membresías" descripcion="Aún no se le ha asignado ninguna membresía." />
@@ -249,7 +249,7 @@
         </div>
 
         {{-- Pestaña 3: Historial de accesos en lista compacta --}}
-        <div x-show="tab === 'accesos'" x-cloak>
+        <div x-show="tab === 'accesos'" role="tabpanel" :id="$id('panel', 'accesos')" :aria-labelledby="$id('tab', 'accesos')" x-cloak>
             @if ($socio->registrosAcceso->isEmpty())
                 <div class="rounded-card bg-surface-lowest p-6">
                     <x-ui.empty-state icono="qr" titulo="Sin accesos registrados" descripcion="Los ingresos de este socio aparecerán aquí." />
@@ -276,7 +276,7 @@
                 </ul>
             @endif
         </div>
-        <div x-show="tab === 'avisos'" x-cloak class="space-y-3">
+        <div x-show="tab === 'avisos'" role="tabpanel" :id="$id('panel', 'avisos')" :aria-labelledby="$id('tab', 'avisos')" x-cloak class="space-y-3">
             <p class="text-caption text-subtext-color">
                 Últimos 20 avisos por correo · Hora de Lima
                 @if (! config('fitnesscat.avisos_socios_enviar'))

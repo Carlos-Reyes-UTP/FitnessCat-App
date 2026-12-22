@@ -17,26 +17,47 @@ export default function paletaBusqueda(destinos = [], buscarSocios = false, urlS
         buscarSocios,
         urlSocios,
         controlador: null,
+        origen: null,
 
-        get lista() {
+        get vistas() {
             const consulta = normalizar(this.consulta.trim());
-            const vistas = consulta === ''
+            return consulta === ''
                 ? this.destinos
                 : this.destinos.filter((destino) => normalizar(`${destino.titulo} ${destino.grupo}`).includes(consulta));
+        },
 
-            return [...this.socios, ...vistas];
+        get lista() {
+            return [...this.socios, ...this.vistas];
         },
 
         abrir() {
+            this.origen = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             this.abierto = true;
             this.consulta = '';
             this.socios = [];
             this.indice = 0;
+            const dlg = this.$refs.dialogo;
+            if (dlg && !dlg.open) {
+                dlg.showModal();
+            }
             this.$nextTick(() => this.$refs.campo?.focus());
         },
 
         cerrar() {
             this.abierto = false;
+            this.controlador?.abort();
+            const dlg = this.$refs.dialogo;
+            if (dlg?.open) {
+                dlg.close();
+            }
+        },
+
+        alCerrarNativo() {
+            this.abierto = false;
+            this.controlador?.abort();
+            const devolver = this.origen;
+            this.origen = null;
+            this.$nextTick(() => devolver?.focus?.());
         },
 
         alternar() {
@@ -55,6 +76,7 @@ export default function paletaBusqueda(destinos = [], buscarSocios = false, urlS
             }
 
             this.indice = (this.indice + paso + total) % total;
+            this.$nextTick(() => document.getElementById(`paleta-opcion-${this.indice}`)?.scrollIntoView({ block: 'nearest' }));
         },
 
         ir(posicion = null) {

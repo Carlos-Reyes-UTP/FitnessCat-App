@@ -14,23 +14,32 @@
                 <span class="block truncate text-caption font-caption text-subtext-color">{{ $organizacion->nombre }}</span>
             @endif
         </div>
-        <button type="button" @click="menuAbierto = !menuAbierto"
-                class="hidden mobile:inline-flex items-center justify-center rounded-pill p-1.5 text-subtext-color hover:bg-surface-container"
-                aria-label="Alternar menú">
-            <x-ui.icon name="menu" />
-        </button>
+        <div class="hidden mobile:flex items-center gap-1.5">
+            <button type="button" @click="$dispatch('abrir-paleta')"
+                    class="inline-flex size-10 items-center justify-center rounded-pill border border-solid border-surface-high bg-surface-lowest text-subtext-color transition hover:bg-surface-container hover:text-default-font"
+                    aria-label="Buscar en FitnessCat">
+                <x-ui.icon name="search" class="text-[18px]" />
+            </button>
+            <button type="button" @click="menuAbierto = !menuAbierto"
+                    :aria-expanded="menuAbierto ? 'true' : 'false'"
+                    aria-controls="sidebar-nav-principal"
+                    class="inline-flex size-10 items-center justify-center rounded-pill text-subtext-color transition hover:bg-surface-container hover:text-default-font"
+                    aria-label="Alternar menú">
+                <x-ui.icon name="menu" />
+            </button>
+        </div>
     </div>
 
     <button type="button" @click="$dispatch('abrir-paleta')"
-            class="flex w-full items-center gap-2.5 rounded-pill bg-surface-lowest px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container mobile:hidden"
+            class="flex w-full items-center gap-2.5 rounded-pill border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container mobile:hidden"
             :class="{ 'mobile:!flex': menuAbierto }"
             aria-label="Buscar en FitnessCat (Ctrl + K)">
         <x-ui.icon name="search" class="text-[16px]" />
         <span class="flex-1 truncate">Buscar…</span>
-        <kbd class="rounded-md bg-surface-low px-1.5 py-0.5 text-[10px] font-label-medium text-subtext-color">Ctrl K</kbd>
+        <kbd class="rounded-md bg-surface-low px-1.5 py-0.5 text-[10px] font-label-medium text-subtext-color mobile:hidden">Ctrl K</kbd>
     </button>
 
-    <div class="flex w-full flex-col items-start gap-3 mobile:hidden" :class="{ 'mobile:!flex': menuAbierto }">
+    <nav id="sidebar-nav-principal" aria-label="Navegación principal" class="flex w-full flex-col items-start gap-3 mobile:hidden" :class="{ 'mobile:!flex': menuAbierto }">
         @foreach ($menu as $grupo)
             <div class="flex w-full flex-col items-start gap-0.5">
                 <span class="w-full px-3 py-0.5 text-label-medium font-label-medium uppercase text-subtext-color">
@@ -38,6 +47,7 @@
                 </span>
                 @foreach ($grupo['items'] as $item)
                     <a href="{{ $item['url'] }}"
+                       @if ($item['activo']) aria-current="page" @endif
                        @class([
                            'flex w-full items-center gap-2.5 rounded-pill px-3 py-2 transition',
                            'bg-surface-highest text-body-bold font-body-bold text-default-font' => $item['activo'],
@@ -49,7 +59,7 @@
                 @endforeach
             </div>
         @endforeach
-    </div>
+    </nav>
 </div>
 
 <div class="mt-4 flex w-full flex-col items-start gap-0.5 border-t border-solid border-surface-high pt-2 mobile:hidden"
@@ -64,9 +74,10 @@
     @endif
 
     <button type="button" x-data @click="$store.tema.alternar()"
+            :aria-pressed="$store.tema.esOscuroActual() ? 'true' : 'false'"
             class="flex w-full items-center gap-2.5 rounded-pill px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container">
-        <x-ui.icon name="moon" class="text-[16px]" />
-        <span>Cambiar tema</span>
+        <span class="material-symbols-rounded text-[16px]" aria-hidden="true" x-text="$store.tema.esOscuroActual() ? 'light_mode' : 'dark_mode'">dark_mode</span>
+        <span x-text="$store.tema.esOscuroActual() ? 'Tema claro' : 'Tema oscuro'">Cambiar tema</span>
     </button>
 
     @if (Route::has('organizaciones.seleccionar') && $usuario?->personalActivo()->count() > 1)

@@ -61,15 +61,18 @@
         @endif
     @endif
 
-    <div class="grid w-full grid-cols-12 items-start gap-6 mobile:grid-cols-1">
+    <div class="grid w-full grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {{-- Escáner / Ingreso manual --}}
-        <div class="col-span-5 mobile:col-span-1"
+        <div class="xl:col-span-5"
              x-data="{
                  camaraActiva: false,
                  errorCamara: null,
                  stream: null,
                  rafId: null,
                  detector: null,
+                 init() {
+                     this.$nextTick(() => this.$refs.inputBusqueda?.focus());
+                 },
                  async toggleCamara() {
                      if (this.camaraActiva) {
                          this.detenerCamara();
@@ -135,10 +138,19 @@
                 <form x-ref="formAcceso" method="POST" action="{{ route('acceso.registrar') }}" class="space-y-4">
                     @csrf
                     <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
-                    <div class="flex gap-4 text-body-bold">
-                        <label><input type="radio" name="tipo" value="entrada" checked> Entrada</label>
-                        <label><input type="radio" name="tipo" value="salida"> Salida</label>
-                    </div>
+                    <fieldset class="space-y-1.5">
+                        <legend class="sr-only">Tipo de registro</legend>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="fc-choice-pill text-caption font-body-bold">
+                                <input type="radio" name="tipo" value="entrada" checked>
+                                <span>Entrada</span>
+                            </label>
+                            <label class="fc-choice-pill text-caption font-body-bold">
+                                <input type="radio" name="tipo" value="salida">
+                                <span>Salida</span>
+                            </label>
+                        </div>
+                    </fieldset>
                     @if ($sedes->count() > 1)
                         <x-ui.select name="sede_id" label="Sede de ingreso" :value="$sedeActivaId" required>
                             @foreach ($sedes as $s)
@@ -173,15 +185,15 @@
 
                     <p x-show="errorCamara" x-cloak x-text="errorCamara" class="rounded-2xl bg-alert-bg px-3.5 py-2 text-caption font-caption text-alert-text"></p>
 
-                    <div class="grid gap-2 sm:grid-cols-2">
+                    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
                         <button type="button"
                                 @click="toggleCamara()"
-                                class="flex w-full items-center justify-center gap-2 rounded-pill bg-surface-container px-4 py-3 text-body-bold font-body-bold text-default-font cursor-pointer hover:bg-surface-high">
+                                class="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-surface-container px-4 py-3 text-body-bold font-body-bold text-default-font cursor-pointer hover:bg-surface-high">
                             <x-ui.icon name="qr" class="text-[18px]" />
-                            <span x-text="camaraActiva ? 'Cerrar cámara' : 'Escanear con cámara'"></span>
+                            <span x-text="camaraActiva ? 'Cerrar cámara' : 'Usar cámara'"></span>
                         </button>
 
-                        <x-ui.button type="submit" class="w-full py-3">
+                        <x-ui.button type="submit" class="w-full whitespace-nowrap py-3">
                             <span>Registrar acceso</span>
                         </x-ui.button>
                     </div>
@@ -190,14 +202,14 @@
         </div>
 
         {{-- Últimos accesos de hoy --}}
-        <div class="col-span-7 mobile:col-span-1">
-            <div class="mb-4 rounded-card bg-surface-lowest p-4">
-                <p class="font-body-bold">Aforo de hoy · {{ $aforo['total'] }} presentes</p>
-                @foreach ($sedes as $s)
-                    <p class="text-caption">{{ $s->nombre }} · {{ $aforo['sedes'][$s->id] ?? 0 }}</p>
-                @endforeach
-                <p class="text-caption text-subtext-color">Entradas sin salida desde medianoche, hora de Lima.</p>
-            </div>
+        <div class="space-y-4 xl:col-span-7">
+            <x-ui.card :titulo="'Aforo de hoy · '.$aforo['total'].' presentes'" subtitulo="Entradas sin salida desde medianoche, hora de Lima">
+                <div class="flex flex-wrap gap-2">
+                    @foreach ($sedes as $s)
+                        <x-ui.badge tono="gris">{{ $s->nombre }} · {{ $aforo['sedes'][$s->id] ?? 0 }}</x-ui.badge>
+                    @endforeach
+                </div>
+            </x-ui.card>
             <x-ui.card titulo="Últimos ingresos de hoy" subtitulo="Actualizado tras cada validación">
                 @forelse ($recientes as $a)
                     <div class="mb-2 flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3 last:mb-0">

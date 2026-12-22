@@ -12,6 +12,14 @@
 @import './utilities/animations.css';
 @import './components/controls.css';
 
+@layer base {
+    input::placeholder,
+    textarea::placeholder {
+        color: var(--color-subtext-color);
+        opacity: 1;
+    }
+}
+
 .fc-card-container {
     container-type: inline-size;
 }

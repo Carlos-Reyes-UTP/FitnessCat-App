@@ -8,7 +8,7 @@
         <span class="mx-auto mb-4 grid size-14 place-items-center rounded-pill bg-alert-bg text-alert-text">
             <x-ui.icon name="warning" class="text-[28px]" />
         </span>
-        <h1 class="text-title-large font-title-large text-default-font">No hay turno de caja abierto</h1>
+        <h2 class="text-title-large font-title-large text-default-font">No hay turno de caja abierto</h2>
         <p class="mt-2 text-body font-body text-subtext-color">
             Para vender productos y registrar pagos debes abrir un turno de caja primero.
         </p>

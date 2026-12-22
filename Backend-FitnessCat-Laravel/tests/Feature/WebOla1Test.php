@@ -6,13 +6,33 @@ use App\Modules\Membresias\Models\OfertaComercial;
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
 use App\Modules\Socios\Models\Socio;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class WebOla1Test extends TestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTransactions, RegistraGymUi;
+
+    public function test_login_dashboard_y_pos_tienen_encabezado_unico_y_salto_al_contenido(): void
+    {
+        $this->verificarEstructura('/login');
+        $this->registrarPropietario('estructura');
+        $this->verificarEstructura('/dashboard');
+        $this->verificarEstructura('/pos');
+    }
+
+    private function verificarEstructura(string $ruta): void
+    {
+        $html = $this->get($ruta)->assertOk()->getContent();
+        $documento = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+
+        $this->assertCount(1, $documento->querySelectorAll('h1'), $ruta);
+        $this->assertCount(1, $documento->querySelectorAll('main#contenido-principal'), $ruta);
+        $this->assertNotNull($documento->querySelector('nav[aria-label]'), $ruta);
+        $this->assertNotNull($documento->querySelector('a[href="#contenido-principal"]'), $ruta);
+    }
 
     public function test_landing_planes_saas_es_publica_y_lista_ofertas(): void
     {
@@ -31,7 +51,7 @@ class WebOla1Test extends TestCase
                 $this->assertTrue(collect($mensajes)->contains(fn ($texto) => str_contains($texto, "plan {$plan} en modalidad {$modalidad}")));
             }
         }
-        $this->get('/login')->assertOk()->assertSee('Consultar planes por WhatsApp')->assertDontSee('/registro');
+        $this->get('/login')->assertOk()->assertSee('Explorar planes y precios')->assertDontSee('/registro');
         $this->get('/registro?oferta_id=1')->assertRedirect('/planes-saas');
         $this->post('/registro')->assertRedirect('/planes-saas');
     }

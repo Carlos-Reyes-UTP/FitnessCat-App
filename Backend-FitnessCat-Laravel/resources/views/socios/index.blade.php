@@ -226,7 +226,7 @@
                             <span class="grid size-12 shrink-0 place-items-center rounded-pill bg-brand-primary text-body-bold font-body-bold text-on-brand-primary"
                                   x-text="socioActivo?.iniciales"></span>
                             <div>
-                                <h1 id="drawer-socio-titulo" class="text-title-large font-title-large text-default-font" x-text="socioActivo?.nombre"></h1>
+                            <h2 id="drawer-socio-titulo" class="text-title-large font-title-large text-default-font" x-text="socioActivo?.nombre"></h2>
                                 <p class="font-mono text-caption text-subtext-color">
                                     Socio N° <span x-text="socioActivo?.numero"></span> · Alta <span x-text="socioActivo?.alta"></span>
                                 </p>

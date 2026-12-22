@@ -15,19 +15,20 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="h-full bg-background font-body text-default-font antialiased">
+<body class="min-h-full bg-background font-body text-default-font antialiased">
 @include('partials.carga', ['variante' => 'app'])
+@include('partials.saltar-contenido')
 @php
     $vistaInicial = isset($resumen['vista_defecto']) ? $resumen['vista_defecto'] : 'admin';
 @endphp
 <div class="flex min-h-screen w-full gap-2 bg-background items-stretch mobile:flex-col"
      x-data="{ menuAbierto: false, vistaDashboard: @js($vistaInicial) }">
 
-    <aside class="flex max-h-[calc(100vh-1.5rem)] w-64 flex-none flex-col items-start justify-between overflow-y-auto rounded-card bg-surface-low px-3 py-4 m-3 mobile:max-h-none mobile:w-full mobile:flex-none mobile:overflow-visible mobile:m-0">
+    <aside class="sticky top-3 self-start flex h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-56 lg:w-64 flex-none flex-col items-start justify-between overflow-y-auto overscroll-contain rounded-card bg-surface-low px-3 py-4 m-3 mobile:static mobile:self-auto mobile:h-auto mobile:max-h-none mobile:w-full mobile:flex-none mobile:overflow-visible mobile:m-0">
         @include('partials.sidebar')
     </aside>
 
-    <main class="flex flex-col items-start gap-6 bg-background px-8 py-8 grow min-w-0 mobile:px-4 mobile:py-4">
+    <main id="contenido-principal" class="flex flex-col items-start gap-6 bg-background px-5 py-6 lg:px-8 lg:py-8 grow min-w-0 mobile:px-4 mobile:py-4">
         <div class="w-full">
             <x-ui.flash />
             @php
@@ -38,7 +39,10 @@
                 <a class="text-brand-primary font-body-bold" href="{{ route('plataforma.index') }}">Administración comercial</a>
             @endcan
             @if (($estadoLicencia['estado'] ?? '') === 'gracia')
-                <p role="alert">Tu periodo de servicio terminó. Renueva durante los días de gracia para evitar el modo de solo lectura.</p>
+                <div class="mb-4 flex w-full flex-wrap items-center gap-3 rounded-card bg-alert-bg px-5 py-3.5 text-alert-text" role="alert">
+                    <x-ui.icon name="warning" class="flex-none text-[20px]" />
+                    <p class="text-body-bold font-body-bold">Tu periodo de servicio terminó. Renueva durante los días de gracia para evitar el modo de solo lectura.</p>
+                </div>
             @endif
             @if (is_array($estadoLicencia) && ! empty($estadoLicencia['modo_solo_lectura']))
                 <div class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-error-bg px-5 py-3.5 text-error-text" role="alert">
