@@ -16,17 +16,29 @@ class AreaWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $sedesDisponibles = $request->attributes->get('sedes_disponibles', collect());
 
-        $query = Area::with('sede')->where('organizacion_id', $organizacionId);
+        $query = Area::with('sede')->withCount('puntosVenta')->where('organizacion_id', $organizacionId);
         $this->aplicarFiltroSedesPermitidas($request, $query);
 
         if ($request->filled('sede_id')) {
             $query->where('sede_id', $request->integer('sede_id'));
         }
 
+        if ($request->filled('q')) {
+            $q = trim($request->string('q')->toString());
+            $query->where(static function ($sub) use ($q): void {
+                $sub->where('nombre', 'ilike', "%{$q}%")
+                    ->orWhere('ubicacion', 'ilike', "%{$q}%");
+            });
+        }
+
         return view('areas.index', [
             'areas' => $query->orderBy('sede_id')->orderBy('id')->get(),
             'sedes' => $sedesDisponibles,
             'sedeFiltro' => $request->integer('sede_id') ?: null,
+            'filtros' => [
+                'q' => $request->string('q')->toString(),
+                'sede_id' => $request->integer('sede_id') ?: '',
+            ],
         ]);
     }
 

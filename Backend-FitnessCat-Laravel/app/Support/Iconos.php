@@ -36,6 +36,15 @@ final class Iconos
         'arrow_left' => 'arrow_back',
         'plus' => 'add',
         'location' => 'location_on',
+        'edit' => 'edit',
+        'delete' => 'delete',
+        'bolt' => 'bolt',
+        'calendar' => 'calendar_month',
+        'schedule' => 'schedule',
+        'mail' => 'mail',
+        'refresh' => 'refresh',
+        'history' => 'history',
+        'send' => 'send',
     ];
 
     public static function glifo(string $nombre): string

@@ -7,12 +7,14 @@
             <span class="text-caption font-caption text-subtext-color">Comercial · Caja</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Turnos de caja</h1>
         </div>
-        @if (\App\Modules\Ventas\Services\BitacoraService::sedes(request()->attributes->get('personal_actual')) !== [])
-            <x-ui.button variant="outlined" :href="route('caja.auditoria')">Bitácora</x-ui.button>
-        @endif
-        @permiso('caja.operar')
-            <x-ui.button @click="$dispatch('abrir-modal', 'abrir-turno')">Abrir turno de caja</x-ui.button>
-        @endpermiso
+        <div class="flex flex-wrap items-center gap-2">
+            @if (\App\Modules\Ventas\Services\BitacoraService::sedes(request()->attributes->get('personal_actual')) !== [])
+                <x-ui.button variant="outlined" :href="route('caja.auditoria')">Bitácora</x-ui.button>
+            @endif
+            @permiso('caja.operar')
+                <x-ui.button @click="$dispatch('abrir-modal', 'abrir-turno')">Abrir turno de caja</x-ui.button>
+            @endpermiso
+        </div>
     </header>
 @endsection
 
@@ -40,7 +42,7 @@
                         </div>
                         @if ($puedeCerrar)
                             <button type="button" @click="$dispatch('abrir-modal', 'cerrar-turno-{{ $t->id }}')"
-                                    class="rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-default-font cursor-pointer hover:opacity-90">
+                                    class="shrink-0 whitespace-nowrap rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-body-bold text-default-font cursor-pointer hover:opacity-90">
                                 Cerrar turno
                             </button>
                         @endif
@@ -66,8 +68,8 @@
                             <form method="POST" action="{{ route('caja.cerrar', $t->id) }}" class="space-y-4">
                                 @csrf
                                 <p class="text-caption">Cuenta el efectivo físico, sin incluir pagos digitales. Si hay una diferencia, se requiere una observación y la revisión de otro responsable.</p>
-                                <x-ui.input name="observacion" label="Observación del cierre" maxlength="500" />
-                                <x-ui.input name="conteo" label="Conteo real en caja" type="number" step="0.01" min="0"
+                                <x-ui.input id="cierre-observacion-{{ $t->id }}" name="observacion" label="Observación del cierre" maxlength="500" />
+                                <x-ui.input id="cierre-conteo-{{ $t->id }}" name="conteo" label="Conteo real en caja" type="number" step="0.01" min="0"
                                             required />
                                 <div class="flex justify-end gap-2 pt-2">
                                     <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'cerrar-turno-{{ $t->id }}')">Cancelar</x-ui.button>
@@ -82,11 +84,35 @@
     @endif
 
     {{-- Historial de turnos --}}
-    <div class="w-full space-y-2 rounded-card bg-surface-lowest p-4">
-        <p class="px-2 pb-1 text-title-medium font-title-medium text-default-font">Historial de turnos</p>
+    <div class="w-full space-y-2 rounded-card bg-surface-lowest p-4 dark:border dark:border-solid dark:border-surface-high">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
+            <h2 class="text-title-medium font-title-medium text-default-font">Historial de turnos</h2>
+            @permiso('ventas.anular', 'ventas.cobrar', 'membresias.cobrar', 'ingresos.ver')
+                @funcion('pagos')
+                    @if (Route::has('devoluciones.index'))
+                        <a href="{{ route('devoluciones.index') }}"
+                           class="inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-caption font-caption text-subtext-color transition hover:bg-surface-low hover:text-default-font">
+                            <x-ui.icon name="receipt" class="text-[16px]" />
+                            <span>Historial de devoluciones</span>
+                        </a>
+                    @endif
+                @endfuncion
+            @endpermiso
+        </div>
         <div class="flex flex-wrap gap-3">
-            <x-ui.button variant="outlined" :href="route('caja.index', request()->only('sede_id'))">Todos</x-ui.button>
-            <x-ui.button variant="outlined" :href="route('caja.index', request()->only('sede_id') + ['pendientes'=>1])">Por revisar ({{ $cantidadPendiente }})</x-ui.button>
+            <x-ui.button :variant="request()->boolean('pendientes') ? 'outlined' : 'primary'"
+                         :aria-current="request()->boolean('pendientes') ? null : 'page'"
+                         :href="route('caja.index', request()->only('sede_id'))">Todos</x-ui.button>
+            <x-ui.button :variant="request()->boolean('pendientes') ? 'primary' : 'outlined'"
+                         :aria-current="request()->boolean('pendientes') ? 'page' : null"
+                         :href="route('caja.index', request()->only('sede_id') + ['pendientes'=>1])">
+                <span>Por revisar</span>
+                <span @class([
+                    'ml-1.5 inline-flex items-center rounded-pill px-1.5 py-0.5 text-[11px] font-caption tabular-nums leading-none',
+                    'bg-on-brand-primary/20 text-on-brand-primary' => request()->boolean('pendientes'),
+                    'bg-surface-container text-subtext-color' => ! request()->boolean('pendientes'),
+                ])>{{ $cantidadPendiente }}</span>
+            </x-ui.button>
         </div>
         @if ($cantidadPendiente)
             <p class="rounded-xl bg-surface-low p-3 text-caption">Revisión independiente · Si atendiste solo, el cierre queda registrado y puedes abrir el siguiente turno. Pide a otro responsable con acceso a ingresos y gestión de personal que revise la diferencia. El cajero no puede aprobar su propio cierre.</p>
@@ -98,61 +124,74 @@
                 $esperado = $arqueo['efectivo_esperado_centimos'];
                 $diferencia = $arqueo['diferencia_centimos'];
             @endphp
-            <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3">
-                <div>
-                    <p class="text-body-bold font-body-bold text-default-font">
-                        Turno #{{ $t->id }} · {{ $t->puntoVenta?->nombre }}
-                    </p>
-                    <p class="text-caption font-caption text-subtext-color">
-                        {{ $t->personal?->usuario?->nombre }} · {{ \Illuminate\Support\Carbon::parse($t->abierto_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
-                        @if ($t->cerrado_en)
-                            → {{ \Illuminate\Support\Carbon::parse($t->cerrado_en)->timezone('America/Lima')->format('H:i') }}
-                            @if ($t->alertado_en)
-                                · Alerta resuelta al cierre
+            <article class="flex flex-col gap-2.5 rounded-2xl bg-surface-low px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="text-body-bold font-body-bold text-default-font">
+                            Turno #{{ $t->id }} · {{ $t->puntoVenta?->nombre }}
+                        </p>
+                        <p class="text-caption font-caption text-subtext-color">
+                            {{ $t->personal?->usuario?->nombre }} · {{ \Illuminate\Support\Carbon::parse($t->abierto_en)->timezone('America/Lima')->format('d/m/Y H:i') }}
+                            @if ($t->cerrado_en)
+                                → {{ \Illuminate\Support\Carbon::parse($t->cerrado_en)->timezone('America/Lima')->format('H:i') }}
+                                @if ($t->alertado_en)
+                                    · Alerta resuelta al cierre
+                                @endif
                             @endif
-                        @endif
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-3">
-                    @if ($t->cerrado_en)
-                    <div class="text-right text-caption tabular-nums">
-                        <p>Ingresos {{ \App\Support\Dinero::formato($arqueo['ingresos_centimos']) }} · Retiros {{ \App\Support\Dinero::formato($arqueo['retiros_centimos']) }} · Gastos {{ \App\Support\Dinero::formato($arqueo['gastos_centimos']) }}</p>
-                        <p class="text-default-font">Efectivo esperado: {{ \App\Support\Dinero::formato($esperado) }}</p>
-                        <p class="text-subtext-color">Otros medios (neto): {{ \App\Support\Dinero::formato($arqueo['otros_medios_neto_centimos']) }}</p>
-                        @foreach ($arqueo['neto_por_medio_centimos'] as $medio => $neto)
-                            <p class="text-subtext-color">{{ ucfirst($medio) }} · Neto {{ \App\Support\Dinero::formato($neto) }}</p>
-                        @endforeach
-                        @if ($t->cerrado_en)
-                            <p class="text-subtext-color">Conteo: {{ \App\Support\Dinero::formato((int) $t->conteo_centimos) }}</p>
-                        @endif
+                        </p>
                     </div>
 
-                    @endif
-                    @if ($t->cerrado_en === null)
-                        <x-ui.badge tono="verde">Abierto</x-ui.badge>
-                    @elseif ($diferencia === 0)
-                        <x-ui.badge tono="verde">Cuadrado</x-ui.badge>
-                    @else
-                        <x-ui.badge tono="ambar">Dif. {{ \App\Support\Dinero::formato($diferencia) }}</x-ui.badge>
-                        <div class="space-y-2 text-caption">
-                            <p>{{ $t->observacion_cierre }}</p>
-                            @if ($arqueo['estado'] === 'pendiente')
-                                <strong>Pendiente de aprobación</strong>
-                                @php $supervisor = request()->attributes->get('personal_actual'); @endphp
-                                @if ($supervisor->id !== $t->personal_id && $supervisor->tienePermiso('personal.gestionar',$t->sede_id,$t->puntoVenta->area_id) && $supervisor->tienePermiso('ingresos.ver',$t->sede_id,$t->puntoVenta->area_id))
-                                    <form method="POST" action="{{ route('caja.aprobar',$t->id) }}" class="space-y-2">
-                                        @csrf
-                                        <x-ui.input name="motivo" label="Motivo de aprobación" maxlength="500" required />
-                                        <x-ui.button type="submit">Aprobar diferencia</x-ui.button>
-                                    </form>
-                                @endif
-                            @elseif ($t->aprobacion)
-                                <p>Aprobada por personal #{{ $t->aprobacion->personal_id }} · {{ $t->aprobacion->motivo }}</p>
-                            @endif
-                        </div>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        @if ($t->cerrado_en)
+                            <span class="text-caption tabular-nums text-subtext-color">
+                                Conteo <strong class="text-default-font">{{ \App\Support\Dinero::formato((int) $t->conteo_centimos) }}</strong>
+                            </span>
+                        @endif
+                        @if ($t->cerrado_en === null)
+                            <x-ui.badge tono="verde">Abierto</x-ui.badge>
+                        @elseif ($diferencia === 0)
+                            <x-ui.badge tono="verde">Cuadrado</x-ui.badge>
+                        @else
+                            <x-ui.badge tono="ambar">Dif. {{ \App\Support\Dinero::formato($diferencia) }}</x-ui.badge>
+                        @endif
+                    </div>
                 </div>
+
+                @if ($t->cerrado_en !== null && $diferencia !== 0)
+                    <div class="space-y-2 border-t border-solid border-surface-high/60 pt-2.5 text-caption">
+                        @if ($t->observacion_cierre)
+                            <p class="text-default-font">{{ $t->observacion_cierre }}</p>
+                        @endif
+                        @if ($arqueo['estado'] === 'pendiente')
+                            <strong class="block text-alert-text">Pendiente de aprobación</strong>
+                            @php $supervisor = request()->attributes->get('personal_actual'); @endphp
+                            @if ($supervisor->id !== $t->personal_id && $supervisor->tienePermiso('personal.gestionar',$t->sede_id,$t->puntoVenta->area_id) && $supervisor->tienePermiso('ingresos.ver',$t->sede_id,$t->puntoVenta->area_id))
+                                <form method="POST" action="{{ route('caja.aprobar',$t->id) }}" class="space-y-2 pt-1">
+                                    @csrf
+                                    <x-ui.input id="aprobar-motivo-{{ $t->id }}" name="motivo" label="Motivo de aprobación" maxlength="500" required />
+                                    <x-ui.button type="submit">Aprobar diferencia</x-ui.button>
+                                </form>
+                            @endif
+                        @elseif ($t->aprobacion)
+                            <p class="text-subtext-color">Aprobada por personal #{{ $t->aprobacion->personal_id }} · {{ $t->aprobacion->motivo }}</p>
+                        @endif
+                    </div>
+                @endif
+
+                @if ($t->cerrado_en)
+                    <details class="fc-disclosure w-full border-t border-solid border-surface-high/60 pt-2.5 text-caption">
+                        <summary class="font-body-bold text-subtext-color hover:text-default-font">Ver detalle de arqueo</summary>
+                        <div class="mt-2 grid gap-1.5 sm:grid-cols-2 tabular-nums">
+                            <p>Ingresos {{ \App\Support\Dinero::formato($arqueo['ingresos_centimos']) }} · Retiros {{ \App\Support\Dinero::formato($arqueo['retiros_centimos']) }} · Gastos {{ \App\Support\Dinero::formato($arqueo['gastos_centimos']) }}</p>
+                            <p class="text-default-font">Efectivo esperado: {{ \App\Support\Dinero::formato($esperado) }}</p>
+                            <p class="text-subtext-color">Otros medios (neto): {{ \App\Support\Dinero::formato($arqueo['otros_medios_neto_centimos']) }}</p>
+                            <p class="text-subtext-color">Conteo: {{ \App\Support\Dinero::formato((int) $t->conteo_centimos) }}</p>
+                            @foreach ($arqueo['neto_por_medio_centimos'] as $medio => $neto)
+                                <p class="text-subtext-color">{{ ucfirst($medio) }} · Neto {{ \App\Support\Dinero::formato($neto) }}</p>
+                            @endforeach
+                        </div>
+                    </details>
+                @endif
             </article>
         @empty
             @if (request()->boolean('pendientes'))
@@ -176,7 +215,7 @@
             <form method="POST" action="{{ route('caja.abrir') }}" class="space-y-4">
                 @csrf
                 @if ($sedes->count() > 1)
-                    <x-ui.select name="sede_id" label="Sede" :value="$sedeActivaId" required>
+                    <x-ui.select id="abrir-turno-sede" name="sede_id" label="Sede" :value="$sedeActivaId" required>
                         @foreach ($sedes as $s)
                             <option value="{{ $s->id }}" @selected((int) $sedeActivaId === (int) $s->id)>{{ $s->nombre }}</option>
                         @endforeach
@@ -185,13 +224,13 @@
                     <input type="hidden" name="sede_id" value="{{ $sedeActivaId }}">
                 @endif
 
-                <x-ui.select name="punto_venta_id" label="Punto de venta" required>
+                <x-ui.select id="abrir-turno-pv" name="punto_venta_id" label="Punto de venta" required>
                     @foreach ($puntosVenta as $pv)
-                        <option value="{{ $pv->id }}">{{ $pv->nombre }} ({{ $pv->sede?->codigo }})</option>
+                        <option value="{{ $pv->id }}" @selected((string) old('punto_venta_id', $puntosVenta->count() === 1 ? $puntosVenta->first()->id : '') === (string) $pv->id)>{{ $pv->nombre }} ({{ $pv->sede?->codigo }})</option>
                     @endforeach
                 </x-ui.select>
 
-                <x-ui.input name="apertura" label="Monto inicial en caja" type="number" step="0.01" min="0" value="100.00" required />
+                <x-ui.input id="abrir-turno-apertura" name="apertura" label="Monto inicial en caja" type="number" step="0.01" min="0" value="100.00" required />
 
                 <div class="flex justify-end gap-2 pt-2">
                     <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'abrir-turno')">Cancelar</x-ui.button>

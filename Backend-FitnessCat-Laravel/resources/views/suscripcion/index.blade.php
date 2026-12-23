@@ -4,7 +4,7 @@
 @section('encabezado')
     <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
         <div class="flex flex-col items-start gap-0.5">
-            <span class="text-caption font-caption text-subtext-color">Mi gimnasio · Modalidad Nube</span>
+            <span class="text-caption font-caption text-subtext-color">Configuración · Modalidad Nube</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Suscripción y contratos</h1>
         </div>
         @can('administrar-plataforma')
@@ -16,7 +16,6 @@
 @endsection
 
 @section('contenido')
-    @include('partials.subnav-gimnasio')
 
     @php
         $hoyLima = \Illuminate\Support\Carbon::now(\App\Modules\Membresias\Services\PlanComercialService::ZONA_HORARIA_NEGOCIO)->toDateString();

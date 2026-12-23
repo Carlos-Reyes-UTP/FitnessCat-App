@@ -51,7 +51,7 @@
                     <div class="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3">
                         <div>
                             <p class="text-body-bold font-body-bold text-default-font">{{ $d->nombre_ticket ?? $d->producto?->nombre }}</p>
-                            <p class="font-mono text-caption text-subtext-color">
+                            <p class="text-caption font-caption tabular-nums text-subtext-color">
                                 {{ $d->cantidad }} × {{ \App\Support\Dinero::formato((int) $d->precio_unitario_centimos) }}
                             </p>
                         </div>
@@ -71,7 +71,7 @@
                 <div class="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3">
                     <div>
                         <p class="text-body-bold font-body-bold text-default-font">{{ $p->metodo }} · Pago #{{ $p->id }} @if ($p->referencia) · Ref. {{ $p->referencia }} @endif</p>
-                        <p class="font-mono text-caption text-subtext-color">{{ \Illuminate\Support\Carbon::parse($p->pagado_en)->timezone('America/Lima')->format('d/m/Y H:i') }}</p>
+                        <p class="text-caption font-caption tabular-nums text-subtext-color">{{ \Illuminate\Support\Carbon::parse($p->pagado_en)->timezone('America/Lima')->format('d/m/Y H:i') }}</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <x-ui.money :centimos="(int) $p->importe_centimos" class="text-body-bold font-body-bold text-default-font" />

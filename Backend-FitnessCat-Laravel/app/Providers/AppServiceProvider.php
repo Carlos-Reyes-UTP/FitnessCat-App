@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Modules\Membresias\Services\PlanComercialService;
 use App\Modules\Ventas\Services\BitacoraService;
 use App\Support\Menu;
 use App\Support\MonitorAutomatizaciones;
@@ -32,34 +31,19 @@ class AppServiceProvider extends ServiceProvider
             return $personal !== null && $personal->tieneAlgunPermiso($codigos);
         });
 
-        Blade::if('funcion', static function (string $funcion): bool {
-            $organizacionId = request()->attributes->get('organizacion_actual_id');
+        Blade::if('funcion', static fn (string $funcion): bool => app(Menu::class)->tieneFuncion($funcion));
 
-            return $organizacionId !== null
-                && app(PlanComercialService::class)->tieneFuncion((int) $organizacionId, $funcion);
-        });
-
-        View::composer(['partials.sidebar', 'partials.paleta-busqueda'], static function ($view): void {
+        // Sidebar y buscador comparten el filtrado solo durante este renderizado.
+        View::composer('layouts.app', static function ($view): void {
             $menu = app(Menu::class);
             $personal = request()->attributes->get('personal_actual');
-            $organizacionId = request()->attributes->get('organizacion_actual_id');
 
             $view->with('menu', $menu->construir());
             $view->with('destinos', $menu->destinos());
             $view->with('puedeBuscarSocios', $personal !== null
                 && $personal->tieneAlgunPermiso(['socios.registrar', 'socios.asignados'])
-                && $organizacionId !== null
-                && app(PlanComercialService::class)->tieneFuncion((int) $organizacionId, 'socios'));
+                && $menu->tieneFuncion('socios'));
         });
-    }
-
-    /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        // Una sola instancia por request: el menú y el buscador comparten el filtrado.
-        $this->app->singleton(Menu::class);
     }
 
     /**

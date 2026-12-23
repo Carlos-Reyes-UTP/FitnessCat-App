@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Modules\Acceso\Services\AccesoService;
 use App\Modules\Dashboard\Services\DashboardService;
-use App\Modules\Inventario\Models\Producto;
 use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,17 +34,8 @@ class DashboardWebController extends Controller
             $hoy,
         );
 
-        $productosRapidos = $this->planTieneFuncion($request, 'ventas')
-            ? Producto::where('organizacion_id', $organizacionId)
-                ->whereNull('retirado_en')
-                ->orderBy('nombre')
-                ->limit(12)
-                ->get(['id', 'nombre', 'sku', 'precio_centimos'])
-            : collect();
-
         return view('dashboard', [
             'resumen' => $resumen,
-            'productosRapidos' => $productosRapidos,
         ]);
     }
 

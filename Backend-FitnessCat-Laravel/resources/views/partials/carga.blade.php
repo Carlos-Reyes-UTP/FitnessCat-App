@@ -312,7 +312,6 @@
 
 <script>
     (function () {
-        var MIN_MS = 150;
         var MAX_MS = 1500;
         var CLAVE = 'fitnesscat-carga-vista';
 
@@ -336,7 +335,6 @@
 
         html.classList.add('fc-carga-on');
 
-        var inicio = Date.now();
         var ocultado = false;
 
         function ocultar() {
@@ -362,15 +360,10 @@
             } catch (e) {}
         }
 
-        function alParsear() {
-            var restante = Math.max(0, MIN_MS - (Date.now() - inicio));
-            window.setTimeout(ocultar, restante);
-        }
-
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', alParsear, { once: true });
+            document.addEventListener('DOMContentLoaded', ocultar, { once: true });
         } else {
-            alParsear();
+            ocultar();
         }
 
         // Red de seguridad: nunca dejar la pantalla bloqueada.

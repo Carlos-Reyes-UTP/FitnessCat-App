@@ -31,6 +31,7 @@ class VerificarVigenciaLicencia
 
         $estado = $this->licenciaLocalService->estadoOrganizacion((int) $organizacionId);
         $request->attributes->set('estado_licencia', $estado);
+        $request->attributes->set('estado_licencia_organizacion_id', (int) $organizacionId);
 
         if (empty($estado['modo_solo_lectura'])) {
             return $next($request);

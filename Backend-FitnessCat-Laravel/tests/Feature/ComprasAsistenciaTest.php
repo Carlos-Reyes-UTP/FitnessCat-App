@@ -302,4 +302,107 @@ class ComprasAsistenciaTest extends TestCase
         $this->get('/horarios')->assertForbidden();
         $this->postJson('/api/asistencia/plantillas', $payload)->assertForbidden();
     }
+
+    public function test_guardar_plantilla_y_repartir_en_un_solo_paso(): void
+    {
+        $payload = $this->sede + [
+            'personal_ids' => [$this->empleado],
+            'desde' => '2027-02-01',
+            'hasta' => '2027-02-03',
+            'inicio' => '14:00',
+            'fin' => '20:00',
+            'dias' => [1, 2, 3, 4, 5],
+            'omitir_conflictos' => 1,
+            'guardar_plantilla' => 1,
+            'nombre_plantilla' => 'Tarde Express',
+        ];
+
+        $this->post('/asistencia/horarios', $payload)
+            ->assertRedirect()
+            ->assertSessionHas('exito', fn ($mensaje) => str_contains($mensaje, 'Tarde Express'))
+            ->assertSessionHas('plantilla_seleccionada_id');
+
+        $this->assertDatabaseHas('plantillas_horario', [
+            'sede_id' => $this->pv->sede_id,
+            'nombre' => 'Tarde Express',
+        ]);
+        $this->assertSame(3, DB::table('jornadas_personal')->where('sede_id', $this->pv->sede_id)->count());
+
+        // Nombre duplicado debe reportarse bajo nombre_plantilla sin crear nuevas jornadas
+        $this->postJson('/api/asistencia/horarios', array_replace($payload, [
+            'desde' => '2027-02-08',
+            'hasta' => '2027-02-08',
+            'nombre_plantilla' => 'tarde express',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nombre_plantilla');
+
+        $this->assertSame(3, DB::table('jornadas_personal')->where('sede_id', $this->pv->sede_id)->count());
+    }
+
+    public function test_horarios_muestra_resumen_por_sede_y_jornadas_en_otra_sede(): void
+    {
+        $rolEntrenador = DB::table('roles')->where('organizacion_id', $this->pv->organizacion_id)->where('nombre', 'Entrenador')->value('id');
+        $sede2 = $this->postJson('/api/sedes', [
+            'nombre' => 'Sede Norte',
+            'codigo' => 'NOR',
+            'zona_horaria' => 'America/Lima',
+        ])->assertCreated()->json('id');
+
+        $empMulti = $this->postJson('/api/personal', [
+            'nombre' => 'Carlos Multisede',
+            'correo' => 'carlos.multi@fitnesscat.local',
+            'contrasena' => 'Secreto123!',
+            'asignaciones' => [
+                ['sede_id' => $this->pv->sede_id, 'rol_id' => $rolEntrenador],
+                ['sede_id' => $sede2, 'rol_id' => $rolEntrenador],
+            ],
+        ])->assertCreated()->json('id');
+
+        $empExclusivo = $this->postJson('/api/personal', [
+            'nombre' => 'Lucía Centro',
+            'correo' => 'lucia.centro@fitnesscat.local',
+            'contrasena' => 'Secreto123!',
+            'asignaciones' => [
+                ['sede_id' => $this->pv->sede_id, 'rol_id' => $rolEntrenador],
+            ],
+        ])->assertCreated()->json('id');
+
+        // Jornada en Sede Norte para el empleado multisede
+        $this->postJson('/api/asistencia/horarios', [
+            'sede_id' => $sede2,
+            'personal_ids' => [$empMulti],
+            'desde' => '2027-02-02',
+            'hasta' => '2027-02-03',
+            'inicio' => '08:00',
+            'fin' => '14:00',
+        ])->assertCreated();
+
+        $resp = $this->getJson("/api/asistencia/plantillas?sede_id={$this->pv->sede_id}&mes=2027-02")->assertOk();
+        $resumenSedes = collect($resp->json('resumenSedes'));
+        $equipo = collect($resp->json('equipo'));
+
+        $this->assertSame(2, $resumenSedes->count());
+        $this->assertSame(3, $resumenSedes->firstWhere('id', $this->pv->sede_id)['equipo_count']);
+        $this->assertSame(2, $resumenSedes->firstWhere('id', $sede2)['equipo_count']);
+        $this->assertSame(1, $resumenSedes->firstWhere('id', $sede2)['sin_horario_count']);
+
+        $multi = $equipo->firstWhere('id', $empMulti);
+        $this->assertSame('multisede', $multi['alcance']);
+        $this->assertSame(2, $multi['sedes_count']);
+        $this->assertSame(0, $multi['jornadas_mes']);
+        $this->assertSame(2, $multi['jornadas_otras_sedes']);
+
+        $excl = $equipo->firstWhere('id', $empExclusivo);
+        $this->assertSame('exclusivo', $excl['alcance']);
+        $this->assertSame(1, $excl['sedes_count']);
+        $this->assertSame(0, $excl['jornadas_otras_sedes']);
+
+        $this->get("/horarios?sede_id={$this->pv->sede_id}&mes=2027-02")
+            ->assertOk()
+            ->assertSee('Sede Centro')
+            ->assertSee('Sede Norte')
+            ->assertSee('Equipo de Sede Centro')
+            ->assertSee('Carlos Multisede');
+    }
 }

@@ -1,8 +1,54 @@
 # FitnessCat frontend release QA
 
-**SHIP** · 22 December 2026 · `Backend-FitnessCat-Laravel` · [Audit baseline](frontend-ux-audit.md)
+**SHIP** · 23 December 2026 · `Backend-FitnessCat-Laravel` · [Audit baseline](frontend-ux-audit.md) · [Flow restructure blueprint](flow-restructure-blueprint.md)
 
-## D1–D5 retest
+## Flow Restructure (Phases 1–6) & QA Closures — 23 December 2026
+
+All 6 phases of the workflow restructure and the previously open UI/QA items passed automated and live browser verification with zero failures, zero console/page errors, and zero horizontal overflow.
+
+### Delivered Phases & Browser Verification Summary (`1440×900` & `390×844`, Light & Dark)
+
+| Phase | Scope & Key Changes | Automated Tests | Live Browser (`1440px` & `390px`, Light & Dark) |
+|---|---|---|---|
+| **1 · Shell & Navigation IA** | 4 role-aligned groups (`Operación`, `Gestión`, `Equipo`, `Configuración`), rebuilt `subnav-equipo` & `subnav-configuracion`, simplified `subnav-catalogo` & `subnav-ventas`, deduplicated expiry banner, `$errors` 404 guard & `local` `plan-requerido` fix | `Phase1NavigationShellTest` | PASS · Role nav across Owner/Admin/Receptionist, `/reportes` clean 404, 0 console errors, 0 overflow |
+| **2 · Zero Dead-Ends** | `/pos` inline `"Abrir turno y empezar"` (`volver=pos`), SKU auto-clear/refocus, cash tender chips & `ultima_venta` strip; `/acceso` actionable `RECHAZADO` CTAs, 1-click `Salida`, `GET /buscar/socios` typeahead; `/asistencia` single terminal banner & `$miAsistenciaAbierta` CTA | `Phase2ZeroDeadEndsTest` | PASS · All 3 screens verified, 0 console errors, 0 overflow |
+| **3 · Collections Hub** | `/pagos` filterable `Por cobrar` queue + 1-click `Cobrar`, inline `Devolver` modal, discrete `devoluciones.index` link, clean `volver` redirect removing `?cobrar=` loop | `Phase3CollectionsHubTest`, `pagos.test.js` | PASS · Collection, split payment & inline refund verified, 0 console errors, 0 overflow |
+| **4 · Membership Sale + Pay** | `Cobrar ahora` switch (`ventaMembresia`) in `#nueva-membresia`, `#renovar-socio`, `#renovar-ficha`; atomic `DB::transaction()` + deterministic `:pago` idempotency key; `Con saldo` filter & `⋯` dropdown on `/membresias`; `QR` pill removed & contextual CTA on `/socios`; `Planes y reglas` tab | `Phase4MembershipSaleCollectionTest`, `pagos.test.js` | PASS · Member -> sell+pay -> QR check-in verified, reactive `Saldo restante`, unclipped `⋯` menu, clean 390px stacking |
+| **5 · Unified Inventory Hub** | `/productos` responsive `Productos y stock` table (`OK`/`Bajo`/`Agotado`), `Categorías (N)` drawer, atomic `#nuevo-producto` opening stock + `:stock` idempotency key, inline `+ Stock`/`Ajustar`; `/compras` `Proveedores (N)` drawer & full-width responsive margin table | `Phase5InventoryHubTest` | PASS · Category drawer, opening stock, inline `+ Stock`/`Ajustar`, purchase logging, backward-compat `/inventario` & `/categorias`, 0 overflow at `1440px` & `390px` |
+| **6 · Visual Schedule Workspace** | `/horarios` 2-column split with built-in 1-click shift presets (`Mañana 06-14`, `Tarde 14-22`, `Full 08-17`, `Personalizado`) working with 0 templates, `< Semana >` switcher with inline SVG chevrons, `Plantillas` drawer, 7-day grid with dashed ghost previews & sticky `Aplicar horario` bar | `Phase6VisualScheduleWorkspaceTest`, `asistencia.test.js` | PASS · Zero-template start, multi-staff bulk assign, conflict skip, `Plantillas` drawer, 0 console errors, 0 overflow |
+
+### Previously Open QA Items Closed
+
+- **D6 (`PromocionController` & `promociones.blade.php`):** Added decimal `importe` validation (`regex:/^\d{1,8}([.,]\d{1,2})?$/`) with localized validation messages and range alignment.
+- **D7 (`IdCampo`):** Added `App\Support\IdCampo::para()` to derive deterministic unique fallback IDs for shared `<x-ui.input>` and `<x-ui.select>` controls.
+- **D9 (`/membresias` filter reset):** `Limpiar ×` now resets whenever `$filtros['q'] !== '' || $filtros['estado'] !== 'vigentes'`.
+- **D11 (`button.blade.php`):** Disabled primary buttons render an explicit `1px` `outline-variant` border with solid fill and legible subtext.
+- **D13 (`controls.css` & `pos/index.blade.php`):** Replaced gradient-based `.fc-spinner` with pure border-color animation and removed `animate-pulse` from application views.
+- **Test Isolation (`InvitacionesTest`, `AvisosSociosTest`, `LimpiezaTemporalesTest`, `UiSharedComponentsTest`):** Scoped organization-specific DB assertions so the full suite passes deterministically on both clean and populated local PostgreSQL databases.
+
+### Final Automated Verification (23 December 2026)
+
+```text
+npm run build
+public/build/assets/app-BEvp6vLb.css                             112.12 kB │ gzip: 21.28 kB
+public/build/assets/app-Svi_ewWp.js                              179.11 kB │ gzip: 54.48 kB
+✓ built in 931ms
+
+node --test tests/js/*.test.js
+ℹ tests 45
+ℹ pass 45
+ℹ fail 0
+
+vendor/bin/pint --test tests/Feature/Phase1NavigationShellTest.php tests/Feature/Phase2ZeroDeadEndsTest.php tests/Feature/Phase3CollectionsHubTest.php tests/Feature/Phase4MembershipSaleCollectionTest.php tests/Feature/Phase5InventoryHubTest.php tests/Feature/Phase6VisualScheduleWorkspaceTest.php tests/Feature/UiSharedComponentsTest.php tests/Feature/InvitacionesTest.php tests/Feature/AvisosSociosTest.php tests/Feature/LimpiezaTemporalesTest.php
+{"tool":"pint","result":"passed"}
+
+php artisan test --no-ansi
+{"tool":"phpunit","result":"passed","tests":282,"passed":282,"assertions":4957,"duration_ms":320580}
+```
+
+---
+
+## D1–D5 retest (22 December 2026)
 
 Under the audit’s zero Critical/High rule, all five blockers are closed. D6–D14 retain their earlier findings and coverage limits. This verdict covers the requested frontend fixes. It does not resolve the unrelated working-tree changes or grant acceptance of the remaining design deviations.
 

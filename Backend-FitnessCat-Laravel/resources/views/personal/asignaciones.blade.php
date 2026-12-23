@@ -1,9 +1,20 @@
 @php
-    $filas = $miembro?->asignacionesRoles->map(fn ($a) => [
-        'rol' => (string) $a->rol_id, 'sede' => (string) $a->sede_id, 'area' => (string) $a->area_id,
-    ])->values()->all() ?: [['rol' => '', 'sede' => (string) $sedes->first()?->id, 'area' => '']];
+    $origen = $origen ?? null;
+    $usarOld = $origen !== null && old('_origen_modal') === $origen && is_array(old('asignaciones'));
+    $filasOld = $usarOld
+        ? collect(old('asignaciones'))->map(static fn ($a) => [
+            'rol' => (string) ($a['rol_id'] ?? ''),
+            'sede' => (string) ($a['sede_id'] ?? ''),
+            'area' => (string) ($a['area_id'] ?? ''),
+        ])->values()->all()
+        : [];
+    $filas = $filasOld ?: ($miembro?->asignacionesRoles->map(static fn ($a) => [
+        'rol' => (string) $a->rol_id,
+        'sede' => (string) $a->sede_id,
+        'area' => (string) $a->area_id,
+    ])->values()->all() ?: [['rol' => '', 'sede' => (string) $sedes->first()?->id, 'area' => '']]);
     $extras = $miembro ? array_diff($miembro->sedes->modelKeys(), $miembro->asignacionesRoles->pluck('sede_id')->all()) : [];
-    $campo = 'mt-1 w-full rounded-lg border border-neutral-border bg-surface-lowest px-3 py-2 text-body text-default-font';
+    $campo = 'mt-1 w-full rounded-xl border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-caption text-default-font transition focus:border-brand-primary';
 @endphp
 <fieldset class="space-y-3" x-data="{
     filas: @js($filas).map((fila, clave) => ({ ...fila, clave })),
@@ -16,12 +27,17 @@
         <input type="hidden" name="sede_ids[]" value="{{ $extra }}">
     @endforeach
     <template x-for="(fila, i) in filas" :key="fila.clave">
-        <div class="space-y-2 rounded-card bg-surface-low p-3 text-caption">
-            <div class="flex justify-between">
-                <strong x-text="'Rol ' + (i + 1)"></strong>
-                <button type="button" x-show="filas.length > 1" @click="filas.splice(i, 1)">Quitar rol</button>
+        <div class="space-y-2.5 rounded-2xl border border-solid border-surface-high/80 bg-surface-low p-3.5 text-caption">
+            <div class="flex items-center justify-between gap-2">
+                <strong class="text-default-font" x-text="'Rol ' + (i + 1)"></strong>
+                <button type="button"
+                        x-show="filas.length > 1"
+                        @click="filas.splice(i, 1)"
+                        class="cursor-pointer text-caption text-error-text transition hover:underline">
+                    Quitar rol
+                </button>
             </div>
-            <label class="block">Rol
+            <label class="block text-subtext-color">Rol
                 <select class="{{ $campo }}" required x-model="fila.rol" :name="'asignaciones[' + i + '][rol_id]'">
                     <option value="">Selecciona un rol</option>
                     @foreach ($roles as $rol)
@@ -29,7 +45,7 @@
                     @endforeach
                 </select>
             </label>
-            <label class="block">Sede
+            <label class="block text-subtext-color">Sede
                 <select class="{{ $campo }}" x-model="fila.sede" @change="fila.area = ''" :name="'asignaciones[' + i + '][sede_id]'">
                     @if ($permiteGlobal)
                         <option value="">Global · Todas las sedes</option>
@@ -40,7 +56,7 @@
                 </select>
             </label>
             @if ($incluyeAreas && $areas->isNotEmpty())
-                <label class="block" x-show="fila.sede">Área
+                <label class="block text-subtext-color" x-show="fila.sede">Área
                     <select class="{{ $campo }}" x-model="fila.area" :name="'asignaciones[' + i + '][area_id]'">
                         <option value="">Toda la sede</option>
                         @foreach ($areas as $area)
@@ -53,5 +69,9 @@
             @endif
         </div>
     </template>
-    <button class="text-body-bold font-body-bold text-brand-primary" type="button" @click="agregar()">+ Agregar rol</button>
+    <button type="button"
+            @click="agregar()"
+            class="inline-flex cursor-pointer items-center gap-1 rounded-pill px-3 py-1.5 text-caption font-body-bold text-brand-primary transition hover:bg-surface-low active:scale-[0.98]">
+        + Agregar rol
+    </button>
 </fieldset>

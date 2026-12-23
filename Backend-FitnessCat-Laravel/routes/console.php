@@ -97,8 +97,17 @@ Artisan::command('temporales:estado', function (): void {
     $ciclos = DB::table('limpiezas_temporales')->orderByDesc('inicio_en')->limit(10)->get();
     $filas = [];
     foreach ($ciclos as $ciclo) {
-        foreach (json_decode($ciclo->totales, true, flags: JSON_THROW_ON_ERROR) as $tabla => $cantidad) {
-            $filas[] = [$ciclo->periodo, $ciclo->simulacion ? 'Simulación' : 'Borrado', $tabla, $cantidad];
+        $modo = $ciclo->simulacion ? 'Simulación' : 'Borrado';
+        $totales = is_string($ciclo->totales)
+            ? json_decode($ciclo->totales, true, flags: JSON_THROW_ON_ERROR)
+            : (is_array($ciclo->totales) ? $ciclo->totales : null);
+        if (! is_array($totales) || $totales === []) {
+            $filas[] = [$ciclo->periodo, $modo, '-', ($ciclo->fin_en ?? null) === null ? 'En curso' : 'Sin totales'];
+
+            continue;
+        }
+        foreach ($totales as $tabla => $cantidad) {
+            $filas[] = [$ciclo->periodo, $modo, $tabla, $cantidad];
         }
     }
     $this->table(['Día de Lima', 'Modo', 'Tabla', 'Cantidad'], $filas);

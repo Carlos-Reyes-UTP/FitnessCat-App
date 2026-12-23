@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Modules\Membresias\Models\Plan;
 use App\Modules\Socios\Models\Socio;
+use App\Modules\Ventas\Models\TurnoCaja;
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +25,7 @@ class SocioWebController extends Controller
         $hoy = $this->hoyLima();
 
         $query = Socio::with(['membresias' => static function ($q): void {
-            $q->with(['plan', 'sedesPermitidas', 'pausas'])->orderByDesc('fin_exclusivo');
+            $q->conSaldo()->with(['plan', 'sedesPermitidas', 'pausas'])->orderByDesc('fin_exclusivo');
         }])->where('organizacion_id', $organizacionId);
 
         if ($request->filled('q')) {
@@ -54,11 +55,18 @@ class SocioWebController extends Controller
             });
         }
 
+        $turnosAbiertos = TurnoCaja::with('puntoVenta')
+            ->where('organizacion_id', $organizacionId)
+            ->whereNull('cerrado_en')
+            ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+            ->get();
+
         return view('socios.index', [
             'socios' => $query->orderByDesc('id')->paginate(30)->withQueryString(),
             'planes' => Plan::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->orderBy('id')->get(),
             'sedes' => $request->attributes->get('sedes_disponibles', collect()),
             'sedeActivaId' => $request->attributes->get('sede_activa_id'),
+            'turnosAbiertos' => $turnosAbiertos,
             'hoy' => $hoy,
             'filtros' => [
                 'q' => $request->string('q')->toString(),
@@ -144,6 +152,12 @@ class SocioWebController extends Controller
             return $m->cancelado_en === null && $m->fecha_inicio->toDateString() <= $hoy && $m->fin_exclusivo->toDateString() > $hoy && ! $m->pausada($hoy);
         });
 
+        $turnosAbiertos = TurnoCaja::with('puntoVenta')
+            ->where('organizacion_id', $organizacionId)
+            ->whereNull('cerrado_en')
+            ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+            ->get();
+
         return view('socios.show', [
             'socio' => $socio,
             'avisos' => DB::table('avisos_socios')->where('organizacion_id', $organizacionId)
@@ -153,6 +167,7 @@ class SocioWebController extends Controller
             'planes' => Plan::where('organizacion_id', $organizacionId)->whereNull('retirado_en')->orderBy('id')->get(),
             'sedes' => $request->attributes->get('sedes_disponibles', collect()),
             'sedeActivaId' => $request->attributes->get('sede_activa_id'),
+            'turnosAbiertos' => $turnosAbiertos,
             'hoy' => $hoy,
         ]);
     }

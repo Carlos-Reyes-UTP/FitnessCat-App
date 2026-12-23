@@ -24,6 +24,25 @@ final class Menu
         private readonly PlanComercialService $plan,
     ) {}
 
+    /** Solo para vistas. Las autorizaciones siguen consultando directamente el plan. */
+    public function tieneFuncion(string $funcion): bool
+    {
+        $atributos = $this->request->attributes;
+        $organizacionId = $atributos->get('organizacion_actual_id');
+        if (! $organizacionId) {
+            return false;
+        }
+
+        $estado = $atributos->get('estado_licencia');
+        if ($this->request->isMethod('GET')
+            && $atributos->get('estado_licencia_organizacion_id') === (int) $organizacionId
+            && is_array($estado['funciones'] ?? null)) {
+            return in_array($funcion, $estado['funciones'], true);
+        }
+
+        return $this->plan->tieneFuncion((int) $organizacionId, $funcion);
+    }
+
     /**
      * @return list<array{grupo: string, items: list<array<string, mixed>>}>
      */
@@ -39,7 +58,7 @@ final class Menu
                     'titulo' => $item['titulo'],
                     'icono' => $item['icono'],
                     'url' => route($item['items'][0]['ruta']),
-                    'activo' => $this->esActiva($item['items']),
+                    'activo' => $this->esActiva($item['items'], $item['rutas_activas'] ?? []),
                 ];
             }
 
@@ -119,7 +138,7 @@ final class Menu
                     }
 
                     $funcion = $vista['funcion'] ?? null;
-                    if ($funcion !== null && ! $this->plan->tieneFuncion((int) $organizacionId, $funcion)) {
+                    if ($funcion !== null && ! $this->tieneFuncion($funcion)) {
                         continue;
                     }
 
@@ -141,16 +160,24 @@ final class Menu
     }
 
     /**
-     * La entrada está activa si la ruta actual pertenece a cualquiera de sus vistas.
+     * La entrada está activa si la ruta actual pertenece a cualquiera de sus vistas
+     * o a alguno de sus patrones secundarios declarados en `rutas_activas`.
      *
      * @param  list<array<string, mixed>>  $vistas
+     * @param  list<string>  $rutasActivas
      */
-    private function esActiva(array $vistas): bool
+    private function esActiva(array $vistas, array $rutasActivas = []): bool
     {
         foreach ($vistas as $vista) {
             $prefijo = explode('.', $vista['ruta'])[0];
 
             if ($this->request->routeIs($prefijo.'.*') || $this->request->routeIs($vista['ruta'])) {
+                return true;
+            }
+        }
+
+        foreach ($rutasActivas as $patron) {
+            if ($this->request->routeIs($patron)) {
                 return true;
             }
         }

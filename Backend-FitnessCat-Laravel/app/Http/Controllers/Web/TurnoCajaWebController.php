@@ -10,6 +10,7 @@ use App\Modules\Ventas\Services\TurnoCajaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -87,6 +88,7 @@ class TurnoCajaWebController extends Controller
             'sede_id' => ['required', 'integer', Rule::exists('sedes', 'id')->where('organizacion_id', $organizacionId)],
             'punto_venta_id' => ['nullable', 'integer', Rule::exists('puntos_venta', 'id')->where('organizacion_id', $organizacionId)],
             'apertura' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'volver' => ['nullable', 'in:pos,caja'],
         ]);
 
         $sedeId = (int) $data['sede_id'];
@@ -102,7 +104,11 @@ class TurnoCajaWebController extends Controller
 
         $turno = $this->servicio->abrir($personalActual, $puntoVenta, (int) round(((float) $data['apertura']) * 100), $this->planTieneFuncion($request, 'multiples_puntos_venta'));
 
-        return back()->with('exito', "Turno de caja abierto en {$puntoVenta->nombre}.");
+        $destino = ($data['volver'] ?? null) === 'pos' && Route::has('pos.index')
+            ? redirect()->route('pos.index', ['turno_id' => $turno->id])
+            : back();
+
+        return $destino->with('exito', "Turno de caja abierto en {$puntoVenta->nombre}.");
     }
 
     public function cerrar(Request $request, int $id): RedirectResponse

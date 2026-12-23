@@ -1,13 +1,25 @@
+import { centimos } from './pagos.js';
+
 export default ({ endpoint, turno }) => ({
-    productos: [], carrito: [], q: '', catId: '', pagina: 1, hayMas: false, cargando: false, error: '',
-    controller: null, timer: null,
+    productos: [],
+    carrito: [],
+    q: '',
+    catId: '',
+    pagina: 1,
+    hayMas: false,
+    cargando: false,
+    error: '',
+    efectivoRecibido: '',
+    billetesRapidos: [1000, 2000, 5000, 10000],
+    controller: null,
+    timer: null,
     init() { this.buscar(); },
     destroy() { clearTimeout(this.timer); this.controller?.abort(); },
     programar() {
         this.destroy();
         this.timer = setTimeout(() => this.buscar(), 250);
     },
-    buscarCodigo() { if (this.q.trim()) this.buscar(1, this.q.trim()); },
+    buscarCodigo() { if (this.q.trim()) return this.buscar(1, this.q.trim()); },
     async buscar(pagina = 1, sku = null) {
         this.destroy();
         this.controller = new AbortController();
@@ -23,14 +35,23 @@ export default ({ endpoint, turno }) => ({
             if (this.catId) url.searchParams.set('categoria_id', this.catId);
         }
         try {
-            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal,
+            });
             if (!response.ok) throw new Error();
             const data = await response.json();
             if (signal.aborted) return;
             if (sku !== null) {
                 if (!data.data.length) this.error = 'No existe ese SKU.';
                 else if (!data.data[0].stock) this.error = 'Producto agotado.';
-                else this.agregar(data.data[0]);
+                else {
+                    this.agregar(data.data[0]);
+                    this.q = '';
+                    const enfocar = () => this.$refs?.inputBusqueda?.focus?.();
+                    if (typeof this.$nextTick === 'function') this.$nextTick(enfocar);
+                    else enfocar();
+                }
                 return;
             }
             this.productos = data.data;
@@ -66,11 +87,33 @@ export default ({ endpoint, turno }) => ({
     },
     vaciar() {
         this.carrito = [];
+        this.efectivoRecibido = '';
     },
     limpiarBusqueda() {
         this.q = '';
         this.catId = '';
         this.buscar(1);
+    },
+    aplicarEfectivo(valorCentimos) {
+        this.efectivoRecibido = (Number(valorCentimos) / 100).toFixed(2);
+    },
+    aplicarEfectivoExacto() {
+        if (this.total > 0) {
+            this.efectivoRecibido = (this.total / 100).toFixed(2);
+        }
+    },
+    get efectivoRecibidoCentimos() {
+        return centimos(this.efectivoRecibido);
+    },
+    get vueltoCentimos() {
+        return this.total > 0 && this.efectivoRecibidoCentimos >= this.total
+            ? this.efectivoRecibidoCentimos - this.total
+            : 0;
+    },
+    get faltaEfectivoCentimos() {
+        return this.efectivoRecibido !== '' && this.total > 0 && this.efectivoRecibidoCentimos < this.total
+            ? this.total - this.efectivoRecibidoCentimos
+            : 0;
     },
     get unidadesTotal() { return this.carrito.reduce((s, i) => s + i.cantidad, 0); },
     get total() { return this.carrito.reduce((s, i) => s + i.precio * i.cantidad, 0); },

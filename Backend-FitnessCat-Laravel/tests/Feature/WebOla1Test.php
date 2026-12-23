@@ -9,11 +9,30 @@ use App\Modules\Socios\Models\Socio;
 use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 class WebOla1Test extends TestCase
 {
     use DatabaseTransactions, RegistraGymUi;
+
+    public function test_campos_repetidos_comparten_nombre_pero_conservan_etiquetas_y_errores_independientes(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+        $html = $this->blade(<<<'BLADE'
+            <x-ui.input name="dias" label="Primero" />
+            <x-ui.select name="dias" label="Segundo" />
+            <x-ui.input name="dias" label="Tercero" id="manual" />
+            <x-ui.textarea name="dias" label="Cuarto" />
+            BLADE);
+        $documento = HTMLDocument::createFromString((string) $html, LIBXML_NOERROR);
+
+        foreach (['dias', 'dias-2', 'manual', 'dias-3'] as $id) {
+            $this->assertCount(1, $documento->querySelectorAll("label[for='{$id}']"));
+            $this->assertCount(1, $documento->querySelectorAll("#{$id}[name=dias][aria-describedby~='{$id}-error']"));
+            $this->assertCount(1, $documento->querySelectorAll("#{$id}-error"));
+        }
+    }
 
     public function test_login_dashboard_y_pos_tienen_encabezado_unico_y_salto_al_contenido(): void
     {

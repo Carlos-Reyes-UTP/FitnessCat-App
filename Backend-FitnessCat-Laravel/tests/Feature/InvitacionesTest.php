@@ -31,6 +31,11 @@ class InvitacionesTest extends TestCase
         $this->datos = ['correo' => 'Nuevo@fitnesscat.local', 'asignaciones' => [['rol_id' => $rol, 'sede_id' => $sede]]];
     }
 
+    private function invitacion(): Invitacion
+    {
+        return Invitacion::where('organizacion_id', $this->titular->organizacion_id)->sole();
+    }
+
     private function nuevaCuenta(): array
     {
         $this->post('/personal/invitaciones', $this->datos)->assertSessionHas('exito');
@@ -65,11 +70,11 @@ class InvitacionesTest extends TestCase
         $this->assertTrue($persona->tienePermiso('rutinas.gestionar', $sede, $area));
         $this->assertFalse($persona->tienePermiso('rutinas.gestionar', $sede, -1));
         $this->assertTrue($persona->tienePermiso('ventas.crear', $sede));
-        $this->assertNull(Invitacion::sole()->huella);
+        $this->assertNull($this->invitacion()->huella);
         foreach (['aceptar', 'rechazar', 'consultar'] as $accion) {
             $this->postJson('/api/invitaciones/'.$accion, $datos)->assertGone();
         }
-        $evento = DB::table('bitacora_auditoria')->where('accion', 'invitacion.aceptada')->sole();
+        $evento = DB::table('bitacora_auditoria')->where('organizacion_id', $this->titular->organizacion_id)->where('accion', 'invitacion.aceptada')->sole();
         $this->assertSame($persona->id, $evento->personal_id);
         $this->assertStringNotContainsString($datos['token'], $evento->detalles);
         $this->assertStringNotContainsString($datos['contrasena'], $evento->detalles);
@@ -80,7 +85,7 @@ class InvitacionesTest extends TestCase
     public function test_rechazar_no_crea_personal_y_permite_otra_invitacion(): void
     {
         $datos = $this->nuevaCuenta();
-        $id = Invitacion::sole()->id;
+        $id = $this->invitacion()->id;
         $this->postJson('/api/invitaciones/rechazar', ['token' => $datos['token']])->assertExactJson(['estado' => 'rechazada']);
         $this->postJson('/api/invitaciones/aceptar', $datos)->assertGone();
         $this->postJson('/api/invitaciones/rechazar', $datos)->assertGone();
@@ -99,7 +104,7 @@ class InvitacionesTest extends TestCase
         $this->titular->asignacionesRoles()->delete();
         $this->postJson('/api/invitaciones/aceptar', $datos)->assertForbidden();
         $this->assertDatabaseMissing('usuarios', ['correo' => 'nuevo@fitnesscat.local']);
-        $this->assertSame('pendiente', Invitacion::sole()->estado);
+        $this->assertSame('pendiente', $this->invitacion()->estado);
     }
 
     public function test_enlace_expirado_o_cancelado_no_admite_respuesta(): void
@@ -108,7 +113,7 @@ class InvitacionesTest extends TestCase
         $this->travel(49)->hours();
         $this->postJson('/api/invitaciones/aceptar', $datos)->assertGone();
         $this->travelBack();
-        $this->deleteJson(self::API.'/'.Invitacion::sole()->id)->assertOk();
+        $this->deleteJson(self::API.'/'.$this->invitacion()->id)->assertOk();
         $this->postJson('/api/invitaciones/aceptar', $datos)->assertGone();
         $this->postJson('/api/invitaciones/rechazar', $datos)->assertGone();
         $this->assertDatabaseMissing('usuarios', ['correo' => 'nuevo@fitnesscat.local']);
@@ -130,7 +135,7 @@ class InvitacionesTest extends TestCase
         config(['fitnesscat.modalidad' => 'local']);
         DB::table('organizaciones')->where('id', $this->titular->organizacion_id)->update(['version_licencia' => 1]);
         $this->postJson('/api/invitaciones/aceptar', $datos)->assertForbidden();
-        $this->assertSame('pendiente', Invitacion::sole()->estado);
+        $this->assertSame('pendiente', $this->invitacion()->estado);
     }
 
     public function test_limita_intentos_y_no_admite_alta_directa_con_invitacion_pendiente(): void
@@ -152,7 +157,7 @@ class InvitacionesTest extends TestCase
         DB::table('roles')->where('id', $rol)->delete();
         $this->postJson('/api/invitaciones/aceptar', $datos)->assertUnprocessable();
         $this->assertDatabaseMissing('usuarios', ['correo' => 'nuevo@fitnesscat.local']);
-        $this->assertSame('pendiente', Invitacion::sole()->estado);
+        $this->assertSame('pendiente', $this->invitacion()->estado);
     }
 
     public function test_web_invita_reenvia_y_cancela_sin_alta_ni_secretos(): void
@@ -162,7 +167,7 @@ class InvitacionesTest extends TestCase
         $this->datos['asignaciones'][0]['area_id'] = DB::table('areas')->where('sede_id', $this->datos['asignaciones'][0]['sede_id'])->value('id');
         $this->datos['asignaciones'][] = $this->datos['asignaciones'][0];
         $this->post('/personal/invitaciones', $this->datos)->assertSessionHas('exito');
-        $i = Invitacion::sole();
+        $i = $this->invitacion();
         $token = $this->token();
         $this->assertSame(hash('sha256', $token), $i->huella);
         $this->assertEquals([$this->datos['asignaciones'][0]], $i->asignaciones);
@@ -180,7 +185,7 @@ class InvitacionesTest extends TestCase
         $this->assertSame($personal, Personal::count());
         $this->assertSame($roles, DB::table('asignaciones_roles')->count());
         $this->assertDatabaseMissing('usuarios', ['correo' => $i->correo]);
-        $eventos = DB::table('bitacora_auditoria')->where('entidad', 'invitaciones_personal')->orderBy('id')->get();
+        $eventos = DB::table('bitacora_auditoria')->where('organizacion_id', $this->titular->organizacion_id)->where('entidad', 'invitaciones_personal')->orderBy('id')->get();
         $this->assertSame(['invitacion.creada', 'invitacion.reenviada', 'invitacion.cancelada'], $eventos->pluck('accion')->all());
         foreach ([$token, $nuevo, $i->huella, hash('sha256', $nuevo)] as $secreto) {
             $this->assertStringNotContainsString($secreto, $eventos->toJson());
@@ -206,7 +211,7 @@ class InvitacionesTest extends TestCase
     public function test_otra_organizacion_no_puede_ver_o_modificar_la_invitacion(): void
     {
         $this->post('/personal/invitaciones', $this->datos)->assertSessionHas('exito');
-        $id = Invitacion::sole()->id;
+        $id = $this->invitacion()->id;
         $this->post('/logout');
         $this->registrarPropietario('distinta');
         $this->getJson(self::API)->assertOk()->assertJsonCount(0, 'data');
@@ -223,7 +228,7 @@ class InvitacionesTest extends TestCase
         $fila['area_id'] = DB::table('areas')->where('sede_id', $fila['sede_id'])->value('id');
         unset($fila['sede_id']);
         $this->postJson(self::API, $this->datos)->assertUnprocessable();
-        $this->assertDatabaseCount('invitaciones_personal', 0);
+        $this->assertSame(0, Invitacion::where('organizacion_id', $this->titular->organizacion_id)->count());
     }
 
     public function test_entrenador_no_puede_gestionar_invitaciones(): void
@@ -287,13 +292,70 @@ class InvitacionesTest extends TestCase
         $token = $this->token();
         config(['mail.default' => 'no_disponible']);
         $this->postJson(self::API."/$id/reenviar")->assertUnprocessable()->assertJsonValidationErrors('correo');
-        $this->assertSame('sin enviar', Invitacion::sole()->estado);
+        $this->assertSame('sin enviar', $this->invitacion()->estado);
         $this->postJson('/api/invitaciones/consultar', compact('token'))->assertGone();
         config(['mail.default' => 'alias_registro', 'mail.mailers.alias_registro.transport' => 'log']);
         $this->postJson(self::API."/$id/reenviar")->assertUnprocessable()->assertJsonValidationErrors('correo');
-        $this->assertNull(Invitacion::sole()->huella);
+        $this->assertNull($this->invitacion()->huella);
         config(['mail.default' => 'array']);
         $this->postJson(self::API."/$id/reenviar")->assertOk();
         $this->postJson('/api/invitaciones/consultar', ['token' => $this->token()])->assertOk();
+    }
+
+    public function test_web_refleja_cambios_de_estado_al_enviar_reenviar_fallar_vencer_y_cancelar(): void
+    {
+        $this->post('/personal/invitaciones', $this->datos)
+            ->assertSessionHas('exito')
+            ->assertSessionHas('vista_personal', 'invitaciones');
+        $inv = Invitacion::where('organizacion_id', $this->titular->organizacion_id)->sole();
+        $this->assertSame($inv->id, session('invitacion_actualizada_id'));
+        $this->get('/personal')->assertOk()
+            ->assertSee('Enviada')
+            ->assertSee('Recién enviada');
+
+        $this->post("/personal/invitaciones/{$inv->id}/reenviar")
+            ->assertSessionHas('exito')
+            ->assertSessionHas('vista_personal', 'invitaciones')
+            ->assertSessionHas('invitacion_actualizada_id', $inv->id);
+        $this->get('/personal')->assertOk()
+            ->assertSee('Reenviada (1)')
+            ->assertSee('Enlace renovado');
+
+        $this->post("/personal/invitaciones/{$inv->id}/reenviar")->assertSessionHas('exito');
+        $this->get('/personal')->assertOk()->assertSee('Reenviada (2)');
+
+        config(['mail.default' => 'no_disponible']);
+        $this->post("/personal/invitaciones/{$inv->id}/reenviar")->assertSessionHasErrors('correo');
+        $this->get('/personal')->assertOk()
+            ->assertSee('Sin enviar')
+            ->assertSee('Reintentar envío');
+
+        config(['mail.default' => 'array', 'fitnesscat.invitacion_horas' => 2]);
+        $this->post("/personal/invitaciones/{$inv->id}/reenviar")->assertSessionHas('exito');
+        $this->travel(121)->minutes();
+        $this->get('/personal')->assertOk()
+            ->assertSee('Vencida')
+            ->assertSee('Renovar y reenviar');
+        $this->travelBack();
+
+        $this->delete("/personal/invitaciones/{$inv->id}")
+            ->assertSessionHas('exito')
+            ->assertSessionHas('vista_personal', 'invitaciones')
+            ->assertSessionHas('invitacion_actualizada_id', $inv->id);
+        $this->get('/personal')->assertOk()
+            ->assertSee('Historial reciente')
+            ->assertSee('Cancelada')
+            ->assertSee('Invitar de nuevo');
+
+        $sede = $this->datos['asignaciones'][0]['sede_id'];
+        $area = DB::table('areas')->where('sede_id', $sede)->value('id');
+        $admin = DB::table('roles')->where('organizacion_id', $this->titular->organizacion_id)->where('nombre', 'Administrador')->value('id');
+        $gestor = $this->postJson('/api/personal', [
+            'correo' => 'gestor.hist@fitnesscat.local', 'nombre' => 'Gestor Hist', 'contrasena' => 'Secreto123!',
+            'asignaciones' => [['rol_id' => $admin, 'sede_id' => $sede, 'area_id' => $area]],
+        ])->assertCreated()->json('id');
+        $this->actingAs(Personal::findOrFail($gestor)->usuario);
+        $this->get('/personal')->assertOk()
+            ->assertDontSee('nuevo@fitnesscat.local');
     }
 }

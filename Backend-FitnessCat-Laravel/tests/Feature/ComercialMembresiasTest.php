@@ -104,9 +104,26 @@ class ComercialMembresiasTest extends TestCase
         $this->postJson('/api/membresias', $datos + $pase)->assertCreated();
     }
 
+    public function test_descuento_en_soles_respeta_el_rango_de_centimos_y_no_admite_dos_unidades(): void
+    {
+        $promo = ['tipo' => 'fijo'] + array_diff_key($this->promo, ['valor' => true]);
+        foreach (['0.01' => 1, '15.00' => 1500, '10000000.00' => 1000000000, '21474836,47' => 2147483647] as $importe => $valor) {
+            $this->post('/promociones', ['importe' => $importe] + $promo)->assertSessionHas('exito');
+            $this->assertDatabaseHas('promociones', ['plan_id' => $promo['plan_id'], 'valor' => $valor]);
+        }
+
+        foreach (['0', '1.005', '21474836.48', '100000000.00'] as $importe) {
+            $this->post('/promociones', ['importe' => $importe] + $promo)->assertSessionHasErrors('importe');
+        }
+        $this->post('/promociones', ['importe' => '15.00', 'valor' => 15] + $promo)->assertSessionHasErrors('importe');
+        $this->assertSame(4, DB::table('promociones')->where('plan_id', $promo['plan_id'])->count());
+    }
+
     public function test_descuento_fijo_se_aplica_una_vez_y_vence_tras_el_ultimo_dia(): void
     {
         $this->post('/promociones', ['tipo' => 'fijo', 'valor' => 2000] + $this->promo)->assertSessionHas('exito');
+        $this->post('/promociones', ['tipo' => 'fijo', 'importe' => '20.50'] + array_diff_key($this->promo, ['valor' => true]))->assertSessionHas('exito');
+        $this->assertDatabaseHas('promociones', ['organizacion_id' => $this->punto->organizacion_id, 'tipo' => 'fijo', 'valor' => 2050]);
         $datos = $this->datos + ['promocion_id' => $this->getJson('/api/promociones')->json('0.id'), 'periodos' => 2];
         $this->postJson('/api/membresias', $datos)->assertCreated()->assertJsonPath('precio_centimos', 17002);
         $this->travel(1)->day();

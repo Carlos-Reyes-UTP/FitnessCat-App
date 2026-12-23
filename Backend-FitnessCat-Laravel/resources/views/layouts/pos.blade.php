@@ -38,7 +38,9 @@
         </div>
     </header>
     <main id="contenido-principal" class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 lg:overflow-hidden">
-        <x-ui.flash />
+        @if (! session('ultima_venta') || session('error') || (isset($errors) && $errors->any()))
+            <x-ui.flash />
+        @endif
         @yield('contenido')
     </main>
 @stack('scripts')

@@ -21,14 +21,20 @@
     @else
         <div class="relative flex min-h-screen flex-col items-center justify-center p-4 sm:p-6">
             <button type="button" x-data @click="$store.tema.alternar()"
+                    :aria-pressed="$store.tema.esOscuroActual() ? 'true' : 'false'"
                     class="fixed right-4 top-4 inline-flex size-10 items-center justify-center rounded-pill bg-surface-low text-subtext-color transition hover:bg-surface-container hover:text-default-font"
                     title="Cambiar tema" aria-label="Cambiar tema">
-                <x-ui.icon name="moon" class="text-[18px]" />
+                <span class="material-symbols-rounded text-[18px]" aria-hidden="true" x-text="$store.tema.esOscuroActual() ? 'light_mode' : 'dark_mode'">dark_mode</span>
             </button>
 
+            @php
+                $marcaHref = request()->hasSession() && auth()->check() && Route::has('dashboard')
+                    ? route('dashboard')
+                    : route('login');
+            @endphp
             <div class="w-full @yield('ancho', 'max-w-md')">
                 <div class="mb-6 text-center">
-                    <a href="{{ route('login') }}" class="text-title-large font-title-large text-default-font">
+                    <a href="@yield('marca_href', $marcaHref)" class="text-title-large font-title-large text-default-font">
                         FitnessCat
                     </a>
                 </div>

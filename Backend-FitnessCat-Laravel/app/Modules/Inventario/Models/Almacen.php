@@ -2,10 +2,10 @@
 
 namespace App\Modules\Inventario\Models;
 
+use App\Models\Concerns\PerteneceAOrganizacion;
 use App\Modules\Organizacion\Models\Organizacion;
 use App\Modules\Organizacion\Models\Sede;
-
-use App\Models\Concerns\PerteneceAOrganizacion;
+use App\Modules\Ventas\Models\PuntoVenta;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -45,5 +45,10 @@ class Almacen extends Model
     public function existencias(): HasMany
     {
         return $this->hasMany(Existencia::class, 'almacen_id');
+    }
+
+    public function puntosVenta(): HasMany
+    {
+        return $this->hasMany(PuntoVenta::class, 'almacen_id');
     }
 }

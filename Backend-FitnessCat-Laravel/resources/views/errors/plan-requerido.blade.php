@@ -1,5 +1,6 @@
 @extends('layouts.guest')
 @section('titulo', 'Mejora tu plan')
+@section('marca_href', request()->hasSession() && auth()->check() && Route::has('dashboard') ? route('dashboard') : route('login'))
 
 @section('contenido')
     <div class="text-center">
@@ -23,11 +24,20 @@
                 Modalidad nube: puedes comparar los planes disponibles y actualizar tu suscripción.
             @endif
         </p>
+        @php
+            $esLocal = config('fitnesscat.modalidad') === 'local';
+            $personalActual = request()->attributes->get('personal_actual');
+            $puedeGestionarLicencia = $personalActual === null || $personalActual->tieneAlgunPermiso(['suscripcion.gestionar']);
+            $mostrarCtaLicenciaLocal = $esLocal && $puedeGestionarLicencia && Route::has('licencia.index');
+            $mostrarCtaPlanesNube = ! $esLocal && Route::has('planes.saas');
+        @endphp
         <div class="mt-6 flex flex-wrap justify-center gap-2">
-            @if (Route::has('planes.saas'))
+            @if ($mostrarCtaLicenciaLocal)
+                <x-ui.button :href="route('licencia.index')">Gestionar licencia</x-ui.button>
+            @elseif ($mostrarCtaPlanesNube)
                 <x-ui.button :href="route('planes.saas')">Ver licencias disponibles</x-ui.button>
             @endif
-            <x-ui.button variant="outlined" :href="route('dashboard')">Volver al Dashboard</x-ui.button>
+            <x-ui.button :variant="($mostrarCtaLicenciaLocal || $mostrarCtaPlanesNube) ? 'outlined' : 'primary'" :href="route('dashboard')">Volver al Dashboard</x-ui.button>
         </div>
     </div>
 @endsection

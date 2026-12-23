@@ -23,7 +23,6 @@
 @endsection
 
 @section('contenido')
-    @include('partials.subnav-gimnasio')
 
     @php
         $estadoVigencia = (string) ($vigenciaActual['estado'] ?? 'Sin vigencia');

@@ -1,80 +1,37 @@
-<div class="flex w-full flex-wrap items-center gap-2">
-    @permiso('personal.gestionar', 'roles.gestionar')
-        <a href="{{ route('personal.index') }}"
+@permiso('personal.gestionar', 'roles.gestionar')
+    <nav aria-label="Secciones de equipo" class="flex w-full flex-wrap items-center gap-2">
+        <a href="{{ route('asistencia.index') }}"
+           @if (request()->routeIs('asistencia.*')) aria-current="page" @endif
            @class([
-               'rounded-pill px-4 py-2 text-caption font-caption transition',
-               'bg-brand-primary text-on-brand-primary' => request()->routeIs('personal.*'),
-               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('personal.*'),
+               'rounded-pill px-4 py-2 text-caption transition active:scale-[0.98]',
+               'bg-brand-primary font-body-bold text-on-brand-primary' => request()->routeIs('asistencia.*'),
+               'bg-surface-lowest font-caption text-subtext-color hover:bg-surface-container hover:text-default-font' => ! request()->routeIs('asistencia.*'),
            ])>
-            Personal
+            Asistencia
         </a>
-    @endpermiso
 
-    @permiso('personal.gestionar')
-        <a href="{{ route('horarios.index') }}"
-           @class([
-               'rounded-pill px-4 py-2 text-caption font-caption transition',
-               'bg-brand-primary text-on-brand-primary' => request()->routeIs('horarios.*'),
-               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('horarios.*'),
-           ])>
-            Horarios
-        </a>
-    @endpermiso
-
-    @permiso('roles.gestionar')
-        <a href="{{ route('roles.index') }}"
-           @class([
-               'rounded-pill px-4 py-2 text-caption font-caption transition',
-               'bg-brand-primary text-on-brand-primary' => request()->routeIs('roles.*'),
-               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('roles.*'),
-           ])>
-            Roles y permisos
-        </a>
-    @endpermiso
-
-    @permiso('roles.gestionar', 'personal.gestionar')
-        <a href="{{ route('sedes.index') }}"
-           @class([
-               'rounded-pill px-4 py-2 text-caption font-caption transition',
-               'bg-brand-primary text-on-brand-primary' => request()->routeIs('sedes.*'),
-               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('sedes.*'),
-           ])>
-            Sedes
-        </a>
-    @endpermiso
-
-    @permiso('personal.gestionar', 'roles.gestionar')
-        @funcion('gestion_areas')
-            <a href="{{ route('areas.index') }}"
+        @permiso('personal.gestionar')
+            <a href="{{ route('horarios.index') }}"
+               @if (request()->routeIs('horarios.*')) aria-current="page" @endif
                @class([
-                   'rounded-pill px-4 py-2 text-caption font-caption transition',
-                   'bg-brand-primary text-on-brand-primary' => request()->routeIs('areas.*'),
-                   'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('areas.*'),
+                   'rounded-pill px-4 py-2 text-caption transition active:scale-[0.98]',
+                   'bg-brand-primary font-body-bold text-on-brand-primary' => request()->routeIs('horarios.*'),
+                   'bg-surface-lowest font-caption text-subtext-color hover:bg-surface-container hover:text-default-font' => ! request()->routeIs('horarios.*'),
                ])>
-                Áreas
+                Horarios
             </a>
-        @endfuncion
-    @endpermiso
+        @endpermiso
 
-    @permiso('personal.gestionar', 'roles.gestionar', 'precios.cambiar')
-        <a href="{{ route('puntos-venta.index') }}"
-           @class([
-               'rounded-pill px-4 py-2 text-caption font-caption transition',
-               'bg-brand-primary text-on-brand-primary' => request()->routeIs('puntos-venta.*'),
-               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('puntos-venta.*'),
-           ])>
-            Puntos de venta
-        </a>
-    @endpermiso
-
-    @permiso('inventario.ver', 'inventario.ingresar')
-        <a href="{{ route('almacenes.index') }}"
-           @class([
-               'rounded-pill px-4 py-2 text-caption font-caption transition',
-               'bg-brand-primary text-on-brand-primary' => request()->routeIs('almacenes.*'),
-               'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('almacenes.*'),
-           ])>
-            Almacenes
-        </a>
-    @endpermiso
-</div>
+        @permiso('personal.gestionar', 'roles.gestionar')
+            <a href="{{ route('personal.index') }}"
+               @if (request()->routeIs('personal.*')) aria-current="page" @endif
+               @class([
+                   'rounded-pill px-4 py-2 text-caption transition active:scale-[0.98]',
+                   'bg-brand-primary font-body-bold text-on-brand-primary' => request()->routeIs('personal.*'),
+                   'bg-surface-lowest font-caption text-subtext-color hover:bg-surface-container hover:text-default-font' => ! request()->routeIs('personal.*'),
+               ])>
+                Personal
+            </a>
+        @endpermiso
+    </nav>
+@endpermiso

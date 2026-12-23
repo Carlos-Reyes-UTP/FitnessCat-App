@@ -409,7 +409,7 @@
                     @endif
 
                     <input x-ref="checkinInput" name="busqueda" type="text" required autofocus
-                           class="w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-3 text-body font-body text-default-font outline-none placeholder:text-subtext-color focus:border-brand-primary"
+                           class="w-full rounded-control px-3.5 py-2.5 text-body font-body text-default-font outline-none"
                            placeholder="Número de socio (ej. 001) o nombre...">
 
                     <div class="flex w-full items-center justify-end gap-3 pt-1">

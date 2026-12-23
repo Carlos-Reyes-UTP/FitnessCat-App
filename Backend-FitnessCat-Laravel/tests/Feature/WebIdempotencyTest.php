@@ -31,7 +31,9 @@ class WebIdempotencyTest extends TestCase
         $this->assertDatabaseMissing('solicitudes_idempotentes', ['organizacion_id' => $org->id, 'clave' => 'venta-1']);
         $this->post('/pos/vender', $venta)->assertSessionHas('exito');
         $ventaId = DB::table('ventas')->where('organizacion_id', $org->id)->value('id');
-        $this->post('/pos/vender', $venta)->assertRedirect("/ventas/{$ventaId}");
+        $this->post('/pos/vender', $venta)
+            ->assertRedirect("/pos?turno_id={$turno}")
+            ->assertSessionHas('ultima_venta.id', $ventaId);
         $this->assertSame(1, DB::table('ventas')->where('organizacion_id', $org->id)->count());
         $this->assertSame(8, DB::table('existencias')->where('producto_id', $id)->value('cantidad'));
         $this->assertSame(1, DB::table('pagos')->where('venta_id', $ventaId)->count());

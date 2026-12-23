@@ -67,6 +67,12 @@ class AvisosSociosTest extends TestCase
     {
         config(['fitnesscat.limpieza.aplicar' => false, 'fitnesscat.limpieza.tokens_dias' => 1,
             'fitnesscat.turno_alerta_horas' => 12, 'fitnesscat.turno_inactividad_minutos' => 60]);
+        DB::table('turnos_caja')
+            ->where('organizacion_id', '!=', $this->org)
+            ->whereNull('cerrado_en')
+            ->whereNull('alertado_en')
+            ->update(['alertado_en' => now()]);
+        DB::table('password_reset_tokens')->delete();
         $cola = Queue::connection('database');
         $this->assertSame(0, $cola->size('automatizaciones'));
         $socio = $this->alta();

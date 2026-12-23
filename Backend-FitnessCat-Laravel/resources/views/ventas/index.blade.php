@@ -20,17 +20,20 @@
         <form method="GET" action="{{ route('ventas.index') }}" class="flex flex-wrap items-center gap-2">
             <input name="ticket" value="{{ $filtros['ticket'] }}" placeholder="T001-00000001" aria-label="Número de ticket" maxlength="40"
                    class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
-            <input type="date" name="fecha" value="{{ $filtros['fecha'] }}"
+            <input type="date" name="fecha" value="{{ $filtros['fecha'] }}" aria-label="Filtrar por fecha" onchange="this.form.submit()"
                    class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
-            <select name="estado" onchange="this.form.submit()"
+            <select name="estado" aria-label="Filtrar por estado" onchange="this.form.submit()"
                     class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
                 <option value="todas" @selected($filtros['estado'] === 'todas')>Todas</option>
                 <option value="activas" @selected($filtros['estado'] === 'activas')>Completadas</option>
                 <option value="anuladas" @selected($filtros['estado'] === 'anuladas')>Anuladas</option>
             </select>
-            <button type="submit" class="rounded-pill bg-surface-container px-4 py-1.5 text-caption font-caption text-default-font cursor-pointer hover:bg-surface-high">
-                Filtrar
-            </button>
+            @if ($filtros['ticket'] !== '' || $filtros['fecha'] !== '' || $filtros['estado'] !== 'todas')
+                <a href="{{ route('ventas.index') }}"
+                   class="rounded-pill px-3 py-1.5 text-caption font-caption text-subtext-color transition hover:bg-surface-low hover:text-default-font">
+                    Limpiar ×
+                </a>
+            @endif
         </form>
     </div>
 

@@ -88,7 +88,8 @@ class VencimientosSaasTest extends TestCase
         $this->pagar('2027-01-01', '2027-02-01');
         $this->travelTo(Carbon::parse('2027-02-01 05:00:00 UTC'));
         $this->comprobar('gracia');
-        $this->get('/suscripcion')->assertSee('Periodo de gracia');
+        $this->get('/suscripcion')->assertSee('Periodo de gracia')
+            ->assertSee('Renueva durante los días de gracia')->assertSee('rounded-card bg-alert-bg');
         $this->get("/suscripcion/{$this->contrato->id}/periodos")->assertOk()
             ->assertSee('Periodo de gracia')->assertSee('2027-01-31');
         $this->travel(3)->days();

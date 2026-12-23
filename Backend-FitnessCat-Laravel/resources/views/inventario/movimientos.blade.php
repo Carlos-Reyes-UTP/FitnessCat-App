@@ -115,7 +115,7 @@
                 [$tonoBadge, $etiquetaBadge] = $tiposBadge[$mov->tipo] ?? ['gris', ucfirst((string) $mov->tipo)];
             @endphp
             <tr @class(['fc-list-deferred' => $loop->index >= 10])>
-                <td class="px-6 py-4 font-mono text-caption text-default-font whitespace-nowrap">
+                <td class="px-6 py-4 text-caption font-caption tabular-nums text-default-font whitespace-nowrap">
                     {{ $mov->ocurrido_en?->timezone(config('fitnesscat.zona_horaria', 'America/Lima'))->format('d/m/Y H:i') ?? '—' }}
                 </td>
 

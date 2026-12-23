@@ -90,10 +90,17 @@
     /* Border radiuses */
     --radius-card: 24px;
     --radius-pill: 64px;
-    --radius-modal: 32px;
+    --radius-modal: 16px;
+    --radius-control: 10px;
+    --radius-control-sm: 8px;
+}
+
+:root {
+    color-scheme: light;
 }
 
 .dark {
+    color-scheme: dark;
     /* surface */
     --color-background: rgb(19 19 20);
     --color-surface-lowest: rgb(30 31 32);

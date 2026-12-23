@@ -4,7 +4,7 @@
     @endif
 @endforeach
 
-@if ($errors->any())
+@if (isset($errors) && $errors->any())
 
     <div class="error-shake mb-2 w-full rounded-card bg-error-bg px-5 py-3.5 text-body font-body text-error-text">
         <p class="text-body-bold font-body-bold">Revisa los campos marcados:</p>

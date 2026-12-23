@@ -21,7 +21,6 @@
 @endsection
 
 @section('contenido')
-    @include('partials.subnav-gimnasio')
 
     @php
         $licencia = $licenciaEmitida['licencia'] ?? $contrato->licenciaLocal;
@@ -112,7 +111,7 @@
                                       x-ref="claveLicencia"
                                       readonly
                                       rows="4"
-                                      class="block w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-3 font-mono text-caption text-default-font outline-none focus:border-brand-primary">{{ $claveMostrar }}</textarea>
+                                      class="block w-full rounded-control px-3.5 py-3 font-mono text-caption text-default-font outline-none">{{ $claveMostrar }}</textarea>
 
                             <div class="flex flex-wrap items-center gap-2">
                                 <x-ui.button type="button"

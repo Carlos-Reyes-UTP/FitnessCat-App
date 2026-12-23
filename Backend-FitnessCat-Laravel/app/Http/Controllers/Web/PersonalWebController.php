@@ -9,6 +9,7 @@ use App\Modules\Organizacion\Models\Area;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Personal\Services\InvitacionService;
 use App\Modules\Personal\Services\PersonalService;
+use App\Support\CorreoOperativo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -34,11 +35,9 @@ class PersonalWebController extends Controller
             $query->whereHas('asignacionesRoles', static fn ($q) => $q->where('rol_id', $rolId));
         }
 
-        $estado = $request->string('estado', 'activos')->toString();
-        if ($estado === 'activos') {
-            $query->whereNull('desactivado_en');
-        } elseif ($estado === 'inactivos') {
-            $query->whereNotNull('desactivado_en');
+        if ($request->filled('area_id')) {
+            $areaId = $request->integer('area_id');
+            $query->whereHas('asignacionesRoles', static fn ($q) => $q->where('area_id', $areaId));
         }
 
         if ($request->filled('q')) {
@@ -47,6 +46,19 @@ class PersonalWebController extends Controller
                 $u->where('nombre', 'ilike', "%{$q}%")
                     ->orWhere('correo', 'ilike', "%{$q}%");
             });
+        }
+
+        $conteosEstado = [
+            'activos' => (clone $query)->whereNull('desactivado_en')->count(),
+            'inactivos' => (clone $query)->whereNotNull('desactivado_en')->count(),
+        ];
+        $conteosEstado['todos'] = $conteosEstado['activos'] + $conteosEstado['inactivos'];
+
+        $estado = $request->string('estado', 'activos')->toString();
+        if ($estado === 'activos') {
+            $query->whereNull('desactivado_en');
+        } elseif ($estado === 'inactivos') {
+            $query->whereNotNull('desactivado_en');
         }
 
         $sedesDisponibles = $request->attributes->get('sedes_disponibles', collect());
@@ -58,10 +70,16 @@ class PersonalWebController extends Controller
             ->orderBy('nombre')
             ->get()->filter(fn ($area) => $personalActual->gestionaPersonal($area->sede_id, $area->id));
 
+        $resumenInvitaciones = $invitaciones->resumenWeb($personalActual);
+
         return view('personal.index', [
-            'invitaciones' => $invitaciones->abiertas($personalActual),
+            'invitaciones' => $resumenInvitaciones['abiertas'],
+            'invitacionesHistorial' => $resumenInvitaciones['historial'],
+            'personalActualId' => $personalActual->id,
+            'conteosEstado' => $conteosEstado,
+            'correoConfigurado' => CorreoOperativo::transporteReal(),
             'permiteGlobal' => $personalActual->gestionaPersonal(),
-            'miembros' => $query->orderBy('id')->paginate(15)->withQueryString(),
+            'miembros' => $query->orderBy('id')->paginate(25)->withQueryString(),
             'roles' => Rol::where('organizacion_id', $organizacionId)->orderBy('id')->get(),
             'sedes' => $sedesDisponibles,
             'areas' => $areas,
@@ -70,7 +88,9 @@ class PersonalWebController extends Controller
                 'q' => $request->string('q')->toString(),
                 'sede_id' => $request->integer('sede_id') ?: '',
                 'rol_id' => $request->integer('rol_id') ?: '',
+                'area_id' => $request->integer('area_id') ?: '',
                 'estado' => $estado,
+                'vista' => $request->string('vista')->toString(),
             ],
         ]);
     }

@@ -16,13 +16,26 @@ class AlmacenWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $sedesDisponibles = $request->attributes->get('sedes_disponibles', collect());
 
-        $query = Almacen::with('sede')->where('organizacion_id', $organizacionId);
+        $query = Almacen::with('sede')->withCount('puntosVenta')->where('organizacion_id', $organizacionId);
         $this->aplicarFiltroSedesPermitidas($request, $query);
+
+        if ($request->filled('sede_id')) {
+            $query->where('sede_id', $request->integer('sede_id'));
+        }
+
+        if ($request->filled('q')) {
+            $q = trim($request->string('q')->toString());
+            $query->where('nombre', 'ilike', "%{$q}%");
+        }
 
         return view('almacenes.index', [
             'almacenes' => $query->orderBy('sede_id')->orderBy('id')->get(),
             'sedes' => $sedesDisponibles,
             'puedeMultiplesAlmacenes' => $this->planTieneFuncion($request, 'multiples_almacenes'),
+            'filtros' => [
+                'q' => $request->string('q')->toString(),
+                'sede_id' => $request->integer('sede_id') ?: '',
+            ],
         ]);
     }
 

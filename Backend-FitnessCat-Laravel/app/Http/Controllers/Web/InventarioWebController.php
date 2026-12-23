@@ -164,6 +164,8 @@ class InventarioWebController extends Controller
         /** @var Personal $personalActual */
         $personalActual = $request->attributes->get('personal_actual');
         $data = $request->validated();
+        $volver = trim((string) ($data['volver'] ?? ''));
+        unset($data['volver']);
 
         if (! empty($data['almacen_id'])) {
             $almacen = Almacen::where('organizacion_id', $organizacionId)->findOrFail((int) $data['almacen_id']);
@@ -182,8 +184,7 @@ class InventarioWebController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return redirect()
-            ->route('inventario.index')
+        return ($volver === 'productos' ? redirect()->route('productos.index') : redirect()->route('inventario.index'))
             ->with('exito', 'Movimiento registrado y existencias actualizadas.');
     }
 }

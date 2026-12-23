@@ -1,5 +1,5 @@
 @props(['name', 'label' => null, 'type' => 'text', 'value' => null, 'hint' => null])
-@php $id = $attributes->get('id') ?: $name; @endphp
+@php $id = \App\Support\IdCampo::para($name, $attributes->get('id')); @endphp
 <div class="w-full">
     @if ($label)
         <label for="{{ $id }}" class="mb-1.5 block text-body-bold font-body-bold text-default-font">{{ $label }}</label>
@@ -8,12 +8,11 @@
         id="{{ $id }}"
         name="{{ $name }}"
         data-validate aria-invalid="{{ $errors->has($name) ? 'true' : 'false' }}"
-        aria-describedby="{{ $id }}-error {{ $hint ? $id.'-hint' : '' }}"
+        aria-describedby="{{ $id }}-error {{ $hint && ! $errors->has($name) ? $id.'-hint' : '' }}"
         type="{{ $type }}"
         value="{{ old($name, $value) }}"
         {{ $attributes->except('id')->merge([
-            'class' => 'block w-full rounded-2xl border border-solid bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none placeholder:text-subtext-color transition '.
-                ($errors->has($name) ? 'border-error-text' : 'border-surface-high'),
+            'class' => 'block w-full rounded-control px-3.5 py-2.5 text-body font-body text-default-font outline-none',
         ]) }}
     >
     @if ($hint && ! $errors->has($name))

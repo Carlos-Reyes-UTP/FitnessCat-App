@@ -4,7 +4,7 @@
 @section('encabezado')
     <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
         <div class="flex flex-col items-start gap-0.5">
-            <span class="text-caption font-caption text-subtext-color">Mi gimnasio · Análisis</span>
+            <span class="text-caption font-caption text-subtext-color">Gestión · Reportes</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Reporte de ventas</h1>
         </div>
 
@@ -19,7 +19,6 @@
 @endsection
 
 @section('contenido')
-    @include('partials.subnav-gimnasio')
 
     @php
         $ingresosTotales = (int) ($reporte['ingresos_totales_centimos'] ?? 0);
@@ -189,7 +188,7 @@
                             @endphp
                             <div class="space-y-1 rounded-2xl bg-surface-low px-3.5 py-2.5">
                                 <div class="flex items-center justify-between gap-2 text-caption font-caption">
-                                    <span class="font-mono text-default-font">
+                                    <span class="tabular-nums text-default-font">
                                         {{ $fechaDia !== '' ? \Illuminate\Support\Carbon::parse($fechaDia)->format('d/m/Y') : '—' }}
                                     </span>
                                     <span class="tabular-nums text-subtext-color">
@@ -372,7 +371,7 @@
                     </a>
                 </td>
 
-                <td class="px-6 py-4 font-mono text-caption text-subtext-color whitespace-nowrap">
+                <td class="px-6 py-4 text-caption font-caption tabular-nums text-subtext-color whitespace-nowrap">
                     {{ \Illuminate\Support\Carbon::parse($v->vendido_en)->format('d/m/Y H:i') }}
                 </td>
 

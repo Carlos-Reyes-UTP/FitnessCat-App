@@ -3,9 +3,11 @@ const pending = new Map();
 function unlock(form) {
     const state = pending.get(form);
     if (!state) return;
-    for (const [button, html] of state.buttons) {
+    for (const [button, html, minWidth] of state.buttons) {
         button.disabled = false;
         button.innerHTML = html;
+        button.style.minWidth = minWidth;
+        button.removeAttribute('aria-busy');
     }
     state.submitter?.remove();
     form.removeAttribute('aria-busy');
@@ -28,10 +30,25 @@ document.addEventListener('submit', (event) => {
         submitter.value = event.submitter.value;
         form.appendChild(submitter);
     }
-    const state = { buttons: buttons.map(button => [button, button.innerHTML]), submitter };
+    const state = { buttons: buttons.map(button => [button, button.innerHTML, button.style.minWidth]), submitter };
     pending.set(form, state);
     form.setAttribute('aria-busy', 'true');
-    for (const button of buttons) { button.disabled = true; button.textContent = 'Procesando…'; }
+    for (const button of buttons) {
+        const ancho = button.offsetWidth;
+        if (ancho > 0) button.style.minWidth = `${ancho}px`;
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        const spinner = document.createElement('span');
+        spinner.className = 'fc-spinner fc-spinner-sm';
+        spinner.setAttribute('aria-hidden', 'true');
+        if (button.hasAttribute('data-loading-icon-only')) {
+            button.replaceChildren(spinner);
+        } else {
+            const texto = document.createElement('span');
+            texto.textContent = button.dataset.loadingText || 'Procesando…';
+            button.replaceChildren(spinner, texto);
+        }
+    }
     queueMicrotask(() => { if (event.defaultPrevented) unlock(form); });
 });
 

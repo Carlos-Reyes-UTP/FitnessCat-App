@@ -92,11 +92,6 @@
                     </select>
                 @endfuncion
 
-                <button type="submit"
-                        class="rounded-pill bg-surface-container px-4 py-1.5 text-caption font-caption text-default-font cursor-pointer transition hover:bg-surface-high">
-                    Filtrar
-                </button>
-
                 @if ($hayFiltros)
                     <a href="{{ route('inventario.index') }}"
                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-subtext-color transition hover:bg-surface-container hover:text-default-font">
@@ -145,7 +140,7 @@
                     @endfuncion
                 </td>
 
-                <td class="px-6 py-4 font-mono text-caption text-subtext-color whitespace-nowrap">
+                <td class="px-6 py-4 text-caption font-caption tabular-nums text-subtext-color whitespace-nowrap">
                     {{ $ex->fecha_vencimiento ? $ex->fecha_vencimiento->format('d/m/Y') : '—' }}
                 </td>
 

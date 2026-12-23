@@ -64,6 +64,7 @@ class RegistrarMovimientoRequest extends FormRequest
             'fecha_vencimiento' => ['nullable', 'date'],
             'nota' => ['nullable', 'string', 'max:500'],
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
+            'volver' => ['nullable', 'string', 'max:40'],
         ];
     }
 

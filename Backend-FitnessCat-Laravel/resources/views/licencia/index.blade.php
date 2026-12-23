@@ -4,14 +4,13 @@
 @section('encabezado')
     <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
         <div class="flex flex-col items-start gap-0.5">
-            <span class="text-caption font-caption text-subtext-color">Mi gimnasio · Instalación local</span>
+            <span class="text-caption font-caption text-subtext-color">Configuración · Instalación local</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Estado de licencia</h1>
         </div>
     </header>
 @endsection
 
 @section('contenido')
-    @include('partials.subnav-gimnasio')
     @php $uso = app(\App\Modules\Membresias\Services\CuotasService::class)->uso($organizacion->id); @endphp
     @include('partials.cuotas-plan', ['titulo' => 'Uso del plan actual', 'limites' => $plan['limites']])
 
@@ -49,6 +48,16 @@
 
         $nivelMostrar = $estadoLicencia['nivel'] ?? ($plan['nivel'] ?? null);
     @endphp
+
+    @if (! empty($estadoLicencia['aviso_vencimiento_proximo']) && empty($estadoLicencia['modo_solo_lectura']))
+        <div role="status" class="flex w-full items-center gap-3 rounded-card bg-alert-bg px-5 py-3.5 text-alert-text">
+            <x-ui.icon name="warning" class="flex-none text-[20px]" />
+            <p class="text-caption font-caption">
+                <span class="font-body-bold">Tu licencia local vence pronto</span>
+                <span class="tabular-nums"> · Quedan {{ $estadoLicencia['dias_restantes'] ?? 0 }} días ({{ $estadoLicencia['expira_en'] ?? '—' }}). Carga una clave renovada para evitar el modo solo lectura.</span>
+            </p>
+        </div>
+    @endif
 
     {{-- 3 KPIs --}}
     <div class="grid w-full grid-cols-3 items-stretch gap-4 mobile:grid-cols-1">
@@ -169,7 +178,8 @@
                                type="file"
                                name="archivo_licencia"
                                accept=".lic,.txt"
-                               class="block w-full rounded-2xl border border-solid bg-surface-low px-4 py-2.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary file:mr-3 file:cursor-pointer file:rounded-pill file:border-0 file:bg-surface-container file:px-3.5 file:py-1.5 file:text-caption file:font-body-bold file:text-default-font hover:file:bg-surface-high {{ $errors->has('archivo_licencia') ? 'border-error-text' : 'border-surface-high' }}">
+                               aria-invalid="{{ $errors->has('archivo_licencia') ? 'true' : 'false' }}"
+                               class="block w-full rounded-control px-3.5 py-2 text-caption font-caption text-default-font outline-none">
                         <p class="mt-1 text-caption font-caption text-subtext-color">
                             La verificación de firma Ed25519 se realiza localmente sin requerir acceso a internet.
                         </p>

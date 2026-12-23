@@ -4,6 +4,7 @@ namespace App\Modules\Personal\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Invitacion extends Model
 {
@@ -18,6 +19,11 @@ class Invitacion extends Model
     protected function casts(): array
     {
         return ['asignaciones' => 'array', 'vence_en' => 'immutable_datetime', 'cancelada_en' => 'immutable_datetime', 'respondida_en' => 'immutable_datetime'];
+    }
+
+    public function invitador(): BelongsTo
+    {
+        return $this->belongsTo(Personal::class, 'invitador_id');
     }
 
     public function scopeAbierta(Builder $query): Builder

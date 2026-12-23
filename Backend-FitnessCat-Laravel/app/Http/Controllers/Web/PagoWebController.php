@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\ValidaPagos;
 use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Personal\Models\Personal;
+use App\Modules\Socios\Models\Socio;
 use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Pago;
 use App\Modules\Ventas\Models\TurnoCaja;
@@ -13,6 +14,7 @@ use App\Modules\Ventas\Models\Venta;
 use App\Modules\Ventas\Services\PagoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -53,7 +55,7 @@ class PagoWebController extends Controller
             ->limit(50)
             ->get();
 
-        $ventasPendientes = Venta::with('puntoVenta')
+        $ventasPendientes = Venta::with(['puntoVenta', 'socio'])
             ->where('organizacion_id', $organizacionId)
             ->whereNull('anulado_en')
             ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
@@ -62,11 +64,46 @@ class PagoWebController extends Controller
             ->limit(50)
             ->get();
 
+        $cobrarInicial = preg_match('/^(membresia|venta):(\d+)$/', trim($request->string('cobrar')->toString()), $mCobrar)
+            ? $mCobrar[0]
+            : '';
+
+        if ($cobrarInicial !== '' && $mCobrar[1] === 'membresia') {
+            $membresiaSolicitadaId = (int) $mCobrar[2];
+            if (! $membresiasPendientes->contains('id', $membresiaSolicitadaId)) {
+                $solicitada = Membresia::with(['socio', 'plan'])
+                    ->where('organizacion_id', $organizacionId)
+                    ->whereNull('cancelado_en')
+                    ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+                    ->conSaldo(true)
+                    ->find($membresiaSolicitadaId);
+                if ($solicitada) {
+                    $membresiasPendientes->prepend($solicitada);
+                }
+            }
+        } elseif ($cobrarInicial !== '' && $mCobrar[1] === 'venta') {
+            $ventaSolicitadaId = (int) $mCobrar[2];
+            if (! $ventasPendientes->contains('id', $ventaSolicitadaId)) {
+                $ventaSolicitada = Venta::with(['puntoVenta', 'socio'])
+                    ->where('organizacion_id', $organizacionId)
+                    ->whereNull('anulado_en')
+                    ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+                    ->whereDoesntHave('pagos', static fn ($p) => $p->conSaldo())
+                    ->find($ventaSolicitadaId);
+                if ($ventaSolicitada) {
+                    $ventasPendientes->prepend($ventaSolicitada);
+                }
+            }
+        }
+
         return view('pagos.index', [
             'pagos' => $query->orderByDesc('pagado_en')->paginate(20)->withQueryString(),
             'turnosAbiertos' => $turnosAbiertos,
+            'turnoUnicoId' => $turnosAbiertos->count() === 1 ? $turnosAbiertos->first()->id : null,
             'membresiasPendientes' => $membresiasPendientes,
             'ventasPendientes' => $ventasPendientes,
+            'cobrarInicial' => $cobrarInicial,
+            'volver' => $this->normalizarVolver($organizacionId, $request->string('volver')->toString()),
             'filtros' => [
                 'metodo' => $request->string('metodo')->toString(),
                 'fecha' => $request->string('fecha')->toString(),
@@ -82,6 +119,7 @@ class PagoWebController extends Controller
 
         $data = $request->validate([
             'clave_solicitud' => ['nullable', 'string', 'max:120'],
+            'volver' => ['nullable', 'string', 'max:40'],
             'turno_caja_id' => ['required', 'integer', Rule::exists('turnos_caja', 'id')->where('organizacion_id', $organizacionId)],
             'documento' => ['required', 'string'], // formato "membresia:ID" o "venta:ID"
             'importe_centimos' => ['sometimes', 'integer', 'min:1'],
@@ -115,7 +153,45 @@ class PagoWebController extends Controller
         }
         $this->servicio->cobrar($personalActual, $turno, $data);
 
-        return back()->with('exito', 'Pago registrado correctamente.');
+        return $this->destinoTrasCobro($organizacionId, $data['volver'] ?? null)
+            ->with('exito', 'Pago registrado correctamente.');
+    }
+
+    private function normalizarVolver(int $organizacionId, ?string $volver): string
+    {
+        $valor = trim((string) $volver);
+
+        if ($valor === 'acceso' || $valor === 'membresias') {
+            return $valor;
+        }
+
+        if (preg_match('/^socio:(\d+)$/', $valor, $m)) {
+            $socioId = (int) $m[1];
+            if (Socio::where('organizacion_id', $organizacionId)->whereKey($socioId)->exists()) {
+                return 'socio:'.$socioId;
+            }
+        }
+
+        return '';
+    }
+
+    private function destinoTrasCobro(int $organizacionId, ?string $volver): RedirectResponse
+    {
+        $normalizado = $this->normalizarVolver($organizacionId, $volver);
+
+        if ($normalizado === 'acceso' && Route::has('acceso.index')) {
+            return redirect()->route('acceso.index');
+        }
+
+        if ($normalizado === 'membresias' && Route::has('membresias.index')) {
+            return redirect()->route('membresias.index');
+        }
+
+        if (preg_match('/^socio:(\d+)$/', $normalizado, $m) && Route::has('socios.show')) {
+            return redirect()->route('socios.show', (int) $m[1]);
+        }
+
+        return redirect()->route('pagos.index');
     }
 
     public function devoluciones(Request $request): View
@@ -174,6 +250,10 @@ class PagoWebController extends Controller
             unset($data['importe']);
         }
         $this->servicio->devolver($personalActual, $turno, $data);
+
+        if (str_contains((string) url()->previous(), '/pagos') && Route::has('pagos.index')) {
+            return redirect()->route('pagos.index')->with('exito', 'Devolución registrada.');
+        }
 
         return back()->with('exito', 'Devolución registrada.');
     }

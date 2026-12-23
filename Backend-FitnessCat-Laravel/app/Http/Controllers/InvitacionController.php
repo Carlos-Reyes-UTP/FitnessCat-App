@@ -21,21 +21,36 @@ class InvitacionController extends Controller
     {
         $invitacion = $this->servicio->enviar($request->attributes->get('personal_actual'), $request->validated());
 
-        return $request->is('api/*') ? response()->json($invitacion, 201) : back()->with('exito', 'Invitación enviada.');
+        return $request->is('api/*')
+            ? response()->json($invitacion, 201)
+            : back()
+                ->with('exito', "Invitación enviada a {$invitacion->correo}.")
+                ->with('invitacion_actualizada_id', $invitacion->id)
+                ->with('vista_personal', 'invitaciones');
     }
 
     public function reenviar(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $invitacion = $this->servicio->enviar($request->attributes->get('personal_actual'), [], $id);
 
-        return $request->is('api/*') ? response()->json($invitacion) : back()->with('exito', 'Invitación reenviada. El enlace anterior ya no es válido.');
+        return $request->is('api/*')
+            ? response()->json($invitacion)
+            : back()
+                ->with('exito', "Invitación reenviada a {$invitacion->correo}. El enlace anterior ya no es válido.")
+                ->with('invitacion_actualizada_id', $invitacion->id)
+                ->with('vista_personal', 'invitaciones');
     }
 
     public function cancelar(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $invitacion = $this->servicio->cancelar($request->attributes->get('personal_actual'), $id);
 
-        return $request->is('api/*') ? response()->json($invitacion) : back()->with('exito', 'Invitación cancelada.');
+        return $request->is('api/*')
+            ? response()->json($invitacion)
+            : back()
+                ->with('exito', "Invitación para {$invitacion->correo} cancelada.")
+                ->with('invitacion_actualizada_id', $invitacion->id)
+                ->with('vista_personal', 'invitaciones');
     }
 
     private function token(Request $request): string

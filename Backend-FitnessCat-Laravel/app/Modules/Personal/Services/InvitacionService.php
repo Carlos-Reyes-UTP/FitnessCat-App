@@ -12,6 +12,7 @@ use App\Modules\Personal\Models\Invitacion;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Ventas\Services\BitacoraService;
 use App\Support\CorreoOperativo;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +33,102 @@ class InvitacionService
         return Invitacion::where('organizacion_id', $actor->organizacion_id)
             ->abierta()->latest('id')->get()
             ->filter(fn (Invitacion $i) => $this->puedeGestionar($actor, $i))->values();
+    }
+
+    /**
+     * @return array{abiertas: Collection<int, array<string, mixed>>, historial: Collection<int, array<string, mixed>>}
+     */
+    public function resumenWeb(Personal $actor): array
+    {
+        $abiertas = Invitacion::with('invitador.usuario')
+            ->where('organizacion_id', $actor->organizacion_id)
+            ->abierta()
+            ->latest('updated_at')
+            ->latest('id')
+            ->get()
+            ->filter(fn (Invitacion $i) => $this->puedeGestionar($actor, $i))
+            ->values();
+
+        $historial = Invitacion::with('invitador.usuario')
+            ->where('organizacion_id', $actor->organizacion_id)
+            ->where(static fn ($q) => $q->whereNotNull('cancelada_en')->orWhereNotNull('respuesta'))
+            ->latest('updated_at')
+            ->latest('id')
+            ->limit(60)
+            ->get()
+            ->filter(fn (Invitacion $i) => $this->puedeGestionar($actor, $i))
+            ->take(20)
+            ->values();
+
+        $ids = $abiertas->pluck('id')->merge($historial->pluck('id'))->unique()->values()->all();
+        $eventos = $ids === [] ? collect() : DB::table('bitacora_auditoria')
+            ->where('organizacion_id', $actor->organizacion_id)
+            ->where('entidad', 'invitaciones_personal')
+            ->whereIn('entidad_id', $ids)
+            ->whereIn('accion', ['invitacion.creada', 'invitacion.reenviada', 'invitacion.error_envio'])
+            ->orderBy('id')
+            ->get(['entidad_id', 'accion', 'registrado_en'])
+            ->groupBy('entidad_id');
+
+        $correosHistorial = $historial->pluck('correo')->map(static fn (string $c): string => strtolower($c))->unique()->values()->all();
+        $correosAbiertos = $correosHistorial === [] ? [] : Invitacion::where('organizacion_id', $actor->organizacion_id)
+            ->abierta()
+            ->whereIn(DB::raw('lower(correo)'), $correosHistorial)
+            ->pluck('correo')
+            ->map(static fn (string $c): string => strtolower($c))
+            ->all();
+        $correosPersonal = $correosHistorial === [] ? [] : Personal::where('organizacion_id', $actor->organizacion_id)
+            ->whereHas('usuario', static fn ($q) => $q->whereIn(DB::raw('lower(correo)'), $correosHistorial))
+            ->with('usuario:id,correo')
+            ->get()
+            ->map(static fn (Personal $p): string => strtolower((string) $p->usuario?->correo))
+            ->all();
+        $bloqueados = array_flip(array_merge($correosAbiertos, $correosPersonal));
+
+        $formatear = static function (Invitacion $inv, bool $esHistorial) use ($eventos, $bloqueados): array {
+            $logs = $eventos->get($inv->id, collect());
+            $reenvios = $logs->where('accion', 'invitacion.reenviada')->count();
+            $ultimoEnvio = $logs->whereIn('accion', ['invitacion.reenviada', 'invitacion.creada'])->last();
+            $enviadaEn = $ultimoEnvio
+                ? CarbonImmutable::parse($ultimoEnvio->registrado_en)
+                : CarbonImmutable::instance(($inv->updated_at ?? $inv->created_at ?? now())->toDateTime());
+            $estado = $inv->estado;
+            $cerradaEn = $inv->respondida_en ?? $inv->cancelada_en;
+
+            [$etiquetaEstado, $tonoEstado, $detalleEstado] = match ($estado) {
+                'pendiente' => [
+                    $reenvios === 0 ? 'Enviada' : "Reenviada ({$reenvios})",
+                    'azul',
+                    'Esperando respuesta',
+                ],
+                'sin enviar' => ['Sin enviar', 'rojo', 'No se pudo entregar el correo'],
+                'vencida' => ['Vencida', 'ambar', 'El enlace caducó'],
+                'aceptada' => ['Aceptada', 'verde', 'Se unió al equipo'],
+                'rechazada' => ['Rechazada', 'rojo', 'Rechazada por el destinatario'],
+                'cancelada' => ['Cancelada', 'gris', 'Cancelada por el equipo'],
+                default => [ucfirst($estado), 'gris', ''],
+            };
+
+            $correoNorm = strtolower($inv->correo);
+
+            return [
+                'invitacion' => $inv,
+                'estado' => $estado,
+                'reenvios' => $reenvios,
+                'enviada_en' => $enviadaEn,
+                'cerrada_en' => $cerradaEn,
+                'invitador_nombre' => $inv->invitador?->usuario?->nombre ?? 'Administración',
+                'etiqueta_estado' => $etiquetaEstado,
+                'tono_estado' => $tonoEstado,
+                'detalle_estado' => $detalleEstado,
+                'puede_reinvitar' => $esHistorial && in_array($estado, ['rechazada', 'cancelada'], true) && ! isset($bloqueados[$correoNorm]),
+            ];
+        };
+
+        return [
+            'abiertas' => $abiertas->map(static fn (Invitacion $i): array => $formatear($i, false))->values(),
+            'historial' => $historial->map(static fn (Invitacion $i): array => $formatear($i, true))->values(),
+        ];
     }
 
     private function puedeGestionar(Personal $actor, Invitacion $invitacion): bool

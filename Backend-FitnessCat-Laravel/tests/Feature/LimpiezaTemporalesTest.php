@@ -117,6 +117,43 @@ class LimpiezaTemporalesTest extends TestCase
         $this->assertDatabaseCount('limpiezas_temporales', 3);
     }
 
+    public function test_estado_soporta_ciclos_con_totales_nulos(): void
+    {
+        DB::table('limpiezas_temporales')->insert([
+            [
+                'periodo' => '2027-01-08',
+                'simulacion' => true,
+                'inicio_en' => now()->subDays(2),
+                'fin_en' => null,
+                'totales' => null,
+            ],
+            [
+                'periodo' => '2027-01-09',
+                'simulacion' => false,
+                'inicio_en' => now()->subDay(),
+                'fin_en' => now()->subDay()->addMinute(),
+                'totales' => null,
+            ],
+            [
+                'periodo' => '2027-01-10',
+                'simulacion' => true,
+                'inicio_en' => now(),
+                'fin_en' => now()->addMinute(),
+                'totales' => json_encode(['password_reset_tokens' => 2], JSON_THROW_ON_ERROR),
+            ],
+        ]);
+
+        $this->artisan('temporales:estado')
+            ->expectsOutputToContain('Modo automático de simulación')
+            ->expectsOutputToContain('2027-01-08')
+            ->expectsOutputToContain('En curso')
+            ->expectsOutputToContain('2027-01-09')
+            ->expectsOutputToContain('Sin totales')
+            ->expectsOutputToContain('2027-01-10')
+            ->expectsOutputToContain('password_reset_tokens')
+            ->assertSuccessful();
+    }
+
     public function test_conserva_cierre_bitacora_y_operaciones_sin_duplicar_un_reintento(): void
     {
         $org = $this->registrarPropietario('limpieza');
@@ -130,7 +167,9 @@ class LimpiezaTemporalesTest extends TestCase
         $venta = ['turno_caja_id' => $turno, 'metodo' => 'Efectivo', 'items' => [['producto_id' => $id, 'cantidad' => 2]], 'clave_solicitud' => 'venta-1'];
         $this->post('/pos/vender', $venta)->assertSessionHas('exito');
         $this->post("/caja/{$turno}/cerrar", ['conteo' => '10'])->assertSessionHas('exito');
-        $solicitudes = DB::table('solicitudes_idempotentes')->where('organizacion_id', $org->id);
+        $solicitudes = DB::table('solicitudes_idempotentes')
+            ->where('organizacion_id', $org->id)
+            ->where('operacion', '!=', 'producto.alta');
         $limpieza = app(LimpiezaTemporales::class);
         $this->assertSame(0, $limpieza->revisar()['solicitudes_idempotentes']);
         $solicitudes->update(['creado_en' => now()->subDays(90)]);

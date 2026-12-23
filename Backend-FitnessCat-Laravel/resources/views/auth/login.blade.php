@@ -55,7 +55,7 @@
                     <label for="correo" class="w-full text-body-bold font-body-bold text-default-font">Correo electrónico</label>
                     <input id="correo" name="correo" type="email" value="{{ old('correo') }}" autocomplete="email" required autofocus
                            placeholder="nombre@tufitnessapp.com"
-                           class="w-full rounded-[8px] border border-solid border-surface-high bg-surface-low px-3.5 py-2.5 text-body font-body text-default-font outline-none placeholder:text-subtext-color focus:border-brand-primary">
+                           class="w-full rounded-control px-3.5 py-2.5 text-body font-body text-default-font outline-none">
                 </div>
 
                 <div class="flex w-full flex-col items-start gap-1.5" x-data="{ ver: false }">
@@ -63,9 +63,9 @@
                     <div class="relative w-full">
                         <input id="contrasena" name="contrasena" :type="ver ? 'text' : 'password'" autocomplete="current-password" required
                                placeholder="••••••••"
-                               class="w-full rounded-[8px] border border-solid border-surface-high bg-surface-low py-2.5 pl-3.5 pr-20 text-body font-body text-default-font outline-none placeholder:text-subtext-color focus:border-brand-primary">
+                               class="w-full rounded-control py-2.5 pl-3.5 pr-20 text-body font-body text-default-font outline-none">
                         <button type="button" @click="ver = !ver"
-                                class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center rounded-[6px] px-2.5 text-caption font-caption text-subtext-color cursor-pointer hover:text-default-font"
+                                class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex min-h-8 items-center rounded-control-sm px-2.5 text-caption font-caption text-subtext-color cursor-pointer transition hover:bg-surface-low hover:text-default-font"
                                 x-text="ver ? 'Ocultar' : 'Mostrar'">Mostrar</button>
                     </div>
                 </div>
@@ -77,13 +77,13 @@
                 </label>
 
                 <button type="submit" :disabled="cargando"
-                        class="flex h-11 w-full items-center justify-center rounded-[8px] bg-brand-primary px-5 text-body-bold font-body-bold text-on-brand-primary cursor-pointer hover:opacity-90 disabled:bg-surface-high disabled:text-subtext-color disabled:opacity-100">
+                        class="fc-btn flex h-11 w-full items-center justify-center rounded-control bg-brand-primary px-5 text-body-bold font-body-bold text-on-brand-primary cursor-pointer transition hover:opacity-90 disabled:bg-surface-high disabled:text-subtext-color disabled:opacity-100">
                     <span x-text="cargando ? 'Ingresando…' : 'Iniciar sesión'">Iniciar sesión</span>
                 </button>
             </form>
 
             <a href="{{ route('planes.saas') }}"
-               class="flex h-10 w-full items-center justify-center rounded-[8px] border border-solid border-surface-high bg-surface-low px-5 text-caption font-caption text-default-font hover:bg-surface-container">
+               class="fc-btn flex h-10 w-full items-center justify-center rounded-control border border-solid border-surface-high bg-surface-low px-5 text-caption font-caption text-default-font transition hover:bg-surface-container">
                 Explorar planes y precios
             </a>
         </main>

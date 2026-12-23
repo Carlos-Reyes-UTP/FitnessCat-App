@@ -37,7 +37,7 @@
                 </div>
             </div>
         @elseif ($ultimo['resultado'] === 'rechazado')
-            <div class="error-shake flex w-full items-center justify-between gap-4 rounded-card bg-error-bg px-7 py-6 text-error-text mobile:flex-col mobile:items-start">
+            <div class="error-shake flex w-full flex-wrap items-center justify-between gap-4 rounded-card bg-error-bg px-7 py-6 text-error-text">
                 <div class="flex items-center gap-4">
                     <span class="grid size-14 shrink-0 place-items-center rounded-pill bg-surface-lowest text-error-text">
                         <x-ui.icon name="error" class="text-[32px]" />
@@ -52,6 +52,38 @@
                         </p>
                     </div>
                 </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    @if (($ultimo['saldo_centimos'] ?? 0) > 0 && ! empty($ultimo['membresia_id']))
+                        @permiso('membresias.cobrar')
+                            @funcion('pagos')
+                                <a href="{{ route('pagos.index', ['cobrar' => 'membresia:'.$ultimo['membresia_id'], 'volver' => 'acceso']) }}"
+                                   class="inline-flex items-center gap-1.5 rounded-pill bg-surface-lowest px-4 py-2 text-caption font-body-bold tabular-nums text-error-text transition hover:opacity-90">
+                                    <span>Cobrar saldo ({{ \App\Support\Dinero::formato((int) $ultimo['saldo_centimos']) }})</span>
+                                </a>
+                            @endfuncion
+                        @endpermiso
+                    @endif
+                    @if (in_array($ultimo['motivo_codigo'] ?? '', ['sin_membresia', 'sin_sesiones'], true) && ! empty($ultimo['socio_id']))
+                        @permiso('membresias.renovar')
+                            @funcion('membresias')
+                                <a href="{{ route('socios.show', ['id' => $ultimo['socio_id'], 'abrir' => 'asignar-membresia']) }}"
+                                   class="inline-flex items-center gap-1.5 rounded-pill bg-surface-lowest px-4 py-2 text-caption font-body-bold text-error-text transition hover:opacity-90">
+                                    <span>Renovar plan</span>
+                                </a>
+                            @endfuncion
+                        @endpermiso
+                    @endif
+                    @if (! empty($ultimo['socio_id']))
+                        @permiso('socios.registrar', 'socios.asignados')
+                            @funcion('socios')
+                                <a href="{{ route('socios.show', $ultimo['socio_id']) }}"
+                                   class="inline-flex items-center gap-1.5 rounded-pill border border-solid border-error-text/30 px-4 py-2 text-caption font-body-bold text-error-text transition hover:bg-surface-lowest/40">
+                                    <span>Ver ficha</span>
+                                </a>
+                            @endfuncion
+                        @endpermiso
+                    @endif
+                </div>
             </div>
         @else
             <div class="error-shake flex w-full items-center gap-3 rounded-card bg-alert-bg px-6 py-5 text-alert-text">
@@ -64,75 +96,7 @@
     <div class="grid w-full grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {{-- Escáner / Ingreso manual --}}
         <div class="xl:col-span-5"
-             x-data="{
-                 camaraActiva: false,
-                 errorCamara: null,
-                 stream: null,
-                 rafId: null,
-                 detector: null,
-                 init() {
-                     this.$nextTick(() => this.$refs.inputBusqueda?.focus());
-                 },
-                 async toggleCamara() {
-                     if (this.camaraActiva) {
-                         this.detenerCamara();
-                         return;
-                     }
-                     this.errorCamara = null;
-                     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                         this.errorCamara = 'Tu navegador no permite abrir la cámara en esta dirección (usa HTTPS o localhost).';
-                         return;
-                     }
-                     if (!('BarcodeDetector' in window)) {
-                         this.errorCamara = 'Tu navegador no soporta lectura QR por cámara. Usa Chrome/Edge o un lector USB.';
-                         return;
-                     }
-                     try {
-                         this.detector = new BarcodeDetector({ formats: ['qr_code'] });
-                         this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-                         this.camaraActiva = true;
-                         this.$nextTick(() => {
-                             const video = this.$refs.video;
-                             if (video) {
-                                 video.srcObject = this.stream;
-                                 video.play();
-                                 this.escanearFrame();
-                             }
-                         });
-                     } catch (e) {
-                         this.errorCamara = 'No se pudo acceder a la cámara. Revisa los permisos del navegador.';
-                         this.detenerCamara();
-                     }
-                 },
-                 async escanearFrame() {
-                     if (!this.camaraActiva) return;
-                     const video = this.$refs.video;
-                     if (video && video.readyState >= 2 && this.detector) {
-                         try {
-                             const codes = await this.detector.detect(video);
-                             if (codes.length > 0 && codes[0].rawValue) {
-                                 const codigo = codes[0].rawValue.trim();
-                                 this.detenerCamara();
-                                 this.$refs.inputBusqueda.value = codigo;
-                                 this.$refs.formAcceso.submit();
-                                 return;
-                             }
-                         } catch (_) {}
-                     }
-                     this.rafId = requestAnimationFrame(() => this.escanearFrame());
-                 },
-                 detenerCamara() {
-                     this.camaraActiva = false;
-                     if (this.rafId) {
-                         cancelAnimationFrame(this.rafId);
-                         this.rafId = null;
-                     }
-                     if (this.stream) {
-                         this.stream.getTracks().forEach(t => t.stop());
-                         this.stream = null;
-                     }
-                 }
-             }"
+             x-data="accesoScanner(@js(['endpoint' => route('buscar.socios')]))"
              x-on:beforeunload.window="detenerCamara()">
             <x-ui.card titulo="Registrar entrada o salida" subtitulo="Escanea el carnet QR o escribe el número/nombre del socio">
                 <form x-ref="formAcceso" method="POST" action="{{ route('acceso.registrar') }}" class="space-y-4">
@@ -161,16 +125,48 @@
                         <input type="hidden" name="sede_id" value="{{ $sedeActivaId }}">
                     @endif
 
-                    <div class="flex flex-col gap-1.5">
+                    <div class="relative flex flex-col gap-1.5" @click.outside="cerrarSugerencias()">
                         <label for="busqueda_acceso" class="text-body-bold font-body-bold text-default-font">Código QR, N° de socio o nombre</label>
                         <input id="busqueda_acceso"
                                x-ref="inputBusqueda"
+                               x-model="busqueda"
+                               @input="alEscribir()"
+                               @keydown.arrow-down.prevent="mover(1)"
+                               @keydown.arrow-up.prevent="mover(-1)"
+                               @keydown.escape="cerrarSugerencias()"
+                               @keydown.enter="alEnter($event)"
                                name="busqueda"
                                type="text"
+                               role="combobox"
+                               aria-autocomplete="list"
+                               aria-controls="acceso-sugerencias"
+                               :aria-expanded="abierto ? 'true' : 'false'"
+                               :aria-activedescendant="indiceActivo >= 0 ? 'acceso-sug-' + indiceActivo : null"
+                               autocomplete="off"
                                placeholder="Escanea o escribe aquí..."
                                required
                                autofocus
-                               class="w-full rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
+                               class="w-full rounded-control px-3.5 py-2.5 text-body font-body text-default-font outline-none">
+
+                        <div x-cloak
+                             x-show="abierto && sugerencias.length > 0"
+                             id="acceso-sugerencias"
+                             role="listbox"
+                             aria-label="Socios coincidentes"
+                             class="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-solid border-surface-high bg-surface-lowest p-1.5 shadow-[var(--fc-popover-shadow)]">
+                            <template x-for="(item, idx) in sugerencias" :key="item.id">
+                                <button type="button"
+                                        role="option"
+                                        :id="'acceso-sug-' + idx"
+                                        :aria-selected="indiceActivo === idx ? 'true' : 'false'"
+                                        @mousedown.prevent="seleccionar(item)"
+                                        :class="indiceActivo === idx ? 'bg-surface-container' : 'hover:bg-surface-low'"
+                                        class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition">
+                                    <span class="truncate text-body-bold font-body-bold text-default-font" x-text="item.label"></span>
+                                    <span class="shrink-0 font-mono text-caption text-subtext-color" x-text="item.description"></span>
+                                </button>
+                            </template>
+                        </div>
                     </div>
 
                     <div x-show="camaraActiva" x-cloak class="relative overflow-hidden rounded-2xl bg-black">
@@ -193,7 +189,7 @@
                             <span x-text="camaraActiva ? 'Cerrar cámara' : 'Usar cámara'"></span>
                         </button>
 
-                        <x-ui.button type="submit" class="w-full whitespace-nowrap py-3">
+                        <x-ui.button type="submit" data-submit-lock class="w-full whitespace-nowrap py-3">
                             <span>Registrar acceso</span>
                         </x-ui.button>
                     </div>
@@ -212,8 +208,8 @@
             </x-ui.card>
             <x-ui.card titulo="Últimos ingresos de hoy" subtitulo="Actualizado tras cada validación">
                 @forelse ($recientes as $a)
-                    <div class="mb-2 flex items-center justify-between rounded-2xl bg-surface-low px-4 py-3 last:mb-0">
-                        <div>
+                    <div class="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3 last:mb-0">
+                        <div class="min-w-0">
                             <p class="text-body-bold font-body-bold text-default-font">
                                 {{ $a->socio?->nombre_completo }} (N° {{ $a->socio?->numero_socio }})
                             </p>
@@ -222,14 +218,30 @@
                                 @if ($a->motivo) · {{ $a->motivo }} @endif
                             </p>
                         </div>
-                        @if ($a->resultado === 'permitido')
-                            <x-ui.badge tono="verde">Permitido</x-ui.badge>
-                            @if ($a->salida_en)
-                                <span class="text-caption">Salida {{ $a->salida_en->copy()->timezone('America/Lima')->format('H:i') }}</span>
+                        <div class="flex items-center gap-2">
+                            @if ($a->resultado === 'permitido')
+                                <x-ui.badge tono="verde">Permitido</x-ui.badge>
+                                @if ($a->salida_en)
+                                    <span class="text-caption tabular-nums text-subtext-color">Salida {{ $a->salida_en->copy()->timezone('America/Lima')->format('H:i') }}</span>
+                                @elseif ($a->socio)
+                                    <form method="POST" action="{{ route('acceso.registrar') }}" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
+                                        <input type="hidden" name="sede_id" value="{{ $a->sede_id }}">
+                                        <input type="hidden" name="tipo" value="salida">
+                                        <input type="hidden" name="busqueda" value="{{ $a->socio->numero_socio }}">
+                                        <button type="submit"
+                                                data-submit-lock
+                                                aria-label="Registrar salida de {{ $a->socio->nombre_completo }}"
+                                                class="cursor-pointer rounded-pill border border-solid border-surface-high bg-surface-lowest px-3 py-1.5 text-caption font-body-bold text-default-font transition hover:bg-surface-container active:scale-[0.98]">
+                                            Salida
+                                        </button>
+                                    </form>
+                                @endif
+                            @else
+                                <x-ui.badge tono="rojo">Rechazado</x-ui.badge>
                             @endif
-                        @else
-                            <x-ui.badge tono="rojo">Rechazado</x-ui.badge>
-                        @endif
+                        </div>
                     </div>
                 @empty
                     <x-ui.empty-state icono="qr" titulo="Sin ingresos hoy" descripcion="Aún no se han registrado asistencias el día de hoy." />

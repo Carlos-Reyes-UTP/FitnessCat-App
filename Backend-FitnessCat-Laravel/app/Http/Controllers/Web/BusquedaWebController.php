@@ -101,7 +101,8 @@ class BusquedaWebController extends Controller
         $personal = $request->attributes->get('personal_actual');
         $permitido = ($personal->tieneAlgunPermiso(['membresias.renovar', 'membresias.cobrar']) && $this->planTieneFuncion($request, 'membresias'))
             || ($personal->tienePermiso('ventas.crear') && $this->planTieneFuncion($request, 'ventas'))
-            || ($personal->tienePermiso('socios.registrar') && $this->planTieneFuncion($request, 'socios'));
+            || ($personal->tienePermiso('socios.registrar') && $this->planTieneFuncion($request, 'socios'))
+            || ($personal->tienePermiso('accesos.registrar') && $this->planTieneFuncion($request, 'acceso'));
         abort_unless($permitido, 403, 'No tienes permisos para buscar socios.');
 
         $query = Socio::where('organizacion_id', $org)->whereNull('desactivado_en')
@@ -114,6 +115,7 @@ class BusquedaWebController extends Controller
             ->simplePaginate(20, ['id', 'nombre_completo', 'numero_socio'])->withQueryString();
         $page->through(static fn (Socio $socio): array => [
             'id' => $socio->id, 'label' => $socio->nombre_completo,
+            'numero_socio' => $socio->numero_socio,
             'description' => 'N° '.$socio->numero_socio,
         ]);
 

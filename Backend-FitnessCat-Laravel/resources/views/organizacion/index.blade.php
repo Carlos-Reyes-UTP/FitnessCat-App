@@ -4,14 +4,14 @@
 @section('encabezado')
     <header class="flex w-full items-center justify-between mobile:flex-col mobile:items-start mobile:gap-3">
         <div class="flex flex-col items-start gap-0.5">
-            <span class="text-caption font-caption text-subtext-color">Administración</span>
+            <span class="text-caption font-caption text-subtext-color">Configuración · Sedes e infraestructura</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Mi gimnasio</h1>
         </div>
     </header>
 @endsection
 
 @section('contenido')
-    @include('partials.subnav-gimnasio')
+    @include('partials.subnav-configuracion')
 
     <div class="grid w-full grid-cols-12 items-start gap-6 mobile:grid-cols-1">
         {{-- Datos del gimnasio --}}

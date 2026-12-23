@@ -16,13 +16,30 @@
 @section('contenido')
     @include('partials.subnav-socios')
 
-    <div class="w-full rounded-card bg-surface-low px-5 py-3.5 text-caption font-caption text-subtext-color">
-        Crea las tarifas de membresía que ofreces a tus socios (pases diarios, mensuales, trimestrales, etc.). Si cambias un precio, las membresías ya vendidas conservan el monto original.
-    </div>
+    @php
+        $tabInicial = 'tarifas';
+        if ($errors->hasAny(['matricula', 'matricula_tras_dias', 'tolerancia_dias', 'abono_minimo_porcentaje', 'plazo_saldo_dias'])) {
+            $tabInicial = 'reglas';
+        } elseif ($errors->hasAny(['valor', 'importe', 'desde', 'hasta', 'plan_id', 'tipo'])) {
+            $tabInicial = 'promociones';
+        }
+    @endphp
+
+    @if ($editaPolitica)
+        <x-ui.tabs etiqueta="Configuración comercial"
+                   :activo="$tabInicial"
+                   :tabs="[
+                       'tarifas' => 'Tarifas ('.$planes->count().')',
+                       'promociones' => 'Promociones ('.$promociones->count().')',
+                       'reglas' => 'Reglas',
+                   ]"
+                   class="w-full">
+            <div x-show="tab === 'tarifas'" role="tabpanel" :id="$id('panel', 'tarifas')" :aria-labelledby="$id('tab', 'tarifas')">
+    @endif
 
     <div class="grid w-full gap-4 md:grid-cols-2 lg:grid-cols-3">
         @forelse ($planes as $plan)
-            <div class="card-enter flex flex-col justify-between gap-4 rounded-card bg-surface-lowest p-6">
+            <div class="card-enter flex flex-col justify-between gap-4 rounded-card bg-surface-lowest p-6 dark:border dark:border-solid dark:border-surface-high">
                 <div>
                     <div class="flex items-start justify-between gap-2">
                         <h2 class="text-title-medium font-title-medium text-default-font">{{ $plan->nombre }}</h2>
@@ -39,6 +56,13 @@
                     <p class="mt-1 text-caption font-caption text-subtext-color">
                         Duración: {{ $plan->duracion }} {{ $plan->unidad === 'mes' ? ($plan->duracion === 1 ? 'mes' : 'meses') : ($plan->duracion === 1 ? 'día' : 'días') }}
                     </p>
+                    @if ($plan->sesiones || $plan->hora_inicio)
+                        <p class="mt-1.5 text-caption font-caption text-subtext-color tabular-nums">
+                            @if ($plan->sesiones) {{ $plan->sesiones }} sesiones @endif
+                            @if ($plan->sesiones && $plan->hora_inicio) · @endif
+                            @if ($plan->hora_inicio) {{ substr($plan->hora_inicio, 0, 5) }}–{{ substr($plan->hora_fin, 0, 5) }} @endif
+                        </p>
+                    @endif
                 </div>
 
                 @permiso('precios.cambiar')
@@ -50,7 +74,7 @@
                         <form method="POST" action="{{ route('planes.estado', $plan->id) }}">
                             @csrf
                             @method('PATCH')
-                            <button type="submit"
+                            <button type="submit" data-submit-lock
                                     class="rounded-pill bg-surface-low px-4 py-2 text-caption font-caption text-subtext-color cursor-pointer hover:bg-surface-container hover:text-default-font">
                                 {{ $plan->retirado_en === null ? 'Retirar' : 'Reactivar' }}
                             </button>
@@ -65,14 +89,14 @@
                         <form method="POST" action="{{ route('planes.update', $plan->id) }}" class="space-y-4">
                             @csrf
                             @method('PUT')
-                            <x-ui.input name="nombre" label="Nombre del plan" :value="$plan->nombre" required />
+                            <x-ui.input id="editar-plan-{{ $plan->id }}-nombre" name="nombre" label="Nombre del plan" :value="$plan->nombre" required />
                             <div class="grid gap-3 sm:grid-cols-2">
-                                <x-ui.input name="duracion" label="Duración" type="number" min="1" :value="$plan->duracion" required />
-                                <x-ui.select name="unidad" label="Unidad" :value="$plan->unidad" :options="['dia' => 'Días', 'mes' => 'Meses']" required />
+                                <x-ui.input id="editar-plan-{{ $plan->id }}-duracion" name="duracion" label="Duración" type="number" min="1" :value="$plan->duracion" required />
+                                <x-ui.select id="editar-plan-{{ $plan->id }}-unidad" name="unidad" label="Unidad" :value="$plan->unidad" :options="['dia' => 'Días', 'mes' => 'Meses']" required />
                             </div>
-                            @include('planes.condiciones', ['tarifa' => $plan])
-                <x-ui.input name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0"
+                            <x-ui.input id="editar-plan-{{ $plan->id }}-precio" name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0"
                                         :value="number_format($plan->precio_centimos / 100, 2, '.', '')" required />
+                            @include('planes.condiciones', ['tarifa' => $plan, 'prefijo' => 'editar-plan-'.$plan->id])
                             <div class="flex justify-end gap-2 pt-2">
                                 <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'editar-plan-{{ $plan->id }}')">Cancelar</x-ui.button>
                                 <x-ui.button type="submit">Guardar cambios</x-ui.button>
@@ -87,6 +111,17 @@
             </div>
         @endforelse
     </div>
+
+    @if ($editaPolitica)
+            </div>
+            <div x-show="tab === 'promociones'" role="tabpanel" :id="$id('panel', 'promociones')" :aria-labelledby="$id('tab', 'promociones')" x-cloak>
+                @include('membresias.promociones')
+            </div>
+            <div x-show="tab === 'reglas'" role="tabpanel" :id="$id('panel', 'reglas')" :aria-labelledby="$id('tab', 'reglas')" x-cloak>
+                @include('membresias.politica')
+            </div>
+        </x-ui.tabs>
+    @endif
 @endsection
 
 @permiso('precios.cambiar')
@@ -94,13 +129,13 @@
         <x-ui.modal id="nuevo-plan" titulo="Nueva tarifa de membresía" subtitulo="Define el nombre, duración y precio para tus socios">
             <form method="POST" action="{{ route('planes.store') }}" class="space-y-4">
                 @csrf
-                <x-ui.input name="nombre" label="Nombre del plan" placeholder="Ej. Mensualidad Full" required />
+                <x-ui.input id="nuevo-plan-nombre" name="nombre" label="Nombre del plan" placeholder="Ej. Mensualidad Full" required />
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <x-ui.input name="duracion" label="Duración" type="number" min="1" value="1" required />
-                    <x-ui.select name="unidad" label="Unidad" value="mes" :options="['dia' => 'Días', 'mes' => 'Meses']" required />
+                    <x-ui.input id="nuevo-plan-duracion" name="duracion" label="Duración" type="number" min="1" value="1" required />
+                    <x-ui.select id="nuevo-plan-unidad" name="unidad" label="Unidad" value="mes" :options="['dia' => 'Días', 'mes' => 'Meses']" required />
                 </div>
-                @include('planes.condiciones', ['tarifa' => null])
-                <x-ui.input name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0" placeholder="80.00" required />
+                <x-ui.input id="nuevo-plan-precio" name="precio" label="Precio ({{ $moneda }})" type="number" step="0.01" min="0" placeholder="80.00" required />
+                @include('planes.condiciones', ['tarifa' => null, 'prefijo' => 'nuevo-plan'])
                 <div class="flex justify-end gap-2 pt-2">
                     <x-ui.button type="button" variant="ghost" @click="$dispatch('cerrar-modal', 'nuevo-plan')">Cancelar</x-ui.button>
                     <x-ui.button type="submit">Crear tarifa</x-ui.button>

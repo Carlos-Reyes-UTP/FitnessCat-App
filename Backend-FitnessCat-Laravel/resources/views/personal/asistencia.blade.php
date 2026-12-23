@@ -4,14 +4,10 @@
 @section('encabezado')
     <header class="flex w-full flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col items-start gap-0.5">
-            <span class="text-caption font-caption text-subtext-color">Equipo y operación</span>
+            <span class="text-caption font-caption text-subtext-color">Equipo</span>
             <h1 class="text-headline-small font-headline-small text-default-font">Asistencia del personal</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <x-ui.badge :tono="$terminal ? 'verde' : 'ambar'" class="px-3.5 py-1.5">
-                <x-ui.icon :name="$terminal ? 'check' : 'devices'" class="text-[16px]" />
-                <span>{{ $terminal ? 'Terminal autorizada' : 'Terminal no autorizada' }}</span>
-            </x-ui.badge>
             @if ($gestiona)
                 <x-ui.button variant="outlined" :href="route('horarios.index', ['sede_id' => $sede, 'mes' => $mes])" class="active:scale-[0.98]">
                     <x-ui.icon name="schedule" class="text-[18px]" />
@@ -23,6 +19,7 @@
 @endsection
 
 @section('contenido')
+    @include('partials.subnav-equipo')
     @include('partials.filtro-sede-mes')
 
     @php
@@ -31,12 +28,52 @@
         $totalMinutos = $resumen->sum('minutos');
         $totalTardanzas = $resumen->sum('tardanzas');
         $totalAusencias = $resumen->sum('ausencias');
-        $totalPendientes = $resumen->sum('pendientes');
+        $totalPendientes = (int) ($sinSalidaCount ?? $resumen->sum('pendientes'));
+        $sedeNombre = $sedes->firstWhere('id', $sede)?->nombre;
     @endphp
+
+    {{-- Estado único de terminal --}}
+    @if (! $terminal)
+        <div role="status" class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-alert-bg px-5 py-4 text-alert-text">
+            <div class="flex items-start gap-3">
+                <x-ui.icon name="devices" class="mt-0.5 shrink-0 text-[20px]" />
+                <div>
+                    <p class="text-body-bold font-body-bold">Esta terminal no está autorizada para marcar asistencia.</p>
+                    <p class="text-caption font-caption opacity-90">
+                        {{ $gestiona ? 'Autoriza este navegador para habilitar las marcaciones de esta sede.' : 'Pide a un administrador que autorice este equipo o inicia sesión en la terminal de la sede.' }}
+                    </p>
+                </div>
+            </div>
+            @if ($gestiona)
+                <form method="post" action="{{ route('asistencia.terminal') }}">
+                    @csrf
+                    <input type="hidden" name="sede_id" value="{{ $sede }}">
+                    <x-ui.button type="submit" data-submit-lock class="active:scale-[0.98]">Autorizar esta terminal</x-ui.button>
+                </form>
+            @endif
+        </div>
+    @else
+        <div class="flex w-full flex-wrap items-center justify-between gap-3 rounded-card bg-surface-lowest px-5 py-3 dark:border dark:border-solid dark:border-surface-high">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <x-ui.badge tono="verde">
+                    <x-ui.icon name="check" class="text-[16px]" />
+                    <span>Terminal autorizada</span>
+                </x-ui.badge>
+                @if ($sedeNombre)
+                    <span class="text-caption font-caption text-subtext-color">{{ $sedeNombre }}</span>
+                @endif
+            </div>
+            @if ($gestiona)
+                <x-ui.button type="button" variant="outlined" @click="$dispatch('abrir-modal', 'gestionar-terminal')" class="active:scale-[0.98]">
+                    Gestionar
+                </x-ui.button>
+            @endif
+        </div>
+    @endif
 
     {{-- Bloque superior: marcación del día + resumen KPI del mes --}}
     <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-12">
-        <section class="card-enter flex w-full flex-col justify-between gap-4 rounded-card bg-surface-lowest p-6 lg:col-span-7">
+        <section class="card-enter flex w-full flex-col justify-between gap-4 rounded-card bg-surface-lowest p-6 lg:col-span-7 dark:border dark:border-solid dark:border-surface-high">
             <div class="space-y-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
@@ -48,53 +85,45 @@
                             <p class="text-caption font-caption text-subtext-color">{{ $hoyLegible }} · Hora de Lima</p>
                         </div>
                     </div>
-                    <x-ui.badge :tono="$terminal ? 'verde' : 'ambar'">
-                        {{ $terminal ? 'Lista para marcar' : 'Requiere terminal' }}
-                    </x-ui.badge>
+                    @if ($terminal)
+                        @if ($miAsistenciaAbierta)
+                            <x-ui.badge tono="verde" class="tabular-nums">En turno desde {{ substr($miAsistenciaAbierta->entrada, 11, 5) }}</x-ui.badge>
+                        @else
+                            <x-ui.badge tono="gris">Sin entrada activa</x-ui.badge>
+                        @endif
+                    @endif
                 </div>
 
                 @if ($terminal)
                     <div class="flex flex-wrap gap-3 pt-1">
-                        @foreach (['entrada' => ['variante' => 'primary', 'icono' => 'login'], 'salida' => ['variante' => 'outlined', 'icono' => 'logout']] as $tipo => $cfg)
+                        @if ($miAsistenciaAbierta)
                             <form method="post" action="{{ route('asistencia.marcar') }}">
                                 @csrf
                                 <input type="hidden" name="sede_id" value="{{ $sede }}">
-                                <input type="hidden" name="tipo" value="{{ $tipo }}">
-                                <x-ui.button type="submit" :variant="$cfg['variante']" class="min-h-11 active:scale-[0.98]">
-                                    <x-ui.icon :name="$cfg['icono']" class="text-[18px]" />
-                                    <span>Marcar {{ $tipo }}</span>
+                                <input type="hidden" name="tipo" value="salida">
+                                <x-ui.button type="submit" data-submit-lock class="min-h-11 active:scale-[0.98]">
+                                    <x-ui.icon name="logout" class="text-[18px]" />
+                                    <span>Marcar salida</span>
                                 </x-ui.button>
                             </form>
-                        @endforeach
+                        @else
+                            <form method="post" action="{{ route('asistencia.marcar') }}">
+                                @csrf
+                                <input type="hidden" name="sede_id" value="{{ $sede }}">
+                                <input type="hidden" name="tipo" value="entrada">
+                                <x-ui.button type="submit" data-submit-lock class="min-h-11 active:scale-[0.98]">
+                                    <x-ui.icon name="login" class="text-[18px]" />
+                                    <span>Marcar entrada</span>
+                                </x-ui.button>
+                            </form>
+                        @endif
                     </div>
                 @else
-                    <div class="flex items-start gap-3 rounded-2xl bg-surface-low px-4 py-3.5 text-body text-subtext-color">
-                        <x-ui.icon name="devices" class="mt-0.5 shrink-0 text-[20px] text-default-font" />
-                        <p>Para marcar, inicia sesión con tu cuenta en la terminal autorizada de esta sede.</p>
-                    </div>
+                    <p class="text-body font-body text-subtext-color">
+                        {{ $gestiona ? 'Autoriza esta terminal arriba para marcar tu jornada.' : 'Disponible al iniciar sesión en la terminal autorizada de esta sede.' }}
+                    </p>
                 @endif
             </div>
-
-            @if ($gestiona)
-                <div class="border-t border-solid border-surface-high pt-3.5">
-                    <details class="fc-disclosure">
-                        <summary class="text-caption font-body-bold text-default-font">Administrar terminal de esta sede</summary>
-                        <div class="mt-3 space-y-3">
-                            <p class="text-caption font-caption text-subtext-color">Se autoriza un navegador por sede durante 30 días. Al reemplazarlo, el anterior pierde acceso. Cada trabajador debe cerrar sesión al terminar.</p>
-                            <div class="flex flex-wrap gap-2.5">
-                                @foreach (['POST' => ['texto' => 'Autorizar este navegador y reemplazar el anterior', 'variante' => 'secondary'], 'DELETE' => ['texto' => 'Revocar terminal de la sede', 'variante' => 'danger']] as $metodo => $cfg)
-                                    <form method="post" action="{{ route('asistencia.terminal') }}">
-                                        @csrf
-                                        @method($metodo)
-                                        <input type="hidden" name="sede_id" value="{{ $sede }}">
-                                        <x-ui.button type="submit" :variant="$cfg['variante']" class="active:scale-[0.98]">{{ $cfg['texto'] }}</x-ui.button>
-                                    </form>
-                                @endforeach
-                            </div>
-                        </div>
-                    </details>
-                </div>
-            @endif
         </section>
 
         <div class="grid grid-cols-2 gap-3 lg:col-span-5">
@@ -235,7 +264,7 @@
                     >
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar jornadas por estado">
-                    @foreach (['todas' => 'Todas', 'pendientes' => 'Por revisar', 'programadas' => 'Programadas', 'completadas' => 'Completadas'] as $clave => $etiqueta)
+                    @foreach (['todas' => 'Todas', 'sin_salida' => 'Sin salida ('.$totalPendientes.')', 'pendientes' => 'Por revisar', 'programadas' => 'Programadas', 'completadas' => 'Completadas'] as $clave => $etiqueta)
                         <button
                             type="button"
                             @click="estado = '{{ $clave }}'"
@@ -270,7 +299,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <strong class="text-body-bold font-body-bold text-default-font">{{ $j->nombre }}</strong>
-                            <span class="font-mono text-caption text-subtext-color">{{ substr($j->inicio, 0, 16) }} a {{ substr($j->fin, 0, 16) }}</span>
+                            <span class="text-caption font-caption tabular-nums text-subtext-color">{{ substr($j->inicio, 0, 16) }} a {{ substr($j->fin, 0, 16) }}</span>
                         </div>
                         <x-ui.badge :tono="$tonoEstado">{{ $j->estado === 'tardanza' ? 'Completada con tardanza' : ucfirst($j->estado) }}</x-ui.badge>
                     </div>
@@ -327,7 +356,7 @@
                 <x-ui.empty-state
                     icono="calendar_month"
                     titulo="Sin jornadas en este mes"
-                    descripcion="Asigna horarios desde Equipo y sedes o consulta otro mes en la barra superior."
+                    descripcion="Asigna horarios desde la pestaña Horarios o consulta otro mes en la barra superior."
                 >
                     @if ($gestiona)
                         <x-slot:accion>
@@ -338,4 +367,37 @@
             @endforelse
         </div>
     </section>
+
+    @if ($gestiona)
+        @push('modales')
+            <x-ui.modal id="gestionar-terminal" titulo="Terminal de asistencia" subtitulo="Solo se autoriza un navegador por sede durante 30 días" maxWidth="max-w-md">
+                <div class="space-y-5">
+                    <p class="text-body text-subtext-color">
+                        Al autorizar otro navegador, el anterior pierde acceso de marcación. Cada trabajador debe cerrar sesión al terminar su turno.
+                    </p>
+                    <div class="flex flex-col gap-2.5 border-t border-solid border-surface-high pt-5">
+                        <form method="post" action="{{ route('asistencia.terminal') }}">
+                            @csrf
+                            <input type="hidden" name="sede_id" value="{{ $sede }}">
+                            <x-ui.button type="submit" data-submit-lock class="w-full active:scale-[0.98]">
+                                Autorizar este navegador y reemplazar el anterior
+                            </x-ui.button>
+                        </form>
+                        <form method="post"
+                              action="{{ route('asistencia.terminal') }}"
+                              data-confirmar="Los colaboradores dejarán de poder marcar desde este navegador hasta volver a autorizarlo."
+                              data-confirmar-titulo="¿Revocar terminal de esta sede?"
+                              data-confirmar-boton="Sí, revocar">
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="sede_id" value="{{ $sede }}">
+                            <x-ui.button type="submit" data-submit-lock variant="danger-outline" class="w-full active:scale-[0.98]">
+                                Revocar terminal de la sede
+                            </x-ui.button>
+                        </form>
+                    </div>
+                </div>
+            </x-ui.modal>
+        @endpush
+    @endif
 @endsection

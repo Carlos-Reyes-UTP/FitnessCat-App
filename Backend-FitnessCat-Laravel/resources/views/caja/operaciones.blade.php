@@ -8,13 +8,13 @@
                 <form method="POST" action="{{ route('caja.movimiento',$t->id) }}" class="space-y-4">
                     @csrf
                     <input type="hidden" name="clave_solicitud" value="{{ \Illuminate\Support\Str::uuid() }}">
-                    <x-ui.select name="tipo" label="Tipo de movimiento" required>
+                    <x-ui.select id="movimiento-tipo-{{ $t->id }}" name="tipo" label="Tipo de movimiento" required>
                         <option value="ingreso">Ingreso de efectivo o sencillo</option>
                         <option value="retiro">Retiro parcial</option>
                         <option value="gasto">Gasto de caja chica</option>
                     </x-ui.select>
-                    <x-ui.input name="importe" label="Importe" type="number" min="0.01" max="9999999.99" step="0.01" required />
-                    <x-ui.input name="motivo" label="Motivo" maxlength="500" required />
+                    <x-ui.input id="movimiento-importe-{{ $t->id }}" name="importe" label="Importe" type="number" min="0.01" max="9999999.99" step="0.01" required />
+                    <x-ui.input id="movimiento-motivo-{{ $t->id }}" name="motivo" label="Motivo" maxlength="500" required />
                     <p class="text-caption">Este movimiento modifica el efectivo de caja. Las ventas se registran desde el punto de venta.</p>
                     <x-ui.button type="submit">Guardar movimiento</x-ui.button>
                 </form>
@@ -23,8 +23,8 @@
     @endif
 </div>
 @if ($t->movimientos->isNotEmpty())
-    <details class="text-caption">
-        <summary class="cursor-pointer">Movimientos manuales ({{ $t->movimientos->count() }})</summary>
+    <details class="fc-disclosure w-full text-caption">
+        <summary class="cursor-pointer font-body-bold">Movimientos manuales ({{ $t->movimientos->count() }})</summary>
         @foreach ($t->movimientos as $mov)
             <p class="mt-2">{{ $mov->registrado_en->copy()->timezone('America/Lima')->format('H:i') }} · {{ ucfirst($mov->tipo) }} · {{ \App\Support\Dinero::formato($mov->importe_centimos) }} · {{ $mov->motivo }}</p>
         @endforeach

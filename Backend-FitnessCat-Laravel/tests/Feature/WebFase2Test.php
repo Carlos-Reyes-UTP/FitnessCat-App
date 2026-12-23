@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\Auth\Models\Rol;
+use App\Modules\Inventario\Models\Almacen;
 use App\Modules\Membresias\Models\OfertaComercial;
 use App\Modules\Organizacion\Models\Area;
 use App\Modules\Organizacion\Models\Organizacion;
@@ -148,5 +149,118 @@ class WebFase2Test extends TestCase
         $pv = PuntoVenta::where('organizacion_id', $org->id)->where('nombre', 'Caja Membresías')->firstOrFail();
         $this->patch("/puntos-venta/{$pv->id}/estado")->assertRedirect()->assertSessionHas('exito');
         $this->assertFalse($pv->fresh()->activo);
+    }
+
+    public function test_roles_permite_renombrar_rol_personalizado_y_muestra_acciones(): void
+    {
+        $org = $this->registrarPropietario('profesional', 'rolren');
+
+        $this->post('/roles', [
+            'nombre' => 'Coordinador Mañana',
+            'permisos' => ['socios.registrar'],
+        ])->assertRedirect()->assertSessionHas('exito');
+
+        $rol = Rol::where('organizacion_id', $org->id)->where('nombre', 'Coordinador Mañana')->firstOrFail();
+
+        $this->get('/roles')->assertOk()
+            ->assertSee('Coordinador Mañana')
+            ->assertSee('Renombrar')
+            ->assertSee('Permisos');
+
+        $this->put("/roles/{$rol->id}", [
+            'nombre' => 'Coordinador General',
+        ])->assertRedirect()->assertSessionHas('exito');
+
+        $this->get('/roles')->assertOk()
+            ->assertSee('Coordinador General')
+            ->assertDontSee('Coordinador Mañana');
+    }
+
+    public function test_puntos_venta_edita_y_rechaza_area_o_almacen_de_otra_sede(): void
+    {
+        $org = $this->registrarPropietario('profesional', 'pvsede');
+        $sedeA = Sede::where('organizacion_id', $org->id)->firstOrFail();
+        $areaA = Area::where('organizacion_id', $org->id)->where('sede_id', $sedeA->id)->firstOrFail();
+        $almacenA = Almacen::where('organizacion_id', $org->id)->where('sede_id', $sedeA->id)->firstOrFail();
+
+        $this->post('/sedes', [
+            'nombre' => 'Sede Sur',
+            'codigo' => 'SUR',
+            'zona_horaria' => 'America/Lima',
+        ])->assertRedirect()->assertSessionHas('exito');
+        $sedeB = Sede::where('organizacion_id', $org->id)->where('codigo', 'SUR')->firstOrFail();
+        $areaB = Area::where('organizacion_id', $org->id)->where('sede_id', $sedeB->id)->firstOrFail();
+        $almacenB = Almacen::where('organizacion_id', $org->id)->where('sede_id', $sedeB->id)->firstOrFail();
+
+        $this->post('/puntos-venta', [
+            'sede_id' => $sedeA->id,
+            'area_id' => $areaA->id,
+            'almacen_id' => $almacenA->id,
+            'nombre' => 'Caja Principal',
+            'vende_membresias' => '1',
+            'vende_productos' => '1',
+        ])->assertRedirect()->assertSessionHas('exito');
+
+        $pv = PuntoVenta::where('organizacion_id', $org->id)->where('nombre', 'Caja Principal')->firstOrFail();
+
+        $this->put("/puntos-venta/{$pv->id}", [
+            'nombre' => 'Caja Central',
+            'area_id' => $areaA->id,
+            'almacen_id' => $almacenA->id,
+            'vende_membresias' => '1',
+            'vende_productos' => '1',
+        ])->assertRedirect()->assertSessionHas('exito');
+        $this->assertSame('Caja Central', $pv->fresh()->nombre);
+
+        $this->put("/puntos-venta/{$pv->id}", [
+            'nombre' => 'Caja Central',
+            'area_id' => $areaB->id,
+            'almacen_id' => $almacenA->id,
+            'vende_membresias' => '1',
+            'vende_productos' => '1',
+        ])->assertSessionHasErrors('area_id');
+
+        $this->put("/puntos-venta/{$pv->id}", [
+            'nombre' => 'Caja Central',
+            'area_id' => $areaA->id,
+            'almacen_id' => $almacenB->id,
+            'vende_membresias' => '1',
+            'vende_productos' => '1',
+        ])->assertSessionHasErrors('almacen_id');
+    }
+
+    public function test_filtros_funcionan_en_sedes_areas_puntos_venta_y_almacenes(): void
+    {
+        $org = $this->registrarPropietario('profesional', 'filtros');
+        $sedeA = Sede::where('organizacion_id', $org->id)->firstOrFail();
+
+        $this->post('/sedes', [
+            'nombre' => 'Sede Norte',
+            'codigo' => 'NOR',
+            'zona_horaria' => 'America/Lima',
+        ])->assertRedirect()->assertSessionHas('exito');
+        $sedeB = Sede::where('organizacion_id', $org->id)->where('codigo', 'NOR')->firstOrFail();
+
+        $this->post('/areas', ['sede_id' => $sedeA->id, 'nombre' => 'Sala Spinning', 'ubicacion' => 'Piso 2'])->assertRedirect();
+        $this->post('/areas', ['sede_id' => $sedeB->id, 'nombre' => 'Piscina Norte', 'ubicacion' => 'Piso 1'])->assertRedirect();
+
+        $this->post('/almacenes', ['sede_id' => $sedeA->id, 'nombre' => 'Bodega Suplementos'])->assertRedirect();
+        $this->post('/almacenes', ['sede_id' => $sedeB->id, 'nombre' => 'Bodega Toallas'])->assertRedirect();
+
+        $areaA = Area::where('organizacion_id', $org->id)->where('nombre', 'Sala Spinning')->firstOrFail();
+        $this->post('/puntos-venta', [
+            'sede_id' => $sedeA->id,
+            'area_id' => $areaA->id,
+            'nombre' => 'Mostrador Spinning',
+            'vende_membresias' => '1',
+        ])->assertRedirect();
+        $pvInactivo = PuntoVenta::where('organizacion_id', $org->id)->where('nombre', 'Mostrador Spinning')->firstOrFail();
+        $this->patch("/puntos-venta/{$pvInactivo->id}/estado")->assertRedirect();
+
+        $this->get('/sedes?q=NOR')->assertOk()->assertSee('Sede Norte')->assertDontSee('Sede Centro');
+        $this->get('/areas?sede_id='.$sedeA->id.'&q=Spinning')->assertOk()->assertSee('Sala Spinning')->assertDontSee('Piscina Norte');
+        $this->get('/almacenes?sede_id='.$sedeB->id.'&q=Toallas')->assertOk()->assertSee('Bodega Toallas')->assertDontSee('Bodega Suplementos');
+        $this->get('/puntos-venta?estado=inactivos&q=Spinning')->assertOk()->assertSee('Mostrador Spinning');
+        $this->get('/puntos-venta?estado=activos&q=Spinning')->assertOk()->assertDontSee('Mostrador Spinning');
     }
 }

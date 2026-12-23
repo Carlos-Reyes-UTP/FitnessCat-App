@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Acceso\Services\AccesoService;
+use App\Modules\Membresias\Models\Membresia;
 use App\Modules\Personal\Models\Personal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,7 +61,7 @@ class AccesoWebController extends Controller
         );
 
         if (! $res['encontrado']) {
-            return back()->with('ultimo_acceso', [
+            return redirect()->route('acceso.index')->with('ultimo_acceso', [
                 'resultado' => 'no_encontrado',
                 'mensaje' => $res['mensaje'],
             ]);
@@ -68,8 +69,33 @@ class AccesoWebController extends Controller
 
         $registro = $res['registro'];
 
-        return back()->with('ultimo_acceso', [
+        $saldoCentimos = $registro->membresia_id
+            ? max(0, (int) (Membresia::conSaldo()
+                ->where('organizacion_id', $organizacionId)
+                ->whereKey($registro->membresia_id)
+                ->value('saldo_centimos') ?? 0))
+            : 0;
+
+        $motivoCodigo = match ($registro->motivo) {
+            'Socio desactivado' => 'socio_desactivado',
+            'Sin membresía vigente' => 'sin_membresia',
+            'Sede no incluida' => 'sede_no_incluida',
+            'Membresía pausada' => 'membresia_pausada',
+            'El socio ya tiene una entrada abierta' => 'entrada_abierta',
+            'Fuera del horario del plan' => 'fuera_horario',
+            'Sin sesiones disponibles' => 'sin_sesiones',
+            'Saldo vencido de la membresía',
+            'Falta el primer abono de la membresía',
+            'Abono inferior al mínimo de la membresía' => 'saldo_pendiente',
+            default => $registro->motivo ? 'otro' : null,
+        };
+
+        return redirect()->route('acceso.index')->with('ultimo_acceso', [
             'resultado' => $registro->tipo === 'salida' ? 'salida' : $registro->resultado,
+            'socio_id' => $registro->socio_id,
+            'membresia_id' => $registro->membresia_id,
+            'saldo_centimos' => $saldoCentimos,
+            'motivo_codigo' => $motivoCodigo,
             'socio' => $registro->socio?->nombre_completo,
             'numero_socio' => $registro->socio?->numero_socio,
             'sede' => $registro->sede?->nombre,

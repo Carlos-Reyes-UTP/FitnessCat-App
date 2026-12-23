@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Membresias\Models\Plan;
+use App\Modules\Membresias\Services\PoliticaMembresias;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -14,6 +16,8 @@ class PlanWebController extends Controller
     public function index(Request $request): View
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
+        $hoy = $this->hoyLima();
+        $actor = $request->attributes->get('personal_actual');
 
         $planes = Plan::where('organizacion_id', $organizacionId)
             ->orderByRaw('retirado_en is not null')
@@ -22,7 +26,17 @@ class PlanWebController extends Controller
 
         return view('planes.index', [
             'planes' => $planes,
-            'moneda' => $request->attributes->get('personal_actual')?->organizacion?->moneda ?? 'PEN',
+            'planesActivos' => $planes->whereNull('retirado_en')->values(),
+            'moneda' => $actor?->organizacion?->moneda ?? 'PEN',
+            'hoy' => $hoy,
+            'politica' => PoliticaMembresias::consultar($organizacionId),
+            'editaPolitica' => $actor?->cubrePermiso('precios.cambiar') ?? false,
+            'promociones' => DB::table('promociones')
+                ->where('organizacion_id', $organizacionId)
+                ->whereNull('retirada_en')
+                ->where('hasta', '>=', $hoy)
+                ->orderBy('desde')
+                ->get(),
         ]);
     }
 

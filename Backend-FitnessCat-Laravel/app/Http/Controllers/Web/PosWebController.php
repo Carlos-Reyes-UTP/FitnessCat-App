@@ -7,6 +7,7 @@ use App\Http\Controllers\ValidaPagos;
 use App\Modules\Inventario\Models\Categoria;
 use App\Modules\Personal\Models\Personal;
 use App\Modules\Socios\Models\Socio;
+use App\Modules\Ventas\Models\PuntoVenta;
 use App\Modules\Ventas\Models\TurnoCaja;
 use App\Modules\Ventas\Services\VentaService;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,8 @@ class PosWebController extends Controller
     {
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarPermiso($request, 'ventas.crear');
+        /** @var Personal $personalActual */
+        $personalActual = $request->attributes->get('personal_actual');
 
         $turnosAbiertos = TurnoCaja::with(['sede', 'puntoVenta'])
             ->where('organizacion_id', $organizacionId)
@@ -37,9 +40,21 @@ class PosWebController extends Controller
             ? ($turnosAbiertos->firstWhere('id', $request->integer('turno_id')) ?? $turnosAbiertos->first())
             : $turnosAbiertos->first();
 
+        $puntosVentaPos = PuntoVenta::with('sede')
+            ->where('organizacion_id', $organizacionId)
+            ->where('activo', true)
+            ->where('vende_productos', true)
+            ->whereNotNull('almacen_id')
+            ->tap(fn ($q) => $this->aplicarFiltroSedesPermitidas($request, $q))
+            ->orderBy('nombre')
+            ->get()
+            ->filter(static fn (PuntoVenta $pv): bool => $personalActual->tienePermiso('caja.operar', (int) $pv->sede_id, (int) $pv->area_id))
+            ->values();
+
         return view('pos.index', [
             'turnoActivo' => $turnoActivo,
             'turnosAbiertos' => $turnosAbiertos,
+            'puntosVentaPos' => $puntosVentaPos,
             'categorias' => Categoria::where('organizacion_id', $organizacionId)->orderBy('nombre')->get(),
             'socioSeleccionado' => Socio::where('organizacion_id', $organizacionId)->whereNull('desactivado_en')->find((int) $request->old('socio_id')),
         ]);
@@ -85,8 +100,13 @@ class PosWebController extends Controller
         } elseif ($cobraAhora) {
             $data['pago'] = ['metodo' => $data['metodo']] + array_intersect_key($data, ['referencia' => true]);
         }
-        $ventaId = $this->servicio->vender($personalActual, $turno, $data)->id;
+        $venta = $this->servicio->vender($personalActual, $turno, $data);
 
-        return redirect()->route('ventas.show', $ventaId)->with('exito', "Venta #{$ventaId} registrada correctamente.");
+        return redirect()->route('pos.index', ['turno_id' => $turno->id])
+            ->with('exito', "Venta #{$venta->id} registrada correctamente.")
+            ->with('ultima_venta', [
+                'id' => $venta->id,
+                'total_centimos' => (int) $venta->total_centimos,
+            ]);
     }
 }

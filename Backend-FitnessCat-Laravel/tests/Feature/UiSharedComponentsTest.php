@@ -54,7 +54,7 @@ class UiSharedComponentsTest extends TestCase
 
         $css = file_get_contents(resource_path('css/components/controls.css'));
         $this->assertNotFalse($css);
-        $this->assertStringContainsString('box-shadow: 0 0 0 3px var(--fc-focus-ring);', $css);
+        $this->assertStringContainsString('box-shadow: 0 0 0 3.5px var(--fc-focus-ring), var(--fc-control-shadow);', $css);
         $this->assertStringContainsString('display: inline-flex;', $css);
         $this->assertStringContainsString('justify-content: space-between;', $css);
         $this->assertStringContainsString('data:image/svg+xml', $css);

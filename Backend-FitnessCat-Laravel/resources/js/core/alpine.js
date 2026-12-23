@@ -1,5 +1,6 @@
-import horarioMasivo, { filtroJornadas } from '../components/asistencia';
-import mediosPago from '../components/pagos';
+import accesoScanner from '../components/acceso';
+import horarioMasivo, { filtroJornadas, formPlantilla } from '../components/asistencia';
+import mediosPago, { colaCobros, modalDevolucion, ventaMembresia } from '../components/pagos';
 import posCatalogo from '../components/pos';
 import Alpine from 'alpinejs';
 import temaStore from '../stores/tema';
@@ -15,9 +16,14 @@ Alpine.store('tema', temaStore);
 Alpine.data('paletaBusqueda', paletaBusqueda);
 Alpine.data('comboboxRemoto', comboboxRemoto);
 Alpine.data('mediosPago', mediosPago);
+Alpine.data('colaCobros', colaCobros);
+Alpine.data('modalDevolucion', modalDevolucion);
+Alpine.data('ventaMembresia', ventaMembresia);
 Alpine.data('posCatalogo', posCatalogo);
 Alpine.data('tablaDensidad', tablaDensidad);
+Alpine.data('accesoScanner', accesoScanner);
 Alpine.data('horarioMasivo', horarioMasivo);
+Alpine.data('formPlantilla', formPlantilla);
 Alpine.data('filtroJornadas', filtroJornadas);
 Alpine.data('alertasCaja', alertasCaja);
 

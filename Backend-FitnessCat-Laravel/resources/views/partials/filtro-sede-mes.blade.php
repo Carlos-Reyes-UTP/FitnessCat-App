@@ -3,7 +3,7 @@
         <form method="get" class="flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2">
                 <label for="filtro-sede" class="text-caption font-body-bold text-subtext-color">Sede</label>
-                <select id="filtro-sede" name="sede_id" class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition">
+                <select id="filtro-sede" name="sede_id" class="fc-control-sm rounded-control-sm px-3 py-1.5 text-caption font-caption text-default-font outline-none">
                     @foreach ($sedes as $opcion)
                         <option value="{{ $opcion->id }}" @selected($opcion->id == $sede)>{{ $opcion->nombre }}</option>
                     @endforeach
@@ -11,7 +11,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <label for="filtro-mes" class="text-caption font-body-bold text-subtext-color">Mes</label>
-                <input id="filtro-mes" class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition" type="month" name="mes" value="{{ $mes }}" required>
+                <input id="filtro-mes" class="fc-control-sm rounded-control-sm px-3 py-1.5 text-caption font-caption text-default-font outline-none" type="month" name="mes" value="{{ $mes }}" required>
             </div>
             <button type="submit" class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-pill bg-surface-container px-4 py-1.5 text-caption font-body-bold text-default-font transition hover:bg-surface-high active:scale-[0.98]">
                 <x-ui.icon name="search" class="text-[16px]" />

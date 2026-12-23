@@ -11,12 +11,14 @@
     80% { transform: translateX(5px); }
 }
 
-.card-enter {
-    animation: card-enter 0.22s cubic-bezier(0.2, 0, 0, 1) both;
-}
+@media (prefers-reduced-motion: no-preference) {
+    .card-enter {
+        animation: card-enter 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+    }
 
-.error-shake {
-    animation: error-vibration 0.35s ease;
+    .error-shake {
+        animation: error-vibration 0.35s ease;
+    }
 }
 
 [x-cloak] {

@@ -50,6 +50,7 @@ export default () => ({
             const respuesta = await fetch(url, {
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
+                keepalive: true,
                 signal: this.controller.signal,
             });
             if ([401, 403, 419].includes(respuesta.status)) {
