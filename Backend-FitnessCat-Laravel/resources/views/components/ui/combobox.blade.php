@@ -13,7 +13,7 @@
         @keydown.enter="enter($event)" @keydown.escape="if (open) { $event.preventDefault(); $event.stopPropagation(); close(); }"
         class="block w-full rounded-control px-3.5 py-2.5 text-body text-default-font outline-none"
         placeholder="Escribe para buscar…">
-    <div x-ref="panel" x-show="open" x-cloak popover="manual" class="fc-combobox-panel rounded-xl border border-solid border-surface-high bg-surface-lowest p-1.5 text-default-font shadow-[var(--fc-popover-shadow)]">
+    <div x-ref="panel" x-show="open" x-cloak popover="manual" class="fc-combobox-panel rounded-xl bg-surface-lowest p-1.5 text-default-font shadow-[var(--fc-popover-shadow)]">
         <p role="status" class="p-2 text-caption text-subtext-color" x-show="loading || error || !items.length" x-text="loading ? 'Buscando…' : (error || 'Sin resultados')"></p>
         <button type="button" x-show="error" @click="search()" class="rounded-control-sm bg-surface-low px-3 py-1.5 text-caption font-body-bold hover:bg-surface-container">Reintentar</button>
         <ul :id="$id('lista')" role="listbox" aria-label="{{ $label }}" :aria-busy="loading">

@@ -14,6 +14,7 @@ use App\Modules\Ventas\Models\Venta;
 use App\Modules\Ventas\Services\PagoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -29,15 +30,51 @@ class PagoWebController extends Controller
         $organizacionId = (int) $request->attributes->get('organizacion_actual_id');
         $this->autorizarAlgunPermiso($request, ['membresias.cobrar', 'ventas.cobrar', 'ingresos.ver']);
 
-        $query = Pago::with(['venta.puntoVenta', 'membresia.socio', 'membresia.plan', 'turnoCaja.puntoVenta', 'devoluciones'])
+        $query = Pago::with(['venta.puntoVenta', 'venta.socio', 'membresia.socio', 'membresia.plan', 'turnoCaja.puntoVenta', 'devoluciones'])
             ->where('organizacion_id', $organizacionId);
         $this->aplicarFiltroSedesPermitidas($request, $query);
 
-        if ($request->filled('metodo')) {
-            $query->whereRaw('lower(trim(metodo)) = ?', [mb_strtolower($request->string('metodo')->toString())]);
+        $request->validate([
+            'fecha' => ['nullable', 'date_format:Y-m-d'],
+            'desde' => ['nullable', 'date_format:Y-m-d'],
+            'hasta' => ['nullable', 'date_format:Y-m-d'],
+            'metodo' => ['nullable', 'string', 'max:50'],
+            'buscar' => ['nullable', 'string', 'max:100'],
+        ]);
+        $filtros = [
+            'metodo' => (string) $request->input('metodo'),
+            'desde' => (string) $request->input('desde', $request->input('fecha')),
+            'hasta' => (string) $request->input('hasta', $request->input('fecha')),
+            'buscar' => trim((string) $request->input('buscar')),
+        ];
+
+        if ($filtros['metodo'] !== '') {
+            $query->whereRaw('lower(trim(metodo)) = ?', [mb_strtolower($filtros['metodo'])]);
         }
-        if ($request->filled('fecha')) {
-            $query->whereDate('pagado_en', $request->string('fecha')->toString());
+        if ($filtros['desde'] !== '') {
+            $query->where('pagado_en', '>=', Carbon::parse($filtros['desde'], 'America/Lima')->utc());
+        }
+        if ($filtros['hasta'] !== '') {
+            $query->where('pagado_en', '<', Carbon::parse($filtros['hasta'], 'America/Lima')->addDay()->utc());
+        }
+        if ($filtros['buscar'] !== '') {
+            $texto = $filtros['buscar'];
+            $patron = '%'.addcslashes($texto, '%_\\\\').'%';
+            $socio = fn ($q) => $q->where(fn ($s) => $s->whereLike('nombre_completo', $patron)->orWhereLike('numero_socio', $patron));
+            $query->where(function ($q) use ($texto, $patron, $socio) {
+                $q->whereLike('referencia', $patron)
+                    ->orWhereHas('membresia.socio', $socio)
+                    ->orWhereHas('venta.socio', $socio)
+                    ->orWhereHas('membresia.plan', fn ($plan) => $plan->whereLike('nombre', $patron));
+                if (preg_match('/^(?:(venta|pago)\\s*)?#?(\\d{1,18})$/i', $texto, $m)) {
+                    if (strtolower($m[1]) !== 'venta') {
+                        $q->orWhere('pagos.id', $m[2]);
+                    }
+                    if (strtolower($m[1]) !== 'pago') {
+                        $q->orWhere('venta_id', $m[2]);
+                    }
+                }
+            });
         }
 
         $turnosAbiertos = TurnoCaja::with('puntoVenta')
@@ -79,6 +116,8 @@ class PagoWebController extends Controller
                     ->find($membresiaSolicitadaId);
                 if ($solicitada) {
                     $membresiasPendientes->prepend($solicitada);
+                } else {
+                    $cobrarInicial = '';
                 }
             }
         } elseif ($cobrarInicial !== '' && $mCobrar[1] === 'venta') {
@@ -92,22 +131,21 @@ class PagoWebController extends Controller
                     ->find($ventaSolicitadaId);
                 if ($ventaSolicitada) {
                     $ventasPendientes->prepend($ventaSolicitada);
+                } else {
+                    $cobrarInicial = '';
                 }
             }
         }
 
         return view('pagos.index', [
-            'pagos' => $query->orderByDesc('pagado_en')->paginate(20)->withQueryString(),
+            'pagos' => $query->orderByDesc('pagado_en')->orderByDesc('id')->paginate(20)->appends($filtros),
             'turnosAbiertos' => $turnosAbiertos,
             'turnoUnicoId' => $turnosAbiertos->count() === 1 ? $turnosAbiertos->first()->id : null,
             'membresiasPendientes' => $membresiasPendientes,
             'ventasPendientes' => $ventasPendientes,
             'cobrarInicial' => $cobrarInicial,
             'volver' => $this->normalizarVolver($organizacionId, $request->string('volver')->toString()),
-            'filtros' => [
-                'metodo' => $request->string('metodo')->toString(),
-                'fecha' => $request->string('fecha')->toString(),
-            ],
+            'filtros' => $filtros,
         ]);
     }
 
@@ -129,7 +167,7 @@ class PagoWebController extends Controller
         ]);
 
         if (! preg_match('/^(membresia|venta):(\d+)$/', $data['documento'], $m)) {
-            return back()->with('error', 'Selecciona un documento válido para cobrar.');
+            return redirect()->route('pagos.index')->with('error', 'Selecciona un documento válido para cobrar.');
         }
 
         $tipo = $m[1];

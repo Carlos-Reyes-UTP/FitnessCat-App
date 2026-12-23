@@ -32,7 +32,7 @@
         @endforeach
     </div>
 
-    <form method="POST" action="{{ route('logout') }}" class="mt-6 border-t border-solid border-surface-high pt-4 text-center">
+    <form method="POST" action="{{ route('logout') }}" class="mt-6 pt-4 text-center">
         @csrf
         <button type="submit" class="text-caption font-caption text-subtext-color hover:text-default-font">Cerrar sesión</button>
     </form>

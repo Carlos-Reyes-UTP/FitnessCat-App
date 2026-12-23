@@ -24,7 +24,7 @@
     @include('partials.subnav-socios')
 
     {{-- Barra de búsqueda y filtros compacta --}}
-    <div class="w-full rounded-card bg-surface-lowest px-3.5 py-2.5 dark:border dark:border-solid dark:border-surface-high">
+    <div class="w-full rounded-card bg-surface-lowest px-3.5 py-2.5">
         <form method="GET" action="{{ route('socios.index') }}" class="flex flex-wrap items-center gap-2">
             <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar por nombre, N° de socio o correo..."
                    aria-label="Buscar socio"
@@ -97,7 +97,7 @@
                  }
              }">
 
-            <ul class="w-full overflow-hidden rounded-card bg-surface-lowest divide-y divide-surface-high/60 dark:border dark:border-solid dark:border-surface-high">
+            <ul class="w-full overflow-hidden rounded-card bg-surface-lowest">
                 @foreach ($socios as $socio)
                     @php
                         $membresiaActiva = $socio->membresias->first(fn ($m) => $m->cancelado_en === null && $m->fecha_inicio->toDateString() <= $hoy && $m->fin_exclusivo->toDateString() > $hoy && !$m->pausada($hoy));
@@ -195,24 +195,24 @@
                             @if ($puedeCobrarSaldo)
                                 @funcion('pagos')
                                     <a href="{{ route('pagos.index', ['cobrar' => 'membresia:'.$membresiaActiva->id, 'volver' => 'socio:'.$socio->id]) }}"
-                                       class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-body-bold text-on-brand-primary hover:opacity-90">
+                                       class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-body-bold text-on-brand-primary transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                         Cobrar saldo
                                     </a>
                                 @else
                                     <a href="{{ route('socios.show', $socio->id) }}"
-                                       class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-caption text-on-brand-primary hover:opacity-90">
+                                       class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-caption text-on-brand-primary transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                         Ficha
                                     </a>
                                 @endfuncion
                             @elseif ($puedeAsignarMembresia)
                                 <button type="button"
                                         @click='abrirRenovar(@json($datosSocio))'
-                                        class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-body-bold text-on-brand-primary cursor-pointer hover:opacity-90">
+                                        class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-body-bold text-on-brand-primary cursor-pointer transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                     Asignar
                                 </button>
                             @else
                                 <a href="{{ route('socios.show', $socio->id) }}"
-                                   class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-caption text-on-brand-primary hover:opacity-90">
+                                   class="inline-flex min-h-8 items-center rounded-pill bg-brand-primary px-3 py-1.5 text-caption font-caption text-on-brand-primary transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                     Ficha
                                 </a>
                             @endif
@@ -233,8 +233,8 @@
                     aria-labelledby="drawer-socio-titulo"
                     @cancel.prevent="cerrarDetalle()"
                     @close="socioActivo = null"
-                    class="fc-drawer w-full max-w-md flex-col overflow-hidden border-l border-solid border-surface-high bg-surface-lowest p-0 text-default-font shadow-[-16px_0_48px_-24px_rgba(0,0,0,0.35)]">
-                <div class="flex shrink-0 items-start justify-between gap-3 border-b border-solid border-surface-high px-6 py-4">
+                    class="fc-drawer w-full max-w-md flex-col overflow-hidden bg-surface-lowest p-0 text-default-font shadow-[-16px_0_48px_-24px_rgba(0,0,0,0.35)]">
+                <div class="flex shrink-0 items-start justify-between gap-3 px-6 py-4">
                     <div class="flex min-w-0 items-center gap-3">
                         <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-brand-primary text-body-bold font-body-bold text-on-brand-primary"
                               x-text="socioActivo?.iniciales"></span>
@@ -296,14 +296,14 @@
                             </div>
                             @permiso('membresias.renovar')
                                 <button type="button" @click="abrirRenovar(socioActivo)"
-                                        class="shrink-0 cursor-pointer rounded-pill bg-brand-primary px-3.5 py-1.5 text-caption font-caption text-on-brand-primary hover:opacity-90">
+                                        class="shrink-0 cursor-pointer rounded-pill bg-brand-primary px-3.5 py-1.5 text-caption font-caption text-on-brand-primary transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                     Asignar
                                 </button>
                             @endpermiso
                         </div>
                     </template>
 
-                    <section class="border-t border-solid border-surface-high pt-4">
+                    <section class="pt-4">
                         <h3 class="text-label-medium font-label-medium text-subtext-color">Contacto</h3>
                         <dl class="mt-2.5 space-y-2.5">
                             <div>
@@ -317,21 +317,21 @@
                         </dl>
                     </section>
 
-                    <section class="flex items-center justify-between gap-4 border-t border-solid border-surface-high pt-4">
+                    <section class="flex items-center justify-between gap-4 pt-4">
                         <template x-if="socioActivo?.qr_url">
-                            <img :src="socioActivo.qr_url" width="112" height="112" loading="eager" alt="Carnet QR" class="size-28 rounded-lg border border-solid border-surface-high bg-white p-1.5">
+                            <img :src="socioActivo.qr_url" width="112" height="112" loading="eager" alt="Carnet QR" class="size-28 rounded-lg bg-white p-1.5">
                         </template>
                         <div class="flex flex-col items-end gap-2">
                             <span class="text-label-medium font-label-medium text-subtext-color">Carnet QR</span>
                             <span class="text-caption font-caption tabular-nums text-default-font">N° <span x-text="socioActivo?.numero"></span></span>
                             <div class="flex flex-wrap justify-end gap-1.5">
                                 <a :href="socioActivo?.qr_descarga_url"
-                                   class="rounded-pill border border-solid border-surface-high bg-surface-lowest px-3.5 py-1.5 text-caption font-caption text-default-font transition hover:bg-surface-low">
+                                   class="rounded-pill bg-surface-lowest px-3.5 py-1.5 text-caption font-caption text-default-font transition hover:bg-surface-low active:scale-[0.98] motion-reduce:transition-none">
                                     Descargar QR
                                 </a>
                                 <button type="button"
                                         @click="enviarWhatsApp(socioActivo)"
-                                        class="cursor-pointer rounded-pill bg-success-bg px-3.5 py-1.5 text-caption font-body-bold text-success-text transition hover:opacity-90">
+                                        class="cursor-pointer rounded-pill bg-success-bg px-3.5 py-1.5 text-caption font-body-bold text-success-text transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                     Enviar por WhatsApp
                                 </button>
                             </div>
@@ -339,9 +339,9 @@
                     </section>
                 </div>
 
-                <div class="flex shrink-0 items-center justify-end gap-2 border-t border-solid border-surface-high px-6 py-4">
+                <div class="flex shrink-0 items-center justify-end gap-2 px-6 py-4">
                     <a :href="socioActivo?.ficha_url"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-lowest px-4 py-2 text-caption font-caption text-default-font transition hover:bg-surface-low">
+                       class="rounded-pill bg-surface-lowest px-4 py-2 text-caption font-caption text-default-font transition hover:bg-surface-low active:scale-[0.98] motion-reduce:transition-none">
                         Ver ficha completa
                     </a>
                     @permiso('membresias.renovar')

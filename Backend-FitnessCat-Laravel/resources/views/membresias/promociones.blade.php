@@ -1,13 +1,13 @@
 @permiso('precios.cambiar')
     @php $planesSelector = $planesActivos ?? $planes; @endphp
-    <section class="w-full space-y-5 rounded-card bg-surface-lowest p-6 dark:border dark:border-solid dark:border-surface-high">
+    <section class="w-full space-y-5 rounded-card bg-surface-lowest p-6">
         <div>
             <h2 class="text-title-medium font-title-medium text-default-font">Promociones por plan</h2>
             <p class="mt-0.5 text-caption font-caption text-subtext-color">Se aplica una promoción por contratación según el día de venta. El descuento fijo se resta una sola vez del total.</p>
         </div>
 
         @if ($promociones->isNotEmpty())
-            <ul class="divide-y divide-surface-high/60 overflow-hidden rounded-2xl border border-solid border-surface-high bg-surface-low">
+            <ul class="overflow-hidden rounded-2xl bg-surface-low">
                 @foreach ($promociones as $promo)
                     <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-caption">
                         <div class="min-w-0">
@@ -31,7 +31,7 @@
             </p>
         @endif
 
-        <form method="POST" action="{{ route('promociones.store') }}" x-data="{ tipo: @js(old('tipo', 'porcentaje')) }" class="grid items-end gap-3 border-t border-solid border-surface-high pt-4 sm:grid-cols-2 lg:grid-cols-3">
+        <form method="POST" action="{{ route('promociones.store') }}" x-data="{ tipo: @js(old('tipo', 'porcentaje')) }" class="grid items-end gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-3">
             @csrf
             <x-ui.input id="promo-nombre" name="nombre" label="Nombre de la promoción" maxlength="80" required />
             <x-ui.select id="promo-plan" name="plan_id" label="Plan" :options="$planesSelector->pluck('nombre','id')" required />

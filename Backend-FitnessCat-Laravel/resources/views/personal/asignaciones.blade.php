@@ -14,7 +14,7 @@
         'area' => (string) $a->area_id,
     ])->values()->all() ?: [['rol' => '', 'sede' => (string) $sedes->first()?->id, 'area' => '']]);
     $extras = $miembro ? array_diff($miembro->sedes->modelKeys(), $miembro->asignacionesRoles->pluck('sede_id')->all()) : [];
-    $campo = 'mt-1 w-full rounded-xl border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-caption text-default-font transition focus:border-brand-primary';
+    $campo = 'mt-1 w-full rounded-xl bg-surface-lowest px-3 py-2 text-caption text-default-font transition focus:border-brand-primary';
 @endphp
 <fieldset class="space-y-3" x-data="{
     filas: @js($filas).map((fila, clave) => ({ ...fila, clave })),
@@ -27,7 +27,7 @@
         <input type="hidden" name="sede_ids[]" value="{{ $extra }}">
     @endforeach
     <template x-for="(fila, i) in filas" :key="fila.clave">
-        <div class="space-y-2.5 rounded-2xl border border-solid border-surface-high/80 bg-surface-low p-3.5 text-caption">
+        <div class="space-y-2.5 rounded-2xl bg-surface-low p-3.5 text-caption">
             <div class="flex items-center justify-between gap-2">
                 <strong class="text-default-font" x-text="'Rol ' + (i + 1)"></strong>
                 <button type="button"

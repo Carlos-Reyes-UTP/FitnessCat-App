@@ -17,13 +17,13 @@
         <x-slot:filtros>
             <form method="GET" action="{{ route('accesos.index') }}" class="flex flex-wrap items-center gap-2.5">
                 <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar socio..." aria-label="Buscar socio"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none">
+                       class="rounded-pill bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none">
                 <input type="date" name="fecha" value="{{ $filtros['fecha'] }}" aria-label="Filtrar por fecha" onchange="this.form.submit()"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+                       class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
 
                 @if ($sedes->count() > 1)
                     <select name="sede_id" aria-label="Filtrar por sede" onchange="this.form.submit()"
-                            class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+                            class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
                         <option value="">Todas las sedes</option>
                         @foreach ($sedes as $s)
                             <option value="{{ $s->id }}" @selected((int) $filtros['sede_id'] === (int) $s->id)>{{ $s->nombre }}</option>
@@ -32,7 +32,7 @@
                 @endif
 
                 <select name="resultado" aria-label="Filtrar por resultado" onchange="this.form.submit()"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font">
                     <option value="">Todos los resultados</option>
                     <option value="permitido" @selected($filtros['resultado'] === 'permitido')>Permitido</option>
                     <option value="rechazado" @selected($filtros['resultado'] === 'rechazado')>Rechazado</option>

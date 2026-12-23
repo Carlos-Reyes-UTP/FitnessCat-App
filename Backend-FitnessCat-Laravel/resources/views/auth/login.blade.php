@@ -5,9 +5,9 @@
 @include('partials.saltar-contenido')
 <div class="flex min-h-screen w-full items-stretch gap-2 bg-background mobile:flex-col-reverse">
     {{-- Panel izquierdo: exactamente la estética de Subframe Login.tsx (sin logo ni tarjetas bento, según pediste) --}}
-    <div class="flex w-1/2 flex-col items-start justify-between border-r border-solid border-surface-high bg-surface-low px-14 py-12 mobile:w-full mobile:border-r-0 mobile:px-6 mobile:py-8">
+    <div class="flex w-1/2 flex-col items-start justify-between bg-surface-low px-14 py-12 mobile:w-full mobile:px-6 mobile:py-8">
         <nav aria-label="Planes de FitnessCat" class="flex w-full justify-end">
-            <a href="{{ route('planes.saas') }}" class="rounded-pill border border-solid border-surface-high bg-surface-lowest px-4 py-2 text-caption font-caption text-default-font hover:bg-surface-container">
+            <a href="{{ route('planes.saas') }}" class="rounded-pill bg-surface-lowest px-4 py-2 text-caption font-caption text-default-font hover:bg-surface-container">
                 Ver planes de FitnessCat
             </a>
         </nav>
@@ -83,7 +83,7 @@
             </form>
 
             <a href="{{ route('planes.saas') }}"
-               class="fc-btn flex h-10 w-full items-center justify-center rounded-control border border-solid border-surface-high bg-surface-low px-5 text-caption font-caption text-default-font transition hover:bg-surface-container">
+               class="fc-btn flex h-10 w-full items-center justify-center rounded-control bg-surface-low px-5 text-caption font-caption text-default-font transition hover:bg-surface-container">
                 Explorar planes y precios
             </a>
         </main>

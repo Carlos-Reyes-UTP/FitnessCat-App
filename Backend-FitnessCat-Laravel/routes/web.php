@@ -91,6 +91,11 @@ Route::middleware(['auth', VerificarPersonalActivo::class, 'organizacion', 'lice
 
     Route::middleware('permiso:personal.gestionar')->controller(AsistenciaController::class)->prefix('horarios')->group(function () {
         Route::get('/', 'horariosIndex')->name('horarios.index');
+        Route::post('/copiar-semana', 'copiarSemana')->name('horarios.copiar-semana');
+        Route::post('/fijos', 'guardarFijo')->name('horarios.fijos.store');
+        Route::delete('/fijos/{personalId}', 'eliminarFijo')->whereNumber('personalId')->name('horarios.fijos.destroy');
+        Route::post('/fijos/excluir', 'excluirDiaFijo')->name('horarios.fijos.excluir');
+        Route::post('/fijos/restaurar', 'restaurarDiaFijo')->name('horarios.fijos.restaurar');
         Route::post('/plantillas', 'guardarPlantilla')->name('horarios.plantillas.store');
         Route::put('/plantillas/{id}', 'guardarPlantilla')->whereNumber('id')->name('horarios.plantillas.update');
         Route::delete('/plantillas/{id}', 'eliminarPlantilla')->whereNumber('id')->name('horarios.plantillas.destroy');

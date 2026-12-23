@@ -72,7 +72,7 @@
                     </div>
                 @endif
 
-                <div class="mt-5 flex flex-col gap-2 border-t border-solid border-surface-high pt-4">
+                <div class="mt-5 flex flex-col gap-2 pt-4">
                     @permiso('suscripcion.gestionar')
                         @if (config('fitnesscat.modalidad') === 'local' && Route::has('licencia.index'))
                             <x-ui.button variant="outlined" :href="route('licencia.index')" class="w-full">

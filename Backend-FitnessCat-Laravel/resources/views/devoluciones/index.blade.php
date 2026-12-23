@@ -38,7 +38,7 @@
         @endforelse
 
         @if ($devoluciones->hasPages())
-            <div class="border-t border-solid border-surface-high pt-3">
+            <div class="pt-3">
                 <x-ui.pagination :paginator="$devoluciones" />
             </div>
         @endif

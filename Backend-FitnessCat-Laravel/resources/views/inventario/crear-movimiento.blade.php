@@ -193,7 +193,7 @@
             <div class="col-span-5 mobile:col-span-1">
                 <x-ui.card titulo="Impacto en existencias" subtitulo="Vista previa antes de guardar" tonal>
                     <div class="space-y-4">
-                        <div class="rounded-2xl border border-solid border-surface-high bg-surface-lowest p-4">
+                        <div class="rounded-2xl bg-surface-lowest p-4">
                             <p class="text-label-medium font-label-medium uppercase text-subtext-color">Destino seleccionado</p>
                             <p class="mt-1 text-body-bold font-body-bold text-default-font"
                                x-text="productoSeleccionado()?.nombre || 'Sin producto'"></p>
@@ -203,7 +203,7 @@
                             </p>
                         </div>
 
-                        <div class="space-y-3 rounded-2xl border border-solid border-surface-high bg-surface-lowest p-4">
+                        <div class="space-y-3 rounded-2xl bg-surface-lowest p-4">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-body font-body text-subtext-color">Stock actual</span>
                                 <span class="text-title-medium font-title-medium tabular-nums text-default-font" x-text="stockActual()"></span>
@@ -216,7 +216,7 @@
                                       x-text="variacionTexto()"></span>
                             </div>
 
-                            <div class="flex items-center justify-between gap-2 border-t border-solid border-surface-high pt-3">
+                            <div class="flex items-center justify-between gap-2 pt-3">
                                 <span class="text-body-bold font-body-bold text-default-font">Stock resultante</span>
                                 <span class="text-kpi-value font-kpi-value tabular-nums"
                                       :class="stockResultante() < 0 ? 'text-error-text' : 'text-default-font'"

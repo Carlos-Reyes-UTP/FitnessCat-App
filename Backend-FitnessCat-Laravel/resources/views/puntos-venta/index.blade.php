@@ -104,12 +104,12 @@
                            value="{{ $busqueda }}"
                            aria-label="Buscar punto de venta por nombre"
                            placeholder="Buscar por nombre..."
-                           class="min-w-52 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
+                           class="min-w-52 flex-1 rounded-pill bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
 
                     @if ($sedes->count() > 1)
                         <select name="sede_id"
                                 aria-label="Filtrar por sede"
-                                class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-2 text-caption font-caption text-default-font">
+                                class="rounded-pill bg-surface-low px-3.5 py-2 text-caption font-caption text-default-font">
                             <option value="">Todas las sedes</option>
                             @foreach ($sedes as $s)
                                 <option value="{{ $s->id }}" @selected((int) $sedeFiltro === (int) $s->id)>{{ $s->nombre }}</option>
@@ -133,7 +133,7 @@
             <div tabindex="0" role="region" aria-labelledby="tabla-pv-titulo" class="fc-table-responsive">
                 <table class="w-full text-left text-caption">
                     <caption id="tabla-pv-titulo" class="sr-only">Listado de puntos de venta</caption>
-                    <thead class="border-b border-solid border-surface-high bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
+                    <thead class="bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
                         <tr>
                             <th scope="col" class="px-4 py-3">Punto de venta</th>
                             <th scope="col" class="px-4 py-3">Sede y área</th>
@@ -143,7 +143,7 @@
                             <th scope="col" class="px-4 py-3 text-right">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-surface-high/60">
+                    <tbody>
                         @forelse ($puntosVenta as $pv)
                             @php $gestionaSede = in_array($pv->sede_id, $sedesGestionables, true); @endphp
                             <tr class="transition hover:bg-surface-low/60">
@@ -276,7 +276,7 @@
                             x-model="sedeId"
                             @change="sincronizarDependencias()"
                             required
-                            class="fc-select w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font">
+                            class="fc-select w-full rounded-2xl bg-surface-low px-4 py-2.5 text-body text-default-font">
                         <template x-for="s in sedes" :key="s.id">
                             <option :value="String(s.id)" :selected="String(s.id) === String(sedeId)" x-text="s.nombre + ' (' + s.codigo + ')'"></option>
                         </template>
@@ -295,7 +295,7 @@
                             name="area_id"
                             x-model="areaId"
                             required
-                            class="fc-select w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font">
+                            class="fc-select w-full rounded-2xl bg-surface-low px-4 py-2.5 text-body text-default-font">
                         <template x-for="a in areasDisponibles" :key="a.id">
                             <option :value="String(a.id)" :selected="String(a.id) === String(areaId)" x-text="a.nombre"></option>
                         </template>
@@ -325,7 +325,7 @@
                             x-model="almacenId"
                             :disabled="!vendeProductos"
                             :required="vendeProductos"
-                            class="fc-select w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font">
+                            class="fc-select w-full rounded-2xl bg-surface-low px-4 py-2.5 text-body text-default-font">
                         <template x-for="al in almacenesDisponibles" :key="al.id">
                             <option :value="String(al.id)" :selected="String(al.id) === String(almacenId)" x-text="al.nombre"></option>
                         </template>
@@ -398,7 +398,7 @@
                             name="area_id"
                             x-model="areaId"
                             required
-                            class="fc-select w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font">
+                            class="fc-select w-full rounded-2xl bg-surface-low px-4 py-2.5 text-body text-default-font">
                         <template x-for="a in areasDisponibles" :key="'ed-' + a.id">
                             <option :value="String(a.id)" :selected="String(a.id) === String(areaId)" x-text="a.nombre"></option>
                         </template>
@@ -427,7 +427,7 @@
                             x-model="almacenId"
                             :disabled="!vendeProductos"
                             :required="vendeProductos"
-                            class="fc-select w-full rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5 text-body text-default-font">
+                            class="fc-select w-full rounded-2xl bg-surface-low px-4 py-2.5 text-body text-default-font">
                         <template x-for="al in almacenesDisponibles" :key="'ed-' + al.id">
                             <option :value="String(al.id)" :selected="String(al.id) === String(almacenId)" x-text="al.nombre"></option>
                         </template>

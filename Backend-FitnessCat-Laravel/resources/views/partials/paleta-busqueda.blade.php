@@ -8,9 +8,9 @@
             closedby="any"
             @close="alCerrarNativo()"
             aria-label="Buscar en FitnessCat"
-            class="fc-modal mt-[10vh] max-w-xl overflow-hidden rounded-modal border border-solid border-surface-high bg-surface-lowest p-0 text-default-font shadow-[0_24px_56px_-32px_rgba(0,0,0,0.45)]">
+            class="fc-modal mt-[10vh] max-w-xl overflow-hidden rounded-modal bg-surface-lowest p-0 text-default-font shadow-[0_24px_56px_-32px_rgba(0,0,0,0.45)]">
         <div class="flex flex-col">
-            <div class="flex items-center gap-3 border-b border-solid border-surface-high px-5 py-3.5">
+            <div class="flex items-center gap-3 px-5 py-3.5">
                 <x-ui.icon name="search" class="shrink-0 text-[20px] text-subtext-color" />
                 <input x-ref="campo"
                        x-model="consulta"
@@ -88,7 +88,7 @@
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-solid border-surface-high px-5 py-2.5 text-caption font-caption text-subtext-color">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-caption font-caption text-subtext-color">
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="inline-flex items-center gap-1.5">
                         <kbd class="rounded-md border border-solid border-surface-high bg-surface-low px-1.5 py-0.5 text-[10px] font-label-medium text-default-font">↑↓</kbd>

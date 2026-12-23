@@ -10,7 +10,7 @@
 
 @section('contenido')
 @if (! $turnoActivo)
-    <div class="mx-auto mt-10 max-w-md rounded-card bg-surface-lowest p-7 text-center dark:border dark:border-solid dark:border-surface-high sm:p-8">
+    <div class="mx-auto mt-10 max-w-md rounded-card bg-surface-lowest p-7 text-center sm:p-8">
         <span class="mx-auto mb-4 grid size-14 place-items-center rounded-pill bg-alert-bg text-alert-text">
             <x-ui.icon name="warning" class="text-[28px]" />
         </span>
@@ -67,6 +67,9 @@
         @if ($ultimaVenta)
             <div x-data="{ visible: true }"
                  x-show="visible"
+                 x-transition:leave="transition-[opacity,transform] duration-150 ease-[var(--fc-spring)] motion-reduce:transition-none"
+                 x-transition:leave-start="opacity-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 -translate-y-1"
                  role="status"
                  class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-card bg-success-bg px-4 py-3 text-success-text">
                 <div class="flex min-w-0 items-center gap-2.5">
@@ -103,7 +106,7 @@
 
         <div x-data="posCatalogo(@js(['endpoint' => route('buscar.productos'), 'turno' => $turnoActivo->id]))" class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         {{-- Catálogo táctil --}}
-        <section aria-label="Catálogo de productos" class="flex min-h-0 flex-col gap-3.5 rounded-card bg-surface-lowest p-4 dark:border dark:border-solid dark:border-surface-high sm:p-5 lg:col-span-8">
+        <section aria-label="Catálogo de productos" class="flex min-h-0 flex-col gap-3.5 rounded-card bg-surface-lowest p-4 sm:p-5 lg:col-span-8">
             <div class="flex flex-col gap-2.5">
                 <search>
                     <div class="relative flex items-center">
@@ -177,7 +180,7 @@
             {{-- Skeleton de carga --}}
             <div x-cloak x-show="cargando && productos.length === 0" class="grid min-h-0 flex-1 content-start grid-cols-[repeat(auto-fill,minmax(175px,1fr))] gap-3">
                 @for ($i = 0; $i < 4; $i++)
-                    <div class="flex min-h-[144px] flex-col justify-between rounded-2xl border border-solid border-surface-high/60 bg-surface-low p-4">
+                    <div class="flex min-h-[144px] flex-col justify-between rounded-2xl bg-surface-low p-4">
                         <div class="space-y-2">
                             <div class="h-3 w-16 rounded-pill bg-surface-high"></div>
                             <div class="h-4 w-3/4 rounded-pill bg-surface-high"></div>
@@ -215,8 +218,8 @@
                         type="button"
                         @click="agregar(p)"
                         :disabled="p.stock <= 0 || cantidadEnCarrito(p.id) >= p.stock"
-                        :class="cantidadEnCarrito(p.id) > 0 ? 'border-brand-primary bg-surface-container/70 ring-1 ring-brand-primary/25' : 'border-surface-high/80 bg-surface-low'"
-                        class="group relative flex min-h-[144px] cursor-pointer flex-col justify-between gap-3 rounded-2xl border border-solid p-4 text-left transition hover:border-outline-variant hover:bg-surface-container active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                        :class="cantidadEnCarrito(p.id) > 0 ? 'border-brand-primary bg-surface-container/70 ring-1 ring-brand-primary/25' : 'border-transparent bg-surface-lowest dark:bg-surface-container'"
+                        class="group relative flex min-h-[144px] cursor-pointer flex-col justify-between gap-3 rounded-2xl border border-solid p-4 text-left transition hover:bg-surface-container dark:hover:bg-surface-high active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                         <div class="w-full">
                             <div class="flex items-center justify-between gap-2">
@@ -244,7 +247,7 @@
             </div>
 
             {{-- Paginación al pie --}}
-            <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-solid border-surface-high pt-3">
+            <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 pt-3">
                 <p
                     role="status"
                     class="text-caption text-subtext-color"
@@ -273,7 +276,7 @@
         </section>
 
         {{-- Ticket / Cobro --}}
-        <aside aria-label="Ticket de venta" class="flex min-h-0 flex-col rounded-card bg-surface-lowest p-5 dark:border dark:border-solid dark:border-surface-high lg:col-span-4">
+        <aside aria-label="Ticket de venta" class="flex min-h-0 flex-col rounded-card bg-surface-lowest p-5 lg:col-span-4">
             <form x-data="mediosPago" method="POST" action="{{ route('pos.vender') }}" class="flex min-h-0 flex-1 flex-col justify-between gap-4">
                 @csrf
                 <x-ui.idempotency />
@@ -305,7 +308,7 @@
 
                     <div class="fc-scroll-area min-h-0 flex-1 space-y-2 pr-1">
                         <template x-for="(item, idx) in carrito" :key="item.id">
-                            <div class="flex items-center justify-between gap-2.5 rounded-2xl border border-solid border-surface-high/70 bg-surface-low px-3.5 py-2.5">
+                            <div class="flex items-center justify-between gap-2.5 rounded-2xl bg-surface-low px-3.5 py-2.5">
                                 <input type="hidden" :name="`items[${idx}][producto_id]`" :value="item.id">
                                 <input type="hidden" :name="`items[${idx}][cantidad]`" :value="item.cantidad">
                                 <div class="min-w-0 flex-1">
@@ -347,7 +350,7 @@
                     </div>
                 </div>
 
-                <div class="shrink-0 space-y-3 border-t border-solid border-surface-high pt-3.5">
+                <div class="shrink-0 space-y-3 pt-3.5">
                     @include('partials.medios-pago', ['importe' => 'total', 'prefijo' => 'pos'])
 
                     <div x-cloak x-show="!mixto && metodoUnico === 'Efectivo' && carrito.length > 0" class="space-y-2 rounded-2xl bg-surface-low p-3">

@@ -144,7 +144,7 @@
                     </div>
                 </dl>
 
-                <div class="mt-5 border-t border-solid border-surface-high pt-4">
+                <div class="mt-5 pt-4">
                     <p class="mb-2 text-label-medium font-label-medium uppercase text-subtext-color">Funciones habilitadas</p>
                     @if (! empty($funcionesActivas))
                         <div class="flex flex-wrap gap-1.5">

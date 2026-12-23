@@ -18,7 +18,7 @@
                     </tr></thead>
                     <tbody>
                         @foreach ($filas as $n=>$f)
-                            <tr class="border-b border-surface-high">
+                            <tr>
                                 <td class="p-2">{{ $n }}</td>
                                 @foreach (['numero_socio','nombre_completo','telefono','correo','fecha_alta','plan','inicio','ultimo_dia','saldo_soles','sesiones_restantes'] as $campo)
                                     <td class="p-2">{{ $f[$campo] ?? '—' }}</td>

@@ -1,5 +1,5 @@
 import accesoScanner from '../components/acceso';
-import horarioMasivo, { filtroJornadas, formPlantilla } from '../components/asistencia';
+import horarioMasivo, { calendarioHorarios, filtroJornadas, formPlantilla } from '../components/asistencia';
 import mediosPago, { colaCobros, modalDevolucion, ventaMembresia } from '../components/pagos';
 import posCatalogo from '../components/pos';
 import Alpine from 'alpinejs';
@@ -23,6 +23,7 @@ Alpine.data('posCatalogo', posCatalogo);
 Alpine.data('tablaDensidad', tablaDensidad);
 Alpine.data('accesoScanner', accesoScanner);
 Alpine.data('horarioMasivo', horarioMasivo);
+Alpine.data('calendarioHorarios', calendarioHorarios);
 Alpine.data('formPlantilla', formPlantilla);
 Alpine.data('filtroJornadas', filtroJornadas);
 Alpine.data('alertasCaja', alertasCaja);

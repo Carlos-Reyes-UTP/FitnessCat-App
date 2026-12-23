@@ -84,7 +84,7 @@
                            value="{{ $busqueda }}"
                            aria-label="Buscar sede por nombre, código o zona horaria"
                            placeholder="Buscar por nombre, código o zona horaria..."
-                           class="min-w-52 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
+                           class="min-w-52 flex-1 rounded-pill bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
                     <x-ui.button type="submit" variant="secondary" class="px-4 py-2 text-caption font-caption" data-loading-text="Filtrando...">Filtrar</x-ui.button>
                     @if ($busqueda !== '')
                         <a href="{{ route('sedes.index') }}" class="rounded-pill px-3 py-2 text-caption font-caption text-subtext-color transition hover:bg-surface-low hover:text-default-font">Limpiar filtros</a>
@@ -98,7 +98,7 @@
             <div tabindex="0" role="region" aria-labelledby="tabla-sedes-titulo" class="fc-table-responsive">
                 <table class="w-full text-left text-caption">
                     <caption id="tabla-sedes-titulo" class="sr-only">Listado de sedes</caption>
-                    <thead class="border-b border-solid border-surface-high bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
+                    <thead class="bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
                         <tr>
                             <th scope="col" class="px-4 py-3">Sede</th>
                             <th scope="col" class="px-4 py-3">Zona horaria</th>
@@ -106,7 +106,7 @@
                             <th scope="col" class="px-4 py-3 text-right">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-surface-high/60">
+                    <tbody>
                         @forelse ($sedes as $sede)
                             @php
                                 $editable = in_array($sede->id, $sedesEditables, true);

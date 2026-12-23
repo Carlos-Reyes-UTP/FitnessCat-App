@@ -1,4 +1,5 @@
 @theme {
+    --color-hairline: rgb(0 0 0 / 0.08);
     /* surface */
     --color-background: rgb(251 249 252);
     --color-surface-lowest: rgb(255 255 255);
@@ -101,24 +102,25 @@
 
 .dark {
     color-scheme: dark;
+    --color-hairline: rgb(255 255 255 / 0.08);
     /* surface */
-    --color-background: rgb(19 19 20);
-    --color-surface-lowest: rgb(30 31 32);
-    --color-surface-low: rgb(30 31 32);
-    --color-surface-container: rgb(40 42 44);
-    --color-surface-high: rgb(51 53 55);
-    --color-surface-highest: rgb(55 57 59);
+    --color-background: rgb(14 14 16);
+    --color-surface-lowest: rgb(24 24 27);
+    --color-surface-low: rgb(28 28 31);
+    --color-surface-container: rgb(34 34 37);
+    --color-surface-high: rgb(43 43 47);
+    --color-surface-highest: rgb(53 53 57);
 
     /* text */
-    --color-default-font: rgb(227 227 227);
-    --color-subtext-color: rgb(163 166 164);
-    --color-outline-variant: rgb(68 71 70);
+    --color-default-font: rgb(237 237 239);
+    --color-subtext-color: rgb(170 170 178);
+    --color-outline-variant: rgb(72 72 78);
 
     /* brand */
-    --color-brand-primary: rgb(168 199 250);
-    --color-on-brand-primary: rgb(6 46 111);
-    --color-secondary-container: rgb(0 74 119);
-    --color-on-secondary-container: rgb(194 231 255);
+    --color-brand-primary: rgb(245 245 247);
+    --color-on-brand-primary: rgb(9 9 11);
+    --color-secondary-container: rgb(43 43 47);
+    --color-on-secondary-container: rgb(237 237 239);
 
     /* semantic */
     --color-success-bg: rgb(22 51 27);

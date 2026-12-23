@@ -47,7 +47,7 @@
                        type="date"
                        name="desde"
                        value="{{ $filtros['desde'] ?? '' }}"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
+                       class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
             </div>
 
             <div class="flex flex-col gap-1">
@@ -56,14 +56,14 @@
                        type="date"
                        name="hasta"
                        value="{{ $filtros['hasta'] ?? '' }}"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
+                       class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
             </div>
 
             <div class="flex flex-col gap-1">
                 <label for="filtro-sede" class="text-caption font-caption text-subtext-color">Sede</label>
                 <select id="filtro-sede"
                         name="sede_id"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
                     @if (($totalSedes ?? $sedes->count()) > 1)
                         <option value="consolidado" @selected(($filtros['sede_id'] ?? '') === 'consolidado')>
                             Todas las sedes (consolidado)
@@ -81,7 +81,7 @@
                 <label for="filtro-metodo" class="text-caption font-caption text-subtext-color">Método de pago</label>
                 <select id="filtro-metodo"
                         name="metodo"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none transition focus:border-brand-primary">
                     <option value="">Todos los métodos</option>
                     @foreach ($metodos as $metodo)
                         <option value="{{ $metodo }}" @selected(($filtros['metodo'] ?? '') === $metodo)>

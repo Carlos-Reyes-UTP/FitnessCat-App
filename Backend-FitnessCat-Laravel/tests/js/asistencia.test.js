@@ -3,6 +3,7 @@ import test from 'node:test';
 import horarioMasivo, {
     calcularDuracionMinutos,
     calcularPeriodo,
+    calendarioHorarios,
     contarDiasProgramables,
     filtroJornadas,
     formPlantilla,
@@ -323,4 +324,19 @@ test('horarioMasivo soporta presets integrados y vista previa fantasma semanal',
     estado.activarPersonalizado();
     assert.equal(estado.personalizadoAbierto, true);
     assert.equal(estado.nombreTurnoResumen, 'Personalizado');
+});
+
+test('calendarioHorarios formatea horas suaves y usa tonos pastel sin bordes ni anillos', () => {
+    const cal = calendarioHorarios({ hoy: '2026-12-23' });
+
+    assert.equal(cal.rangoSuave({ inicio: '06:00', fin: '14:00' }), '6:00 – 14:00');
+    assert.equal(cal.rangoSuave({ inicio: '05:30', fin: '13:30' }), '5:30 – 13:30');
+    assert.equal(cal.rangoSuave({ inicio: '14:00', fin: '22:00' }), '14:00 – 22:00');
+
+    for (const tipo of ['manana', 'tarde', 'full', 'personalizado']) {
+        for (const es_fijo of [true, false]) {
+            const clase = cal.claseTurno({ tipo, es_fijo, otra_sede: false });
+            assert.doesNotMatch(clase, /\bborder\b|\bborder-dashed\b|\bring-/);
+        }
+    }
 });

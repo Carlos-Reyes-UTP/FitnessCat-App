@@ -84,7 +84,7 @@
     @endif
 
     {{-- Historial de turnos --}}
-    <div class="w-full space-y-2 rounded-card bg-surface-lowest p-4 dark:border dark:border-solid dark:border-surface-high">
+    <div class="w-full space-y-2 rounded-card bg-surface-lowest p-4">
         <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
             <h2 class="text-title-medium font-title-medium text-default-font">Historial de turnos</h2>
             @permiso('ventas.anular', 'ventas.cobrar', 'membresias.cobrar', 'ingresos.ver')
@@ -158,7 +158,7 @@
                 </div>
 
                 @if ($t->cerrado_en !== null && $diferencia !== 0)
-                    <div class="space-y-2 border-t border-solid border-surface-high/60 pt-2.5 text-caption">
+                    <div class="space-y-2 pt-2.5 text-caption">
                         @if ($t->observacion_cierre)
                             <p class="text-default-font">{{ $t->observacion_cierre }}</p>
                         @endif
@@ -179,7 +179,7 @@
                 @endif
 
                 @if ($t->cerrado_en)
-                    <details class="fc-disclosure w-full border-t border-solid border-surface-high/60 pt-2.5 text-caption">
+                    <details class="fc-disclosure w-full pt-2.5 text-caption">
                         <summary class="font-body-bold text-subtext-color hover:text-default-font">Ver detalle de arqueo</summary>
                         <div class="mt-2 grid gap-1.5 sm:grid-cols-2 tabular-nums">
                             <p>Ingresos {{ \App\Support\Dinero::formato($arqueo['ingresos_centimos']) }} · Retiros {{ \App\Support\Dinero::formato($arqueo['retiros_centimos']) }} · Gastos {{ \App\Support\Dinero::formato($arqueo['gastos_centimos']) }}</p>
@@ -202,7 +202,7 @@
         @endforelse
 
         @if ($turnos->hasPages())
-            <div class="border-t border-solid border-surface-high pt-3">
+            <div class="pt-3">
                 <x-ui.pagination :paginator="$turnos" />
             </div>
         @endif

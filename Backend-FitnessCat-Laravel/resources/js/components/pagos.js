@@ -12,9 +12,17 @@ export default () => ({
     documentoTotal: 0,
     membresia: false,
     abono: '',
+    sedeId: '',
+    turnoCajaId: '',
+    turnos: [],
+    get turnosSede() {
+        return this.turnos.filter(t => String(t.sede_id) === this.sedeId);
+    },
     docTitulo: '',
     docSubtitulo: '',
     seleccionarDocumento(opcion) {
+        this.sedeId = opcion.dataset.sede || '';
+        this.turnoCajaId = this.turnosSede.length === 1 ? String(this.turnosSede[0].id) : '';
         this.membresia = opcion.value.startsWith('membresia:');
         this.documentoTotal = Number(opcion.dataset.total || 0);
         this.parcial = false;
@@ -24,7 +32,7 @@ export default () => ({
     },
     sincronizarDocumento(selectEl) {
         const opcion = selectEl?.selectedOptions?.[0];
-        if (opcion?.value) {
+        if (opcion) {
             this.seleccionarDocumento(opcion);
         }
     },
@@ -38,6 +46,8 @@ export default () => ({
             { medio: 'Yape', monto: '', referencia: '' },
         ];
         if (!selectEl) return;
+        const referencia = selectEl.form?.elements.namedItem('referencia');
+        if (referencia) referencia.value = '';
         selectEl.value = valor;
         this.sincronizarDocumento(selectEl);
     },
@@ -91,6 +101,10 @@ export default () => ({
     },
 });
 
+function normalizarBusqueda(texto) {
+    return String(texto ?? '').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 export function colaCobros(items = []) {
     return {
         items: Array.isArray(items) ? items : [],
@@ -98,9 +112,9 @@ export function colaCobros(items = []) {
         q: '',
         coincide(tipo, texto) {
             if (this.filtro !== 'todos' && this.filtro !== tipo) return false;
-            const termino = this.q.trim().toLowerCase();
+            const termino = normalizarBusqueda(this.q);
             if (!termino) return true;
-            return String(texto || '').toLowerCase().includes(termino);
+            return normalizarBusqueda(texto).includes(termino);
         },
         get visiblesCount() {
             return this.items.filter(item => this.coincide(item.tipo, item.texto)).length;
@@ -140,7 +154,7 @@ export function modalDevolucion({ turnos = [] } = {}) {
             this.importe = '';
             this.referencia = '';
             this.motivo = '';
-            this.turnoCajaId = this.turnosSede[0] ? String(this.turnosSede[0].id) : '';
+            this.turnoCajaId = this.turnoUnico ? String(this.turnoUnico.id) : '';
         },
         get importeCentimos() {
             return this.importe.trim() === '' ? this.saldoCentimos : centimos(this.importe);

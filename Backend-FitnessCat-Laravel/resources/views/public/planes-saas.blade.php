@@ -59,7 +59,7 @@
                                 </p>
                             @endif
 
-                            <ul class="mt-6 space-y-2 border-t border-solid border-surface-high pt-4 text-caption font-caption text-subtext-color">
+                            <ul class="mt-6 space-y-2 pt-4 text-caption font-caption text-subtext-color">
                                 @foreach ($oferta->funciones as $fn)
                                     <li class="flex items-center gap-2">
                                         <x-ui.icon name="check" class="text-[16px] text-success-text" />

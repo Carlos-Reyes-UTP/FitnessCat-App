@@ -192,7 +192,7 @@
         </div>
 
         @if (method_exists($contratos, 'hasPages') && $contratos->hasPages())
-            <div class="mt-4 border-t border-solid border-surface-high pt-4">
+            <div class="mt-4 pt-4">
                 <x-ui.pagination :paginator="$contratos" />
             </div>
         @endif
@@ -255,7 +255,7 @@
                                     <div class="flex justify-between gap-2"><dt>{{ $nombre }}</dt><dd>{{ $oferta->limites()[$clave] ?? 'Sin tope' }}</dd></div>
                                 @endforeach
                             </dl>
-                            <ul class="mt-5 space-y-2 border-t border-solid border-surface-high pt-4 text-caption font-caption text-subtext-color">
+                            <ul class="mt-5 space-y-2 pt-4 text-caption font-caption text-subtext-color">
                                 @foreach ($oferta->funciones as $fn)
                                     <li class="flex items-center gap-2">
                                         <x-ui.icon name="check" class="text-[16px] text-success-text" />

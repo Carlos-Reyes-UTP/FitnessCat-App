@@ -45,7 +45,7 @@
                    @class([
                        'inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 text-caption font-caption transition',
                        'bg-brand-primary text-on-brand-primary' => $filtros['estado'] === $k,
-                       'bg-surface-lowest text-subtext-color hover:bg-surface-container dark:border dark:border-solid dark:border-surface-high' => $filtros['estado'] !== $k,
+                       'bg-surface-lowest text-subtext-color hover:bg-surface-container' => $filtros['estado'] !== $k,
                    ])>
                     <span>{{ $lbl }}</span>
                     @if (isset($conteos[$k]))
@@ -78,7 +78,7 @@
         <form method="GET" action="{{ route('membresias.index') }}" class="flex flex-wrap items-center gap-2">
             <input type="hidden" name="estado" value="{{ $filtros['estado'] }}">
             <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar socio..." aria-label="Buscar socio"
-                   class="min-w-48 rounded-pill border border-solid border-surface-high bg-surface-lowest px-4 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                   class="min-w-48 rounded-pill bg-surface-lowest px-4 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
             @if ($filtros['q'] !== '' || $filtros['estado'] !== 'vigentes')
                 <a href="{{ route('membresias.index') }}"
                    class="rounded-pill px-3 py-1.5 text-caption font-caption text-subtext-color transition hover:bg-surface-low hover:text-default-font">
@@ -89,13 +89,13 @@
     </div>
 
     {{-- Lista plana y accionable (sin filas colapsadas ni <details>) --}}
-    <div class="w-full rounded-card bg-surface-lowest dark:border dark:border-solid dark:border-surface-high">
+    <div class="w-full rounded-card bg-surface-lowest">
         @if ($membresias->isEmpty())
             <div class="p-6">
                 <x-ui.empty-state icono="card" titulo="Sin membresías en esta vista" descripcion="Cambia el filtro o vende una nueva membresía." />
             </div>
         @else
-            <ul class="w-full divide-y divide-surface-high/60">
+            <ul class="w-full">
                 @foreach ($membresias as $m)
                     @php
                         $vigencia = $m->vigenciaEn($hoy);
@@ -222,7 +222,7 @@
                                             ⋯
                                         </button>
                                         <div x-show="menuAbierto" x-cloak
-                                             class="absolute right-0 z-20 mt-1.5 w-44 rounded-card border border-solid border-surface-high bg-surface-lowest p-1.5 shadow-lg">
+                                             class="absolute right-0 z-20 mt-1.5 w-44 rounded-card bg-surface-lowest p-1.5 shadow-lg">
                                             @if ($puedePausar)
                                                 <button type="button"
                                                         @click="menuAbierto = false; $dispatch('abrir-pausa-membresia', {
@@ -275,7 +275,7 @@
             </ul>
 
             @if ($membresias->hasPages())
-                <div class="border-t border-solid border-surface-high px-4 py-3">
+                <div class="px-4 py-3">
                     <x-ui.pagination :paginator="$membresias" />
                 </div>
             @endif
@@ -316,7 +316,7 @@
                 <input type="hidden" name="sede_id" value="{{ $sedeActivaId ?? $sedes->first()?->id }}">
 
                 <template x-if="socioPrefill">
-                    <div class="flex items-center justify-between gap-2 rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5">
+                    <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-low px-4 py-2.5">
                         <input type="hidden" name="socio_id" :value="socioPrefill.id">
                         <div class="min-w-0">
                             <span class="block text-[11px] font-caption text-subtext-color">Socio</span>

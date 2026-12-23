@@ -75,6 +75,12 @@ class AsistenciaController extends Controller
         $sede = $request->integer('sede_id') ?: ($request->attributes->get('sede_activa_id') ?? $sedes->first()?->id);
         abort_unless($sede && $sedes->contains('id', $sede), 403);
         $gestiona = $actor->cubrePermiso('personal.gestionar', $sede);
+        $hoyLima = now('America/Lima')->toDateString();
+        $inicioMes = $mes.'-01';
+        $finMes = Carbon::parse($inicioMes)->endOfMonth()->toDateString();
+        if ($inicioMes <= $hoyLima) {
+            $this->servicio->materializarFijosParaRango($org, $sede, $inicioMes, min($finMes, $hoyLima), $gestiona ? null : $actor->id);
+        }
         $terminal = $this->servicio->autorizada($actor, $sede, $this->token($request, $sede));
         $jornadas = DB::table('jornadas_personal as j')->join('personal as p', 'p.id', '=', 'j.personal_id')->join('usuarios as u', 'u.id', '=', 'p.usuario_id')
             ->where('j.organizacion_id', $org)->where('j.sede_id', $sede)->whereBetween('j.fecha', [$mes.'-01', Carbon::parse($mes.'-01')->endOfMonth()->toDateString()])
@@ -201,12 +207,39 @@ class AsistenciaController extends Controller
             ];
         })->values();
 
+        $plantillas = $this->servicio->listarPlantillas($org, $sede);
+        $plantillaPorRango = [];
+        foreach ($plantillas as $p) {
+            $plantillaPorRango["{$p->inicio}-{$p->fin}"] ??= $p->nombre;
+        }
+
+        $fijosPorPersonal = $this->servicio->listarFijos($org, $sede);
+        $exclusionesSemana = DB::table('horarios_fijos_exclusiones')
+            ->where('organizacion_id', $org)
+            ->where('sede_id', $sede)
+            ->whereBetween('fecha', [$semanaInicio->toDateString(), $semanaFin->toDateString()])
+            ->get(['personal_id', 'fecha'])
+            ->mapWithKeys(static fn (object $e): array => ["{$e->personal_id}|{$e->fecha}" => true])
+            ->all();
+
+        $clasificarTurno = static function (string $ini, string $fin) use ($plantillaPorRango): array {
+            $rango = "{$ini}-{$fin}";
+
+            return match ($rango) {
+                '06:00-14:00' => ['manana', 'Mañana'],
+                '14:00-22:00' => ['tarde', 'Tarde'],
+                '08:00-17:00' => ['full', 'Full'],
+                default => ['personalizado', $plantillaPorRango[$rango] ?? 'Personalizado'],
+            };
+        };
+
         $jornadasSemana = DB::table('jornadas_personal')
             ->where('organizacion_id', $org)
             ->whereBetween('fecha', [$semanaInicio->toDateString(), $semanaFin->toDateString()])
             ->orderBy('inicio')
-            ->get(['id', 'personal_id', 'sede_id', 'fecha', 'inicio', 'fin']);
+            ->get(['id', 'personal_id', 'sede_id', 'fecha', 'inicio', 'fin', 'entrada', 'horario_fijo_id']);
 
+        $ahoraUtc = Carbon::now('UTC');
         $jornadasSemanaPorPersonal = [];
         foreach ($jornadasSemana as $fila) {
             $pid = (int) $fila->personal_id;
@@ -216,6 +249,16 @@ class AsistenciaController extends Controller
             }
             $iniLima = Carbon::parse((string) $fila->inicio, 'UTC')->timezone('America/Lima')->format('H:i');
             $finLima = Carbon::parse((string) $fila->fin, 'UTC')->timezone('America/Lima')->format('H:i');
+            [$tipo, $etiqueta] = $clasificarTurno($iniLima, $finLima);
+            $reglaFija = $fijosPorPersonal->get($pid);
+            $diaIso = Carbon::parse($fecha, 'America/Lima')->dayOfWeekIso;
+            $esFijo = $fila->horario_fijo_id !== null && (int) $fila->sede_id === $sede;
+            $esExcepcion = ! $esFijo
+                && (int) $fila->sede_id === $sede
+                && $reglaFija !== null
+                && $fecha >= $reglaFija->vigente_desde
+                && in_array($diaIso, $reglaFija->dias, true);
+
             $jornadasSemanaPorPersonal[$pid][$fecha] = [
                 'id' => (int) $fila->id,
                 'sede_id' => (int) $fila->sede_id,
@@ -223,12 +266,66 @@ class AsistenciaController extends Controller
                 'inicio' => $iniLima,
                 'fin' => $finLima,
                 'corto' => substr($iniLima, 0, 2).'-'.substr($finLima, 0, 2),
+                'tipo' => $tipo,
+                'etiqueta' => $etiqueta,
+                'horario_fijo_id' => $fila->horario_fijo_id ? (int) $fila->horario_fijo_id : null,
+                'es_fijo' => $esFijo,
+                'es_excepcion' => $esExcepcion,
+                'virtual' => false,
+                'cancelable' => $fila->entrada === null
+                    && (int) $fila->sede_id === $sede
+                    && Carbon::parse((string) $fila->inicio, 'UTC')->gt($ahoraUtc),
+                'cancelar_url' => route('asistencia.cancelar', (int) $fila->id),
             ];
+        }
+
+        $diasCortosResumen = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'];
+        $resumirDiasFijos = static function (array $dias) use ($diasCortosResumen): string {
+            $ordenados = array_values(array_unique(array_filter(array_map('intval', $dias), static fn (int $d): bool => $d >= 1 && $d <= 7)));
+            sort($ordenados);
+
+            return match (implode(',', $ordenados)) {
+                '1,2,3,4,5' => 'L–V',
+                '1,2,3,4,5,6' => 'L–S',
+                '1,2,3,4,5,6,7' => 'Todos',
+                '6,7' => 'S–D',
+                default => implode(', ', array_map(static fn (int $d): string => $diasCortosResumen[$d] ?? (string) $d, $ordenados)),
+            };
+        };
+
+        foreach ($fijosPorPersonal as $pid => $regla) {
+            [$tipoFijo, $etiquetaFijo] = $clasificarTurno($regla->inicio, $regla->fin);
+            foreach ($semanaDias as $dia) {
+                $fecha = $dia['fecha'];
+                if ($fecha < $regla->vigente_desde || ! in_array($dia['iso'], $regla->dias, true)) {
+                    continue;
+                }
+                if (isset($jornadasSemanaPorPersonal[$pid][$fecha]) || isset($exclusionesSemana["{$pid}|{$fecha}"])) {
+                    continue;
+                }
+                $inicioUtc = Carbon::parse("{$fecha} {$regla->inicio}", 'America/Lima')->utc();
+                $jornadasSemanaPorPersonal[$pid][$fecha] = [
+                    'id' => null,
+                    'sede_id' => $sede,
+                    'otra_sede' => false,
+                    'inicio' => $regla->inicio,
+                    'fin' => $regla->fin,
+                    'corto' => substr($regla->inicio, 0, 2).'-'.substr($regla->fin, 0, 2),
+                    'tipo' => $tipoFijo,
+                    'etiqueta' => $etiquetaFijo,
+                    'horario_fijo_id' => $regla->id,
+                    'es_fijo' => true,
+                    'es_excepcion' => false,
+                    'virtual' => true,
+                    'cancelable' => $inicioUtc->gt($ahoraUtc),
+                    'cancelar_url' => null,
+                ];
+            }
         }
 
         $equipo = $personalActivo
             ->filter(static fn (Personal $p): bool => $p->tieneAccesoASede($sede))
-            ->map(static function (Personal $p) use ($sede, $conteoPorPersonalSede, $totalPorPersonal, $totalSedesOrg, $jornadasSemanaPorPersonal): array {
+            ->map(static function (Personal $p) use ($sede, $conteoPorPersonalSede, $totalPorPersonal, $totalSedesOrg, $jornadasSemanaPorPersonal, $fijosPorPersonal, $clasificarTurno, $resumirDiasFijos): array {
                 $rolSede = $p->asignacionesRoles
                     ->first(static fn ($a): bool => (int) $a->sede_id === $sede && $a->rol !== null)?->rol?->nombre
                     ?? $p->asignacionesRoles->first(static fn ($a): bool => $a->sede_id === null && $a->rol !== null)?->rol?->nombre
@@ -246,6 +343,21 @@ class AsistenciaController extends Controller
 
                 $jornadasSede = (int) ($conteoPorPersonalSede[$sede][$p->id] ?? 0);
                 $jornadasOtras = max(0, (int) ($totalPorPersonal[$p->id] ?? 0) - $jornadasSede);
+                $reglaFija = $fijosPorPersonal->get($p->id);
+                $horarioFijo = null;
+                if ($reglaFija) {
+                    [$tipoFijo, $etiquetaFijo] = $clasificarTurno($reglaFija->inicio, $reglaFija->fin);
+                    $horarioFijo = [
+                        'id' => $reglaFija->id,
+                        'inicio' => $reglaFija->inicio,
+                        'fin' => $reglaFija->fin,
+                        'dias' => $reglaFija->dias,
+                        'vigente_desde' => $reglaFija->vigente_desde,
+                        'resumen_dias' => $resumirDiasFijos($reglaFija->dias),
+                        'tipo' => $tipoFijo,
+                        'etiqueta' => $etiquetaFijo,
+                    ];
+                }
 
                 return [
                     'id' => $p->id,
@@ -257,6 +369,7 @@ class AsistenciaController extends Controller
                     'jornadas_mes' => $jornadasSede,
                     'jornadas_otras_sedes' => $jornadasOtras,
                     'jornadas_semana' => $jornadasSemanaPorPersonal[$p->id] ?? [],
+                    'horario_fijo' => $horarioFijo,
                 ];
             })
             ->sortBy('nombre', SORT_NATURAL | SORT_FLAG_CASE)
@@ -264,9 +377,19 @@ class AsistenciaController extends Controller
 
         $rolesEquipo = $equipo->pluck('rol')->unique()->sort()->values();
         $areasEquipo = $equipo->pluck('area')->filter()->unique()->sort()->values();
-        $plantillas = $this->servicio->listarPlantillas($org, $sede);
         $semanaInicioStr = $semanaInicio->toDateString();
         $semanaFinStr = $semanaFin->toDateString();
+        $viernesSemana = $semanaInicio->copy()->addDays(4)->toDateString();
+        $semanaAnteriorInicio = $semanaInicio->copy()->subDays(7)->toDateString();
+        $semanaAnteriorFin = $semanaInicio->copy()->subDay()->toDateString();
+        $turnosCopiablesAnterior = $semanaFinStr >= $hoyLima
+            ? DB::table('jornadas_personal')
+                ->where('organizacion_id', $org)
+                ->where('sede_id', $sede)
+                ->whereNull('horario_fijo_id')
+                ->whereBetween('fecha', [$semanaAnteriorInicio, $semanaAnteriorFin])
+                ->count()
+            : 0;
         $datos = compact(
             'sedes',
             'sede',
@@ -281,6 +404,8 @@ class AsistenciaController extends Controller
             'semanaSiguiente',
             'semanaActualInicio',
             'semanaEtiqueta',
+            'viernesSemana',
+            'turnosCopiablesAnterior',
         ) + [
             'semanaInicio' => $semanaInicioStr,
             'semanaFin' => $semanaFinStr,
@@ -357,10 +482,23 @@ class AsistenciaController extends Controller
             'fin' => 'required_without:plantilla_horario_id|nullable|date_format:H:i|different:inicio',
             'dias' => 'required_if:seleccion_dias,1|array|min:1',
             'dias.*' => 'integer|between:1,7|distinct',
+            'reemplazar_jornada_id' => 'nullable|integer',
             'omitir_conflictos' => 'nullable|boolean',
             'guardar_plantilla' => 'nullable|boolean',
             'nombre_plantilla' => 'nullable|string|max:80',
         ]);
+
+        if ($request->filled('reemplazar_jornada_id')) {
+            $resultado = DB::transaction(function () use ($actor, $request, $datos): array {
+                $this->servicio->cancelar($actor, $request->integer('reemplazar_jornada_id'), false);
+
+                return $this->servicio->asignar($actor, $datos);
+            }, 3);
+
+            return $request->is('api/*')
+                ? response()->json($resultado, 200)
+                : back()->with('exito', 'Turno actualizado.');
+        }
 
         $plantillaCreada = null;
         if ($request->boolean('guardar_plantilla') && empty($datos['plantilla_horario_id'])) {
@@ -448,5 +586,90 @@ class AsistenciaController extends Controller
         $fila = $this->servicio->revisar($request->attributes->get('personal_actual'), $id, $datos['motivo'], $datos['salida'] ?? null);
 
         return $request->is('api/*') ? response()->json($fila) : back()->with('exito', 'Revisión registrada.');
+    }
+
+    public function guardarFijo(Request $request): RedirectResponse
+    {
+        $actor = $this->gestor($request);
+        $datos = $request->validate([
+            'sede_id' => 'required|integer',
+            'personal_id' => 'required_without:personal_ids|nullable|integer',
+            'personal_ids' => 'required_without:personal_id|nullable|array|min:1|max:200',
+            'personal_ids.*' => 'integer|distinct',
+            'plantilla_horario_id' => 'nullable|integer',
+            'inicio' => 'required_without:plantilla_horario_id|nullable|date_format:H:i',
+            'fin' => 'required_without:plantilla_horario_id|nullable|date_format:H:i|different:inicio',
+            'dias' => 'required|array|min:1',
+            'dias.*' => 'integer|between:1,7|distinct',
+        ]);
+
+        $res = $this->servicio->guardarFijo($actor, $datos);
+        $n = (int) $res['trabajadores'];
+
+        return back()->with('exito', $n === 1 ? 'Horario fijo guardado.' : "Horario fijo guardado para {$n} trabajadores.");
+    }
+
+    public function eliminarFijo(Request $request, int $personalId): RedirectResponse
+    {
+        $sede = $request->integer('sede_id');
+        $actor = $this->gestor($request);
+        $this->servicio->eliminarFijo($actor, $sede, $personalId);
+
+        return back()->with('exito', 'Horario fijo eliminado.');
+    }
+
+    public function excluirDiaFijo(Request $request): RedirectResponse
+    {
+        $actor = $this->gestor($request);
+        $datos = $request->validate([
+            'sede_id' => 'required|integer',
+            'personal_id' => 'required|integer',
+            'fecha' => 'required|date_format:Y-m-d',
+        ]);
+
+        $this->servicio->excluirDiaFijo($actor, (int) $datos['sede_id'], (int) $datos['personal_id'], $datos['fecha']);
+
+        return back()->with('exito', 'Día libre registrado.');
+    }
+
+    public function restaurarDiaFijo(Request $request): RedirectResponse
+    {
+        $actor = $this->gestor($request);
+        $datos = $request->validate([
+            'sede_id' => 'required|integer',
+            'personal_id' => 'required|integer',
+            'fecha' => 'required|date_format:Y-m-d',
+        ]);
+
+        $this->servicio->restaurarDiaFijo($actor, (int) $datos['sede_id'], (int) $datos['personal_id'], $datos['fecha']);
+
+        return back()->with('exito', 'Horario fijo restaurado para este día.');
+    }
+
+    public function copiarSemana(Request $request): RedirectResponse
+    {
+        $actor = $this->gestor($request);
+        $datos = $request->validate([
+            'sede_id' => 'required|integer',
+            'semana_destino' => 'required|date_format:Y-m-d',
+        ]);
+
+        $res = $this->servicio->copiarSemanaAnterior($actor, (int) $datos['sede_id'], $datos['semana_destino']);
+        $creadas = (int) $res['creadas'];
+        $omitidas = (int) $res['omitidas'];
+
+        if ($creadas === 0) {
+            return back()->with('info', 'No había turnos nuevos que copiar desde la semana anterior.');
+        }
+
+        $mensaje = sprintf(
+            'Semana copiada: %d %s %s%s',
+            $creadas,
+            $creadas === 1 ? 'turno' : 'turnos',
+            $creadas === 1 ? 'creado' : 'creados',
+            $omitidas > 0 ? sprintf(' (%d %s).', $omitidas, $omitidas === 1 ? 'omitido' : 'omitidos') : '.'
+        );
+
+        return back()->with('exito', $mensaje);
     }
 }

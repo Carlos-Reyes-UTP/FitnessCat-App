@@ -73,4 +73,17 @@ document.addEventListener('change', event => { if (event.target.validity?.valid)
 document.addEventListener('focusout', event => {
     if (event.target.dataset.edited) validate(event.target);
 });
-document.addEventListener('invalid', event => validate(event.target), true);
+let shakeScheduled = false;
+document.addEventListener('invalid', (event) => {
+    const field = event.target;
+    validate(field);
+    if (shakeScheduled || !(field instanceof HTMLElement)) return;
+    shakeScheduled = true;
+    queueMicrotask(() => { shakeScheduled = false; });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        field.classList.remove('error-shake');
+        void field.offsetWidth;
+        field.classList.add('error-shake');
+        field.addEventListener('animationend', () => field.classList.remove('error-shake'), { once: true });
+    }
+}, true);

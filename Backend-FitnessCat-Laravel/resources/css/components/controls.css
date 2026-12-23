@@ -4,9 +4,9 @@
     --fc-control-bg-focus: rgb(255 255 255);
     --fc-control-bg-disabled: color-mix(in srgb, var(--color-surface-low) 78%, var(--color-surface-container));
     --fc-control-bg-readonly: color-mix(in srgb, var(--color-surface-low) 72%, var(--color-surface-lowest));
-    --fc-control-border: color-mix(in srgb, var(--color-outline-variant) 68%, var(--color-surface-high));
-    --fc-control-border-hover: color-mix(in srgb, var(--color-subtext-color) 42%, var(--color-outline-variant));
-    --fc-control-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.045);
+    --fc-control-border: transparent;
+    --fc-control-border-hover: var(--color-hairline);
+    --fc-control-shadow: 0 0 0 transparent;
     --fc-control-placeholder: color-mix(in srgb, var(--color-subtext-color) 76%, transparent);
 
     --fc-focus-border: color-mix(in srgb, var(--color-on-secondary-container) 82%, var(--color-default-font));
@@ -18,14 +18,14 @@
     --fc-popover-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.14), 0 2px 6px -2px rgb(15 23 42 / 0.05);
 }
 .dark {
-    --fc-control-bg: rgb(23 24 26);
-    --fc-control-bg-hover: rgb(26 27 30);
+    --fc-control-bg: var(--color-surface-container);
+    --fc-control-bg-hover: var(--color-surface-high);
     --fc-control-bg-focus: rgb(20 21 23);
     --fc-control-bg-disabled: rgb(34 36 38);
     --fc-control-bg-readonly: rgb(27 28 30);
-    --fc-control-border: rgb(62 65 69);
-    --fc-control-border-hover: rgb(90 94 100);
-    --fc-control-shadow: inset 0 1px 1px 0 rgb(0 0 0 / 0.24);
+    --fc-control-border: transparent;
+    --fc-control-border-hover: var(--color-hairline);
+    --fc-control-shadow: 0 0 0 transparent;
     --fc-control-placeholder: color-mix(in srgb, var(--color-subtext-color) 74%, transparent);
 
     --fc-focus-border: color-mix(in srgb, var(--color-brand-primary) 78%, var(--color-surface-lowest));
@@ -76,9 +76,9 @@
     background-color: var(--fc-control-bg);
     box-shadow: var(--fc-control-shadow);
     transition:
-        border-color 160ms cubic-bezier(0.2, 0, 0, 1),
-        box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
-        background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+        border-color 160ms var(--fc-spring),
+        box-shadow 160ms var(--fc-spring),
+        background-color 160ms var(--fc-spring);
 }
 :where(
     input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]):not([type="range"]):not(.fc-input-plain),
@@ -160,7 +160,7 @@ input[type="radio"] {
     cursor: pointer;
     accent-color: var(--color-brand-primary);
     border-radius: 5px;
-    transition: box-shadow 160ms cubic-bezier(0.2, 0, 0, 1);
+    transition: box-shadow 160ms var(--fc-spring);
 }
 input[type="radio"] {
     border-radius: var(--radius-pill);
@@ -227,7 +227,7 @@ select:not([multiple]):not([size]) {
         height: 1rem;
         flex-shrink: 0;
         margin-inline-start: auto;
-        transition: transform 0.18s ease;
+        transition: transform var(--fc-dur-base) var(--fc-spring);
     }
     .dark .fc-select::picker-icon,
     .dark select:not([multiple]):not([size])::picker-icon {
@@ -280,6 +280,27 @@ select:not([multiple]):not([size]) {
         font-size: 0.85em;
         color: var(--color-brand-primary);
     }
+    @media (prefers-reduced-motion: no-preference) {
+        .fc-select::picker(select),
+        select:not([multiple]):not([size])::picker(select) {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.985);
+            transition: opacity var(--fc-dur-fast) var(--fc-spring), transform var(--fc-dur-base) var(--fc-spring),
+                display var(--fc-dur-base) allow-discrete, overlay var(--fc-dur-base) allow-discrete;
+        }
+        .fc-select:open::picker(select),
+        select:not([multiple]):not([size]):open::picker(select) {
+            opacity: 1;
+            transform: none;
+        }
+        @starting-style {
+            .fc-select:open::picker(select),
+            select:not([multiple]):not([size]):open::picker(select) {
+                opacity: 0;
+                transform: translateY(-4px) scale(0.985);
+            }
+        }
+    }
 }
 .fc-table { container-type: inline-size; }
 .fc-table-scroll { overflow: auto; max-block-size: 70vh; cursor: default; }
@@ -297,16 +318,128 @@ select:not([multiple]):not([size]) {
     margin: auto;
     overflow: auto;
 }
+/* Superficies tonales sin contornos ni divisores decorativos. */
+:root:not(.dark) .bg-surface-lowest:not(input, select, textarea, .rounded-card) {
+    --fc-control-bg: var(--color-surface-low);
+}
+:root:not(.dark) :is(.rounded-card.bg-surface-lowest, .bg-surface-low):not(input, select, textarea) {
+    --fc-control-bg: var(--color-surface-lowest);
+}
+:root:not(.dark) .rounded-card.bg-surface-lowest {
+    background-color: var(--color-surface-low);
+}
+/* Las superficies interiores conservan contraste con el fondo de la tarjeta. */
+:root:not(.dark) .rounded-card.bg-surface-lowest :is(.rounded-2xl, .rounded-xl).bg-surface-low {
+    background-color: var(--color-surface-lowest);
+    --fc-control-bg: var(--color-surface-low);
+}
+:root:not(.dark) .rounded-card.bg-surface-lowest :is(.fc-transaction, tbody tr):hover {
+    background-color: var(--color-surface-container);
+}
+:root:not(.dark) .rounded-card.bg-surface-lowest .fc-btn.bg-surface-low {
+    background-color: var(--color-surface-container);
+}
+:root:not(.dark) .rounded-card.bg-surface-lowest .fc-btn.bg-surface-low:hover {
+    background-color: var(--color-surface-high);
+}
+.fc-subnav {
+    border-radius: var(--radius-card);
+}
+.fc-subnav:not(:has(a)) { display: none; }
+
+.fc-subnav a[aria-current="page"] {
+    background: var(--color-surface-lowest);
+    color: var(--color-default-font);
+    font-weight: 500;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.dark .fc-subnav a[aria-current="page"] {
+    background: var(--color-surface-highest);
+}
+.fc-subnav a:not([aria-current]):hover {
+    background: var(--color-surface-container);
+}
+.fc-filter-panel {
+    width: min(20rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    box-shadow: var(--fc-popover-shadow);
+    overscroll-behavior: contain;
+}
+@supports (position-area: block-end) {
+    .fc-filter-panel {
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline;
+        margin: .5rem 0;
+        inset: auto;
+        justify-self: end;
+    }
+}
 @media (prefers-reduced-motion: no-preference) {
-    dialog.fc-modal[open] {
+    .fc-transaction, .fc-table tbody tr {
+        transition: background-color var(--fc-dur-fast) var(--fc-spring), color var(--fc-dur-fast) var(--fc-spring);
+    }
+    .fc-subnav a, .fc-btn, .fc-transaction button, .fc-chip, .fc-choice-pill {
+        transition: background-color var(--fc-dur-fast) var(--fc-spring), color var(--fc-dur-fast) var(--fc-spring),
+            border-color var(--fc-dur-fast) var(--fc-spring), opacity var(--fc-dur-fast) var(--fc-spring),
+            transform var(--fc-dur-fast) var(--fc-spring), scale var(--fc-dur-fast) var(--fc-spring);
+    }
+    .fc-choice-pill:active, .fc-chip:active {
+        scale: 0.98;
+    }
+    html dialog.fc-drawer {
+        transition-duration: var(--fc-dur-panel);
+        transition-timing-function: var(--fc-spring);
+    }
+    html dialog.fc-drawer::backdrop {
+        transition-duration: var(--fc-dur-base);
+        transition-timing-function: var(--fc-spring);
+    }
+    dialog.fc-modal {
+        opacity: 0;
+        transform: translateY(4px) scale(0.985);
+        transition: opacity var(--fc-dur-base) var(--fc-spring), transform var(--fc-dur-enter) var(--fc-spring),
+            display var(--fc-dur-enter) allow-discrete, overlay var(--fc-dur-enter) allow-discrete;
+    }
+    dialog.fc-modal[open]:where(:not([data-closing])) {
         opacity: 1;
-        scale: 1;
-        transition: opacity 0.18s ease-out, scale 0.2s cubic-bezier(0.2, 0, 0, 1);
+        transform: none;
     }
     @starting-style {
-        dialog.fc-modal[open] {
+        dialog.fc-modal[open]:where(:not([data-closing])) {
             opacity: 0;
-            scale: 0.98;
+            transform: translateY(4px) scale(0.985);
+        }
+    }
+    dialog.fc-modal::backdrop {
+        opacity: 0;
+        transition: opacity var(--fc-dur-base) var(--fc-spring),
+            display var(--fc-dur-enter) allow-discrete, overlay var(--fc-dur-enter) allow-discrete;
+    }
+    dialog.fc-modal[open]:where(:not([data-closing]))::backdrop {
+        opacity: 1;
+    }
+    @starting-style {
+        dialog.fc-modal[open]:where(:not([data-closing]))::backdrop {
+            opacity: 0;
+        }
+    }
+    .fc-filter-panel,
+    .fc-combobox-panel {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+        transition: opacity var(--fc-dur-fast) var(--fc-spring), transform var(--fc-dur-base) var(--fc-spring),
+            display var(--fc-dur-base) allow-discrete, overlay var(--fc-dur-base) allow-discrete;
+    }
+    .fc-filter-panel:popover-open,
+    .fc-combobox-panel:popover-open {
+        opacity: 1;
+        transform: none;
+    }
+    @starting-style {
+        .fc-filter-panel:popover-open,
+        .fc-combobox-panel:popover-open {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
         }
     }
 }
@@ -340,39 +473,29 @@ html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
 .fc-toast-region:empty { display: none; }
 .fc-notification {
     pointer-events: auto;
-    position: relative;
-    overflow: hidden;
     display: flex;
-    gap: 0.75rem;
     align-items: center;
-    padding: 0.75rem 0.875rem;
-    margin-block-end: 0.5rem;
-    border-radius: 1rem;
-    background: var(--color-surface-container);
+    gap: .625rem;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto .5rem;
+    padding: .5rem .5rem .5rem .875rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-modal);
+    background: var(--color-surface-lowest);
     color: var(--color-default-font);
-    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-    box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.16);
-    font-size: var(--text-caption);
-    line-height: 1.4;
-    opacity: 1;
-    translate: 0 0;
-    transition: opacity 0.2s ease-out, translate 0.22s cubic-bezier(0.2, 0, 0, 1);
-}
-@starting-style {
-    .fc-notification {
-        opacity: 0;
-        translate: 0 -10px;
-    }
-}
-.fc-notification[data-closing] {
-    opacity: 0;
-    translate: 0 -10px;
-    pointer-events: none;
+    box-shadow: 0 8px 24px -8px rgb(0 0 0 / .2), 0 2px 5px rgb(0 0 0 / .05);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
 }
 .fc-notification-icon {
     flex-shrink: 0;
-    font-size: 1.125rem;
+    font-size: 16px;
 }
+.fc-notification-exito .fc-notification-icon { color: var(--color-success-text); }
+.fc-notification-error .fc-notification-icon { color: var(--color-error-text); }
+.fc-notification-aviso .fc-notification-icon { color: var(--color-alert-text); }
+.fc-notification-info .fc-notification-icon { color: var(--color-subtext-color); }
 .fc-notification p {
     flex: 1;
     min-width: 0;
@@ -388,51 +511,32 @@ html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
     justify-content: center;
     border-radius: var(--radius-pill);
     background: transparent;
-    color: currentColor;
     cursor: pointer;
-    transition: background-color 0.15s ease, transform 0.12s ease;
+    color: var(--color-subtext-color);
 }
 .fc-notification-close:hover {
-    background: color-mix(in srgb, currentColor 12%, transparent);
+    background: var(--color-surface-container);
+    color: var(--color-default-font);
 }
-.fc-notification-close:active {
-    transform: scale(0.94);
-}
-.fc-notification-exito { background: var(--color-success-bg); color: var(--color-success-text); }
-.fc-notification-error { background: var(--color-error-bg); color: var(--color-error-text); }
-.fc-notification-aviso { background: var(--color-alert-bg); color: var(--color-alert-text); }
-.fc-notification-info { background: var(--color-secondary-container); color: var(--color-on-secondary-container); }
-
-@keyframes fc-toast-timer {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
-}
-.fc-toast-progress {
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 2px;
-    background: color-mix(in srgb, currentColor 35%, transparent);
-    transform-origin: left;
-    animation: fc-toast-timer var(--fc-toast-duration, 4500ms) linear forwards;
-}
-.fc-notification:is(:hover, :focus-within) .fc-toast-progress {
-    animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
+    .fc-notification-close {
+        transition: background-color var(--fc-dur-fast) var(--fc-spring), scale var(--fc-dur-fast) var(--fc-spring);
+    }
+    .fc-notification-close:active { scale: .98; }
     .fc-notification {
-        translate: none;
-        transition-duration: 0.12s;
+        transition: opacity var(--fc-dur-base) var(--fc-spring), transform var(--fc-dur-enter) var(--fc-spring);
     }
     @starting-style {
         .fc-notification {
-            translate: none;
+            opacity: 0;
+            transform: translateY(-6px) scale(.96);
         }
     }
     .fc-notification[data-closing] {
-        translate: none;
-    }
-    .fc-toast-progress {
-        display: none;
+        transition-duration: var(--fc-dur-fast);
+        opacity: 0;
+        transform: translateY(-6px) scale(.96);
+        pointer-events: none;
     }
 }
 
@@ -517,13 +621,20 @@ details.fc-disclosure > summary {
 details.fc-disclosure > summary::-webkit-details-marker {
     display: none;
 }
-details.fc-disclosure > summary::before {
+details.fc-disclosure > summary::before,
+.fc-chevron {
     content: "";
     inline-size: 1rem;
     block-size: 1rem;
     flex-shrink: 0;
     background-color: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.fc-chevron {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+}
+details.fc-disclosure > summary::before {
     rotate: -90deg;
 }
 details.fc-disclosure[open] > summary::before {
@@ -531,13 +642,13 @@ details.fc-disclosure[open] > summary::before {
 }
 @media (prefers-reduced-motion: no-preference) {
     details.fc-disclosure > summary::before {
-        transition: rotate 0.2s ease;
+        transition: rotate var(--fc-dur-enter) var(--fc-spring);
     }
     details.fc-disclosure::details-content {
         interpolate-size: allow-keywords;
         overflow: clip;
         contain: layout;
-        transition: block-size 0.25s ease, content-visibility 0.25s ease, display 0.25s ease;
+        transition: block-size var(--fc-dur-enter) var(--fc-spring), content-visibility var(--fc-dur-enter) var(--fc-spring), display var(--fc-dur-enter) var(--fc-spring);
         transition-behavior: allow-discrete;
     }
     details.fc-disclosure:not([open])::details-content {
@@ -577,10 +688,13 @@ details.fc-disclosure[open] > summary::before {
     }
     .fc-table-responsive tbody tr {
         margin-block-end: 0.75rem;
-        border: 1px solid var(--color-surface-high);
+        border: 0;
         border-radius: 1rem;
-        background: var(--color-surface-low);
+        background: var(--color-surface-lowest);
         padding: 0.75rem 1rem;
+    }
+    .dark .fc-table-responsive tbody tr {
+        background-color: var(--color-surface-container);
     }
     .fc-table-responsive tbody tr:has(td[colspan]) {
         margin-block-end: 0;
@@ -606,7 +720,7 @@ details.fc-disclosure[open] > summary::before {
     .fc-table-responsive tbody td[data-primary] {
         justify-content: flex-start;
         margin-block-end: 0.25rem;
-        border-bottom: 1px solid var(--color-surface-high);
+        border-bottom: 0;
         padding-block-end: 0.5rem;
         font-weight: 600;
         text-align: start;
@@ -625,7 +739,7 @@ details.fc-disclosure[open] > summary::before {
     min-block-size: 2.5rem;
     padding: 0.45rem 0.9rem;
     border-radius: var(--radius-pill);
-    border: 1.5px solid var(--color-surface-high);
+    border: 1.5px solid transparent;
     background: var(--color-surface-low);
     color: var(--color-default-font);
     cursor: pointer;
@@ -636,9 +750,9 @@ details.fc-disclosure[open] > summary::before {
     background: var(--color-surface-container);
 }
 .fc-choice-pill:has(> input:checked) {
-    background: var(--color-brand-primary);
-    border-color: var(--color-brand-primary);
-    color: var(--color-on-brand-primary);
+    background: var(--color-surface-highest);
+    border-color: var(--color-outline-variant);
+    color: var(--color-default-font);
 }
 .fc-choice-pill > input {
     accent-color: currentColor;
@@ -666,7 +780,7 @@ details.fc-disclosure[open] > summary::before {
     background: color-mix(in srgb, var(--color-outline-variant) 58%, var(--color-surface-high));
     box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.1);
     cursor: pointer;
-    transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1);
+    transition: background-color var(--fc-dur-fast) var(--fc-spring), box-shadow var(--fc-dur-fast) var(--fc-spring);
 }
 .fc-switch::after {
     content: "";
@@ -678,7 +792,7 @@ details.fc-disclosure[open] > summary::before {
     border-radius: var(--radius-pill);
     background: var(--color-surface-lowest);
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.18);
-    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease;
+    transition: transform var(--fc-dur-fast) var(--fc-spring), background-color var(--fc-dur-fast) var(--fc-spring);
 }
 .fc-switch:checked {
     background: var(--color-brand-primary);
@@ -710,7 +824,6 @@ details.fc-disclosure[open] > summary::before {
     gap: 0.25rem;
     overflow-x: auto;
     scrollbar-width: none;
-    border-bottom: 1px solid var(--color-surface-high);
 }
 .fc-tablist::-webkit-scrollbar { display: none; }
 .fc-tab {
@@ -722,17 +835,75 @@ details.fc-disclosure[open] > summary::before {
     padding: 0.625rem 0.875rem;
     color: var(--color-subtext-color);
     cursor: pointer;
-    transition: color 0.15s ease, background-color 0.15s ease;
 }
 .fc-tab:hover {
     color: var(--color-default-font);
+}
+.fc-tab::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--color-brand-primary);
+    transform: scaleX(0);
+    opacity: 0;
+    transform-origin: center;
 }
 .fc-tab[aria-selected="true"] {
     color: var(--color-default-font);
 }
 .fc-tab[aria-selected="true"]::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 -1px 0;
-    border-block-end: 2px solid var(--color-brand-primary);
+    transform: scaleX(1);
+    opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .fc-tab {
+        transition: color var(--fc-dur-fast) var(--fc-spring), background-color var(--fc-dur-fast) var(--fc-spring), scale var(--fc-dur-fast) var(--fc-spring);
+    }
+    .fc-tab:active {
+        scale: 0.98;
+    }
+    .fc-tab::after {
+        transition: transform var(--fc-dur-base) var(--fc-spring), opacity var(--fc-dur-fast) var(--fc-spring);
+    }
+}
+
+/* Navegación inferior móvil (PWA < 768px) */
+.fc-bottom-nav-pill .material-symbols-rounded {
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+}
+.fc-bottom-nav-item:focus-visible {
+    outline: 2px solid var(--fc-focus-visible-ring);
+    outline-offset: -2px;
+    box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .fc-bottom-nav-item,
+    .fc-bottom-nav-pill {
+        transition: background-color 180ms var(--fc-spring), color 180ms var(--fc-spring), scale 180ms var(--fc-spring);
+    }
+    .fc-bottom-nav-item:active {
+        scale: 0.96;
+    }
+}
+@media (forced-colors: active) {
+    .fc-bottom-nav-pill {
+        outline: 1px solid CanvasText;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fc-tab, .fc-tab::after, .fc-transaction, .fc-transaction button, .fc-table tbody tr,
+    dialog.fc-modal, dialog.fc-modal::backdrop, html dialog.fc-drawer, html dialog.fc-drawer::backdrop,
+    .fc-filter-panel, .fc-combobox-panel, .fc-notification, .fc-notification-close,
+    .fc-select::picker-icon, .fc-select::picker(select), .fc-select option,
+    details.fc-disclosure > summary::before, details.fc-disclosure::details-content,
+    .fc-switch, .fc-switch::after, .fc-bottom-nav-item, .fc-bottom-nav-pill {
+        transition: none;
+        scale: none;
+    }
+}
+
+/* Calendario semanal de horarios: sin resaltado de fila completa sobre la cuadrícula */
+:root:not(.dark) .rounded-card.bg-surface-lowest.fc-calendar-card tbody tr:hover {
+    background-color: transparent;
 }

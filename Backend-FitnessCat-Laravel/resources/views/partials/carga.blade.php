@@ -14,7 +14,7 @@
     }
 
     html.dark {
-        background-color: #131314;
+        background-color: var(--color-background, #0e0e10);
     }
 
     #fc-carga {
@@ -28,7 +28,7 @@
     }
 
     html.dark #fc-carga {
-        background-color: #131314;
+        background-color: var(--color-background, #0e0e10);
     }
 
     html.fc-carga-on #fc-carga {
@@ -81,7 +81,7 @@
     }
 
     html.dark .fc-carga-sidebar {
-        background-color: #1e1f20;
+        background-color: var(--color-surface-lowest, #18181b);
     }
 
     .fc-carga-main {
@@ -114,7 +114,7 @@
 
     .fc-carga-card {
         border-radius: 24px;
-        background-color: #ffffff;
+        background-color: var(--color-surface-low, #f5f3f6);
         padding: 24px;
         display: flex;
         flex-direction: column;
@@ -122,7 +122,7 @@
     }
 
     html.dark .fc-carga-card {
-        background-color: #1e1f20;
+        background-color: var(--color-surface-lowest, #18181b);
     }
 
     .fc-carga-panel {
@@ -155,11 +155,6 @@
         max-width: 420px;
         padding: 32px;
         gap: 16px;
-        border: 1px solid #efedf0;
-    }
-
-    html.dark .fc-carga-guest .fc-carga-card {
-        border-color: #2f3133;
     }
 
     /* Variante POS */
@@ -176,13 +171,11 @@
         align-items: center;
         justify-content: space-between;
         padding: 0 16px;
-        border-bottom: 1px solid #efedf0;
-        background-color: #ffffff;
+        background-color: var(--color-surface-low, #f5f3f6);
     }
 
     html.dark .fc-carga-pos-header {
-        background-color: #1e1f20;
-        border-color: #2f3133;
+        background-color: var(--color-surface-lowest, #18181b);
     }
 
     .fc-carga-pos-main {

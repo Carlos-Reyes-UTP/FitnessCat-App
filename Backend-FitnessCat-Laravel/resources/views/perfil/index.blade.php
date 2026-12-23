@@ -22,7 +22,7 @@
                 </div>
             </div>
 
-            <div class="mt-5 space-y-4 border-t border-solid border-surface-high pt-4">
+            <div class="mt-5 space-y-4 pt-4">
                 <div>
                     <p class="mb-1.5 text-caption font-caption text-subtext-color">Roles asignados</p>
                     <div class="flex flex-wrap gap-1.5">

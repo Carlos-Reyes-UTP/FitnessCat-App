@@ -122,7 +122,7 @@
                            x-model="busqueda"
                            aria-label="Buscar rol o permiso"
                            placeholder="Buscar rol o permiso..."
-                           class="w-full rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
+                           class="w-full rounded-pill bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
                 </div>
             </div>
         </search>
@@ -132,7 +132,7 @@
             <div tabindex="0" role="region" aria-labelledby="tabla-roles-titulo" class="fc-table-responsive">
                 <table class="w-full text-left text-caption">
                     <caption id="tabla-roles-titulo" class="sr-only">Lista de roles y permisos</caption>
-                    <thead class="border-b border-solid border-surface-high bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
+                    <thead class="bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
                         <tr>
                             <th scope="col" class="px-4 py-3">Rol</th>
                             <th scope="col" class="px-4 py-3">Permisos</th>
@@ -140,7 +140,7 @@
                             <th scope="col" class="px-4 py-3 text-right">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-surface-high/60">
+                    <tbody>
                         @forelse ($roles as $rol)
                             @php
                                 $esPred = $rol->predeterminado === 1;
@@ -296,7 +296,7 @@
                            x-model="filtro"
                            aria-label="Filtrar permisos"
                            placeholder="Filtrar permisos..."
-                           class="min-w-48 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-1.5 text-caption text-default-font transition focus:border-brand-primary">
+                           class="min-w-48 flex-1 rounded-pill bg-surface-low px-4 py-1.5 text-caption text-default-font transition focus:border-brand-primary">
                     <span class="text-caption font-caption text-subtext-color tabular-nums">
                         <strong class="text-default-font" x-text="seleccionados.length">0</strong> seleccionados
                     </span>
@@ -427,7 +427,7 @@
                        x-model="filtro"
                        aria-label="Filtrar permisos del rol"
                        placeholder="Filtrar permisos..."
-                       class="w-full rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-1.5 text-caption text-default-font transition focus:border-brand-primary">
+                       class="w-full rounded-pill bg-surface-low px-4 py-1.5 text-caption text-default-font transition focus:border-brand-primary">
 
                 <div class="fc-scroll-area grid max-h-72 gap-3 pr-1 sm:grid-cols-2">
                     <template x-for="modulo in modulos" :key="'ed-' + modulo.clave">
@@ -515,7 +515,7 @@
                      }
                  }"
                  x-on:cargar-ver-rol.window="cargar($event.detail)">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-solid border-surface-high pb-3">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-3">
                     <p class="text-body-large font-body-bold text-default-font" x-text="rol?.nombre ?? ''"></p>
                     <p class="text-caption font-caption text-subtext-color tabular-nums">
                         <strong class="font-body-bold text-default-font" x-text="rol?.permisos.length ?? 0">0</strong> permisos
@@ -536,7 +536,7 @@
                         </section>
                     </template>
                 </div>
-                <div class="flex justify-end border-t border-solid border-surface-high pt-4">
+                <div class="flex justify-end pt-4">
                     <x-ui.button type="button" variant="outlined" @click="$dispatch('cerrar-modal', 'ver-permisos-rol')">Cerrar</x-ui.button>
                 </div>
             </div>

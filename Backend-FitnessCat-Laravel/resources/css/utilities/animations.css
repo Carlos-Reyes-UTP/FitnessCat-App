@@ -1,5 +1,13 @@
+:root {
+    --fc-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --fc-dur-fast: 150ms;
+    --fc-dur-base: 180ms;
+    --fc-dur-enter: 200ms;
+    --fc-dur-panel: 220ms;
+}
+
 @keyframes card-enter {
-    from { opacity: 0; transform: translateY(6px); }
+    from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
@@ -11,13 +19,64 @@
     80% { transform: translateX(5px); }
 }
 
+@keyframes fc-fade-in {
+    from { opacity: 0; transform: translateY(-2px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fc-pill-settle {
+    from { opacity: 0.88; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.fc-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+}
+
+.fc-collapse[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.fc-collapse-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
 @media (prefers-reduced-motion: no-preference) {
     .card-enter {
-        animation: card-enter 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+        animation: card-enter var(--fc-dur-enter) var(--fc-spring) both;
     }
 
     .error-shake {
         animation: error-vibration 0.35s ease;
+    }
+
+    .fc-collapse {
+        transition: grid-template-rows var(--fc-dur-enter) var(--fc-spring), opacity var(--fc-dur-base) var(--fc-spring);
+    }
+
+    [data-field-error]:not(:empty) {
+        animation: fc-fade-in var(--fc-dur-fast) var(--fc-spring) both;
+    }
+
+    .fc-bottom-nav-pill {
+        animation: fc-pill-settle var(--fc-dur-base) var(--fc-spring) both;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card-enter,
+    .error-shake,
+    .fc-bottom-nav-pill,
+    [data-field-error]:not(:empty) {
+        animation: none !important;
+    }
+
+    .fc-collapse {
+        transition: none !important;
     }
 }
 

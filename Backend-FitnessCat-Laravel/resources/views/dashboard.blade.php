@@ -58,7 +58,7 @@
             @permiso('accesos.registrar')
                 @funcion('acceso')
                     <button type="button" @click="$dispatch('abrir-modal', 'checkin-qr')"
-                            class="flex items-center justify-center whitespace-nowrap rounded-pill bg-brand-primary px-5 py-2.5 text-body-bold font-body-bold text-on-brand-primary cursor-pointer hover:opacity-90">
+                            class="fc-btn flex items-center justify-center whitespace-nowrap rounded-pill bg-brand-primary px-5 py-2.5 text-body-bold font-body-bold text-on-brand-primary cursor-pointer transition duration-[160ms] ease-[var(--fc-spring)] hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100">
                         Registrar check-in
                     </button>
                 @endfuncion
@@ -68,6 +68,9 @@
 
     {{-- ================= VISTA ADMIN (Subframe DashboardAdmin.tsx) ================= --}}
     <div x-show="vistaDashboard === 'admin'"
+         x-transition:enter="transition-[opacity,transform] duration-[180ms] ease-[var(--fc-spring)] motion-reduce:transition-none"
+         x-transition:enter-start="opacity-0 translate-y-1"
+         x-transition:enter-end="opacity-100 translate-y-0"
          @if (($resumen['vista_defecto'] ?? 'admin') !== 'admin') style="display: none" @endif
          class="flex w-full flex-col items-start gap-6">
         {{-- Barra de sedes: solo muestra selector si tiene más de 1 sede --}}
@@ -80,7 +83,7 @@
                             <input type="hidden" name="sede_id" value="">
                             <button type="submit"
                                     @class([
-                                        'flex items-center justify-center rounded-pill px-4 py-2 text-caption font-caption cursor-pointer transition',
+                                        'flex items-center justify-center rounded-pill px-4 py-2 text-caption font-caption cursor-pointer transition active:scale-[0.98] motion-reduce:transition-none',
                                         'bg-brand-primary text-on-brand-primary' => $sedeActivaId === null,
                                         'bg-surface-low text-subtext-color hover:bg-surface-container' => $sedeActivaId !== null,
                                     ])>
@@ -95,7 +98,7 @@
                             <input type="hidden" name="sede_id" value="{{ $sede->id }}">
                             <button type="submit"
                                     @class([
-                                        'flex items-center justify-center rounded-pill px-4 py-2 text-caption font-caption cursor-pointer transition',
+                                        'flex items-center justify-center rounded-pill px-4 py-2 text-caption font-caption cursor-pointer transition active:scale-[0.98] motion-reduce:transition-none',
                                         'bg-brand-primary text-on-brand-primary' => (int) $sedeActivaId === (int) $sede->id,
                                         'bg-surface-low text-subtext-color hover:bg-surface-container' => (int) $sedeActivaId !== (int) $sede->id,
                                     ])>
@@ -156,10 +159,10 @@
         {{-- Grid inferior 2 columnas --}}
         <div class="grid w-full grid-cols-1 xl:grid-cols-2 items-stretch gap-6">
             {{-- Columna izquierda: Productos bajo mínimo o Membresías por vencer --}}
-            <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest dark:border dark:border-solid dark:border-surface-high">
+            <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest">
                 @if (auth()->user() && request()->attributes->get('organizacion_actual_id'))
                     @funcion('bajo_inventario')
-                        <div class="flex w-full items-center justify-between gap-2 border-b border-solid border-surface-high/60 px-6 py-4">
+                        <div class="flex w-full items-center justify-between gap-2 px-6 py-4">
                             <h2 class="text-title-medium font-title-medium text-default-font">Productos bajo mínimo</h2>
                             <span class="shrink-0 whitespace-nowrap rounded-pill bg-alert-bg px-2.5 py-1 text-caption font-caption text-alert-text">
                                 {{ is_countable($resumen['productos_bajo_minimo']) ? count($resumen['productos_bajo_minimo']) : 0 }} alertas · Plan Plus
@@ -170,7 +173,7 @@
                                 <x-ui.empty-state icono="box" titulo="Inventario saludable" descripcion="Todos los productos superan su stock mínimo." />
                             </div>
                         @else
-                            <ul class="w-full divide-y divide-surface-high/60">
+                            <ul class="w-full">
                                 @foreach ($resumen['productos_bajo_minimo'] as $ex)
                                     <li class="flex w-full items-center justify-between gap-3 px-6 py-3.5 transition hover:bg-surface-low/60">
                                         <div class="flex min-w-0 flex-col items-start gap-0.5">
@@ -189,7 +192,7 @@
                             </ul>
                         @endif
                     @else
-                        <div class="flex w-full items-center justify-between gap-2 border-b border-solid border-surface-high/60 px-6 py-4">
+                        <div class="flex w-full items-center justify-between gap-2 px-6 py-4">
                             <h2 class="text-title-medium font-title-medium text-default-font">Membresías por vencer (7 días)</h2>
                             <span class="shrink-0 whitespace-nowrap rounded-pill bg-surface-container px-2.5 py-1 text-caption font-caption text-subtext-color">Próximas</span>
                         </div>
@@ -198,7 +201,7 @@
                                 <x-ui.empty-state icono="card" titulo="Sin vencimientos próximos" descripcion="No hay membresías activas por vencer en los próximos 7 días." />
                             </div>
                         @else
-                            <ul class="w-full divide-y divide-surface-high/60">
+                            <ul class="w-full">
                                 @foreach ($resumen['membresias_por_vencer'] as $m)
                                     <li class="flex w-full items-center justify-between gap-3 px-6 py-3.5 transition hover:bg-surface-low/60">
                                         <div class="flex min-w-0 flex-col items-start gap-0.5">
@@ -217,14 +220,14 @@
             </div>
 
             {{-- Columna derecha: Turnos de caja y accesos recientes --}}
-            <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest dark:border dark:border-solid dark:border-surface-high">
-                <div class="flex w-full items-center justify-between gap-2 border-b border-solid border-surface-high/60 px-6 py-4">
+            <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest">
+                <div class="flex w-full items-center justify-between gap-2 px-6 py-4">
                     <h2 class="text-title-medium font-title-medium text-default-font">Turnos de caja y accesos recientes</h2>
                     <span class="shrink-0 whitespace-nowrap text-caption font-caption text-subtext-color">Tiempo real</span>
                 </div>
 
                 @if ($resumen['turno_abierto_actual'] || $resumen['accesos_recientes']->isNotEmpty())
-                    <ul class="w-full divide-y divide-surface-high/60">
+                    <ul class="w-full">
                         @if ($resumen['turno_abierto_actual'])
                             <li class="flex w-full items-center justify-between gap-3 px-6 py-3.5 transition hover:bg-surface-low/60">
                                 <div class="flex min-w-0 flex-col items-start gap-0.5">
@@ -269,6 +272,9 @@
 
     {{-- ================= VISTA RECEPCIÓN (Subframe DashboardRecepcion.tsx) ================= --}}
     <div x-show="vistaDashboard === 'recepcion'"
+         x-transition:enter="transition-[opacity,transform] duration-[180ms] ease-[var(--fc-spring)] motion-reduce:transition-none"
+         x-transition:enter-start="opacity-0 translate-y-1"
+         x-transition:enter-end="opacity-100 translate-y-0"
          @if (($resumen['vista_defecto'] ?? 'admin') !== 'recepcion') style="display: none" @endif
          class="flex w-full flex-col items-start gap-6">
         {{-- Banner oscuro de Turno (idéntico a Subframe DashboardRecepcion) --}}
@@ -323,8 +329,8 @@
 
         <div class="grid w-full grid-cols-1 xl:grid-cols-2 items-stretch gap-6">
             @if ($resumen['ventas_hoy'] !== null)
-                <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest dark:border dark:border-solid dark:border-surface-high">
-                    <div class="flex w-full items-center justify-between gap-2 border-b border-solid border-surface-high/60 px-6 py-4">
+                <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest">
+                    <div class="flex w-full items-center justify-between gap-2 px-6 py-4">
                         <h2 class="text-title-medium font-title-medium text-default-font">Ventas recientes del turno</h2>
                     </div>
                     @if ($resumen['ventas_recientes']->isEmpty())
@@ -332,7 +338,7 @@
                             <x-ui.empty-state icono="receipt" titulo="Sin ventas hoy" descripcion="Las ventas registradas en el turno aparecerán aquí." />
                         </div>
                     @else
-                        <ul class="w-full divide-y divide-surface-high/60">
+                        <ul class="w-full">
                             @foreach ($resumen['ventas_recientes'] as $v)
                                 <li class="flex w-full items-center justify-between gap-3 px-6 py-3.5 transition hover:bg-surface-low/60">
                                     <div class="flex min-w-0 flex-col items-start gap-0.5">
@@ -349,8 +355,8 @@
                 </div>
             @endif
 
-            <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest dark:border dark:border-solid dark:border-surface-high">
-                <div class="flex w-full items-center justify-between gap-2 border-b border-solid border-surface-high/60 px-6 py-4">
+            <div class="flex flex-col items-start overflow-hidden rounded-card bg-surface-lowest">
+                <div class="flex w-full items-center justify-between gap-2 px-6 py-4">
                     <h2 class="text-title-medium font-title-medium text-default-font">Últimos accesos QR</h2>
                 </div>
                 @if ($resumen['accesos_recientes']->isEmpty())
@@ -358,7 +364,7 @@
                         <x-ui.empty-state icono="qr" titulo="Sin accesos todavía" descripcion="Usa Registrar check-in para validar al primer socio." />
                     </div>
                 @else
-                    <ul class="w-full divide-y divide-surface-high/60">
+                    <ul class="w-full">
                         @foreach ($resumen['accesos_recientes'] as $a)
                             <li class="flex w-full items-center justify-between gap-3 px-6 py-3.5 transition hover:bg-surface-low/60">
                                 <div class="flex min-w-0 flex-col items-start gap-0.5">

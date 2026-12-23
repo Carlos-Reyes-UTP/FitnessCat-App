@@ -30,7 +30,7 @@
     @if ($puedeComprar)
         @if ($almacenes->isNotEmpty() && $productos->isNotEmpty())
             <form method="post" action="{{ route('compras.store') }}"
-                  class="w-full min-w-0 space-y-4 rounded-card bg-surface-lowest p-5 dark:border dark:border-solid dark:border-surface-high"
+                  class="w-full min-w-0 space-y-4 rounded-card bg-surface-lowest p-5"
                   x-data="{
                       almacen: @js((string) old('almacen_id', $almacenes->first()->id)),
                       previos: @js($pendientes),
@@ -70,7 +70,7 @@
 
                 <div class="space-y-3">
                     <template x-for="(fila, i) in filas" :key="i">
-                        <div class="grid grid-cols-1 items-end gap-3 rounded-2xl border border-solid border-surface-high bg-surface-low p-3.5 sm:grid-cols-12">
+                        <div class="grid grid-cols-1 items-end gap-3 rounded-2xl bg-surface-low p-3.5 sm:grid-cols-12">
                             <div class="min-w-0 sm:col-span-5">
                                 <label class="mb-1 block text-caption font-caption text-subtext-color">Producto</label>
                                 <select class="fc-select rounded-control w-full min-w-0 max-w-full px-3 py-2 text-body font-body text-default-font outline-none"
@@ -86,13 +86,13 @@
 
                             <div class="min-w-0 sm:col-span-2">
                                 <label class="mb-1 block text-caption font-caption text-subtext-color">Unidades</label>
-                                <input class="block w-full min-w-0 rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary"
+                                <input class="block w-full min-w-0 rounded-control bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary"
                                        type="number" min="1" required x-model="fila.cantidad" :name="'items[' + i + '][cantidad]'">
                             </div>
 
                             <div class="min-w-0 sm:col-span-3">
                                 <label class="mb-1 block text-caption font-caption text-subtext-color">Costo unitario (S/)</label>
-                                <input class="block w-full min-w-0 rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary"
+                                <input class="block w-full min-w-0 rounded-control bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary"
                                        type="number" min="0.01" step="0.01" required x-model="fila.costo" :name="'items[' + i + '][costo]'">
                             </div>
 
@@ -108,7 +108,7 @@
                             <template x-if="previos.includes(almacen + '-' + fila.producto_id)">
                                 <div class="min-w-0 sm:col-span-12">
                                     <label class="mb-1 block text-caption font-caption text-alert-text">Costo unitario del stock previo (S/)</label>
-                                    <input class="block w-full max-w-xs rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary"
+                                    <input class="block w-full max-w-xs rounded-control bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary"
                                            type="number" min="0" step="0.01" required x-model="fila.inicial" :name="'items[' + i + '][inicial]'">
                                 </div>
                             </template>
@@ -132,7 +132,7 @@
                 </div>
             </form>
         @else
-            <div class="w-full rounded-card bg-surface-lowest p-5 text-body text-subtext-color dark:border dark:border-solid dark:border-surface-high">
+            <div class="w-full rounded-card bg-surface-lowest p-5 text-body text-subtext-color">
                 Crea un almacén y al menos un producto para registrar compras.
             </div>
         @endif
@@ -173,8 +173,8 @@
                     @click="if ($event.target === $refs.drawerProveedores) cerrar()"
                     @cancel.prevent="cerrar()"
                     @close="drawerAbierto = false"
-                    class="fc-drawer w-full max-w-lg flex-col overflow-hidden border-l border-solid border-surface-high bg-surface-lowest p-0 text-default-font shadow-[-16px_0_48px_-24px_rgba(0,0,0,0.35)]">
-                <div class="flex shrink-0 items-center justify-between gap-3 border-b border-solid border-surface-high px-6 py-4">
+                    class="fc-drawer w-full max-w-lg flex-col overflow-hidden bg-surface-lowest p-0 text-default-font shadow-[-16px_0_48px_-24px_rgba(0,0,0,0.35)]">
+                <div class="flex shrink-0 items-center justify-between gap-3 px-6 py-4">
                     <div>
                         <h2 id="drawer-proveedores-titulo" class="text-title-large font-title-large text-default-font">
                             Proveedores de la sede ({{ $proveedores->count() }})
@@ -197,7 +197,7 @@
         </div>
     @endif
 
-    <details class="w-full min-w-0 rounded-card bg-surface-lowest p-5 dark:border dark:border-solid dark:border-surface-high">
+    <details class="w-full min-w-0 rounded-card bg-surface-lowest p-5">
         <summary class="cursor-pointer text-body-bold font-body-bold text-default-font">Stock actual y costo promedio por unidad</summary>
         <div class="mt-3 space-y-2 text-caption font-caption text-subtext-color">
             @forelse ($costos as $c)
@@ -234,10 +234,10 @@
         </section>
     @endif
 
-    <section class="w-full min-w-0 space-y-3 rounded-card bg-surface-lowest p-5 dark:border dark:border-solid dark:border-surface-high">
+    <section class="w-full min-w-0 space-y-3 rounded-card bg-surface-lowest p-5">
         <h2 class="text-title-medium font-title-medium text-default-font">Compras del mes</h2>
         @forelse ($historial as $c)
-            <details class="border-b border-solid border-surface-high py-2.5 last:border-b-0">
+            <details class="py-2.5">
                 <summary class="cursor-pointer break-words text-caption font-body-bold text-default-font">
                     #{{ $c->id }} · {{ \Illuminate\Support\Carbon::parse($c->registrado_en, 'UTC')->timezone('America/Lima')->format('d/m H:i') }} · {{ $lugares[$c->almacen_id] ?? 'Almacén' }} · {{ $proveedores->firstWhere('id', $c->proveedor_id)?->nombre ?? 'Sin proveedor' }} @if ($c->referencia) · {{ $c->referencia }} @endif · {{ $dinero($c->total_centimos) }}
                 </summary>

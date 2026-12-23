@@ -29,22 +29,24 @@
                 @endpermiso
             @endif
             <button type="button" @click="$dispatch('abrir-paleta')"
-                    class="inline-flex size-10 items-center justify-center rounded-pill border border-solid border-surface-high bg-surface-lowest text-subtext-color transition hover:bg-surface-container hover:text-default-font"
+                    class="inline-flex size-10 items-center justify-center rounded-pill bg-surface-lowest text-subtext-color transition hover:bg-surface-container hover:text-default-font active:scale-[0.98] motion-reduce:transition-none"
                     aria-label="Buscar en FitnessCat">
                 <x-ui.icon name="search" class="text-[18px]" />
             </button>
-            <button type="button" @click="$dispatch('abrir-menu-movil')"
-                    :aria-expanded="menuAbierto ? 'true' : 'false'"
-                    aria-controls="sidebar-drawer"
-                    class="inline-flex size-10 items-center justify-center rounded-pill text-subtext-color transition hover:bg-surface-container hover:text-default-font"
-                    aria-label="Alternar menú">
-                <x-ui.icon name="menu" />
-            </button>
+            @if (! ($mostrarNavInferior ?? false))
+                <button type="button" @click="$dispatch('abrir-menu-movil')"
+                        :aria-expanded="menuAbierto ? 'true' : 'false'"
+                        aria-controls="sidebar-drawer"
+                        class="inline-flex size-10 items-center justify-center rounded-pill text-subtext-color transition hover:bg-surface-container hover:text-default-font"
+                        aria-label="Alternar menú">
+                    <x-ui.icon name="menu" />
+                </button>
+            @endif
         </div>
     </div>
 
     <button type="button" @click="$dispatch('abrir-paleta')"
-            class="flex w-full items-center gap-2.5 rounded-pill border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container mobile:hidden"
+            class="flex w-full items-center gap-2.5 rounded-pill bg-surface-lowest px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container active:scale-[0.98] motion-reduce:transition-none mobile:hidden"
             aria-label="Buscar en FitnessCat (Ctrl + K)">
         <x-ui.icon name="search" class="text-[16px]" />
         <span class="flex-1 truncate">Buscar…</span>

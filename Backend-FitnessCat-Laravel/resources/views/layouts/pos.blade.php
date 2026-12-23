@@ -17,7 +17,7 @@
 <body class="flex min-h-dvh flex-col bg-background font-body text-default-font antialiased lg:h-dvh lg:overflow-hidden">
     @include('partials.carga', ['variante' => 'pos'])
     @include('partials.saltar-contenido')
-    <header class="flex h-14 shrink-0 items-center justify-between border-b border-solid border-surface-high bg-surface-lowest px-4">
+    <header class="flex h-14 shrink-0 items-center justify-between bg-surface-lowest px-4">
         <div class="flex items-center gap-3">
             <nav aria-label="Navegación del punto de venta">
                 <a href="{{ route('dashboard') }}" class="inline-flex h-9 items-center gap-1.5 rounded-pill bg-surface-low px-3.5 text-caption font-caption text-default-font hover:bg-surface-container">

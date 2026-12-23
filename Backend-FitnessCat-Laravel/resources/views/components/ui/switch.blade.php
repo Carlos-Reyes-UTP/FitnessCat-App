@@ -3,7 +3,7 @@
     $id = $attributes->get('id', $name);
     $estaMarcado = (bool) old($name, $checked);
 @endphp
-<label for="{{ $id }}" class="flex cursor-pointer items-center justify-between gap-3 rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-3 transition hover:border-outline-variant">
+<label for="{{ $id }}" class="flex cursor-pointer items-center justify-between gap-3 rounded-control bg-surface-lowest px-3.5 py-3 transition-colors hover:bg-surface-container">
     <div>
         <span class="block text-body-bold font-body-bold text-default-font">{{ $label }}</span>
         @if ($hint)

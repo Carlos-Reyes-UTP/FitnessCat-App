@@ -15,12 +15,11 @@ const ICONOS = {
     info: 'info',
 };
 
-const ETIQUETAS = {
-    exito: 'Éxito',
-    error: 'Error',
-    aviso: 'Aviso',
-    info: 'Información',
-};
+export function textoToast(message) {
+    return String(message).trim()
+        .replace(/^(?:éxito|error|aviso|información)\s*:\s*/iu, '')
+        .replace(/^Pago registrado correctamente\.?$/i, 'Pago registrado');
+}
 
 export function resolverDuracionToast(type, duration) {
     if (duration === 0 || duration === Infinity) return 0;
@@ -145,8 +144,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             icon.textContent = ICONOS[type] || ICONOS.info;
 
             const text = document.createElement('p');
-            const label = ETIQUETAS[type] || ETIQUETAS.info;
-            const fullText = `${label}: ${message}`;
+            const fullText = textoToast(message);
             text.textContent = fullText;
 
             const close = document.createElement('button');
@@ -193,13 +191,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             close.addEventListener('click', () => dismissToast(toast, region));
 
             toast.append(icon, text, close);
-            if (duracionMs > 0) {
-                const progress = document.createElement('span');
-                progress.className = 'fc-toast-progress';
-                progress.setAttribute('aria-hidden', 'true');
-                progress.style.setProperty('--fc-toast-duration', `${duracionMs}ms`);
-                toast.appendChild(progress);
-            }
 
             if (!region.children.length) origin = document.activeElement;
             region.appendChild(toast);

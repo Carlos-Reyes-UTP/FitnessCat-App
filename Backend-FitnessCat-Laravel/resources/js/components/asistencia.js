@@ -291,6 +291,10 @@ export default (config = {}) => {
                 this.fin = '17:00';
             }
         },
+        editarHorasManual() {
+            this.modoPuntual = true;
+            this.plantillaId = null;
+        },
         get etiquetaTurnoCorto() {
             if (this.duracion.invalido) return '';
             return `${this.inicio.slice(0, 2)}-${this.fin.slice(0, 2)}`;
@@ -302,6 +306,14 @@ export default (config = {}) => {
         },
         jornadaEnDia(persona, fecha) {
             return (persona && persona.jornadas_semana && persona.jornadas_semana[fecha]) || null;
+        },
+        rangoCompacto(jornada) {
+            if (!jornada) return '';
+            const fmt = (h) => {
+                if (typeof h !== 'string') return '';
+                return h.endsWith(':00') ? String(Number(h.slice(0, 2))) : h.replace(/^0/, '');
+            };
+            return `${fmt(jornada.inicio)}–${fmt(jornada.fin)}h`;
         },
         esDiaPreview(persona, dia) {
             if (!persona || !dia) return false;
@@ -668,6 +680,424 @@ export function filtroJornadas() {
             if (this.estado === 'programadas') return ['programada', 'trabajando'].includes(estado);
             if (this.estado === 'completadas') return ['puntual', 'tardanza', 'justificada', 'completada', 'asistió'].includes(estado);
             return true;
+        },
+    };
+}
+
+export function calendarioHorarios(config = {}) {
+    const equipo = Array.isArray(config.equipo) ? config.equipo : [];
+    const plantillas = Array.isArray(config.plantillas) ? config.plantillas : [];
+    const hoy = config.hoy || '';
+    const semanaInicio = config.semanaInicio || hoy;
+    const semanaFin = config.semanaFin || hoy;
+    const semanaDias = Array.isArray(config.semanaDias) ? config.semanaDias : [];
+    const viernesSemana = config.viernesSemana || hoy;
+
+    return {
+        equipo,
+        plantillas,
+        hoy,
+        semanaInicio,
+        semanaFin,
+        semanaDias,
+        viernesSemana,
+        q: '',
+        filtro: 'todos',
+        filtroRol: '',
+        diaMovil: (semanaDias.find(d => d.es_hoy) || semanaDias.find(d => !d.es_pasado) || semanaDias[0] || {}).fecha || hoy,
+        get diaMovilInfo() {
+            return this.semanaDias.find(d => d.fecha === this.diaMovil) || null;
+        },
+        get agendaDia() {
+            const fecha = this.diaMovil;
+            return [...this.visibles].sort((a, b) => {
+                const ja = this.jornadaEnDia(a, fecha);
+                const jb = this.jornadaEnDia(b, fecha);
+                if (ja && !jb) return -1;
+                if (!ja && jb) return 1;
+                if (ja && jb && ja.inicio !== jb.inicio) return ja.inicio < jb.inicio ? -1 : 1;
+                return String(a.nombre || '').localeCompare(String(b.nombre || ''));
+            });
+        },
+        minutosPersona(persona) {
+            if (!persona || !persona.jornadas_semana) return 0;
+            let total = 0;
+            for (const j of Object.values(persona.jornadas_semana)) {
+                if (!j || j.otra_sede) continue;
+                const dur = calcularDuracionMinutos(j.inicio, j.fin);
+                if (!dur.invalido) total += dur.minutos;
+            }
+            return total;
+        },
+        get minutosSemana() {
+            return this.equipo.reduce((acc, p) => acc + this.minutosPersona(p), 0);
+        },
+        get minutosVisibles() {
+            return this.visibles.reduce((acc, p) => acc + this.minutosPersona(p), 0);
+        },
+        get turnosSemana() {
+            let total = 0;
+            for (const p of this.equipo) {
+                for (const j of Object.values(p.jornadas_semana || {})) {
+                    if (j && !j.otra_sede) total++;
+                }
+            }
+            return total;
+        },
+        get conFijoCount() {
+            return this.equipo.filter(p => p.horario_fijo).length;
+        },
+        get semanaContieneHoy() {
+            return this.semanaDias.some(d => d.es_hoy);
+        },
+        get turnosHoy() {
+            return this.equipo.filter(p => {
+                const j = this.jornadaEnDia(p, this.hoy);
+                return j && !j.otra_sede;
+            }).length;
+        },
+        minutosEnFecha(fecha) {
+            let total = 0;
+            for (const p of this.visibles) {
+                const j = this.jornadaEnDia(p, fecha);
+                if (!j || j.otra_sede) continue;
+                const dur = calcularDuracionMinutos(j.inicio, j.fin);
+                if (!dur.invalido) total += dur.minutos;
+            }
+            return total;
+        },
+        formatearHoras(minutos) {
+            const total = Number(minutos) || 0;
+            if (total === 0) return '0 h';
+            const h = Math.floor(total / 60);
+            const m = total % 60;
+            return m > 0 ? `${h} h ${m} min` : `${h} h`;
+        },
+        etiquetaJornada(jornada) {
+            if (!jornada) return '';
+            if (jornada.otra_sede) return `${jornada.etiqueta} · Otra sede`;
+            if (jornada.es_excepcion) return `${jornada.etiqueta} · Cambio`;
+            return jornada.etiqueta;
+        },
+        turno: {
+            tipoModal: 'nuevo',
+            personalId: null,
+            nombre: '',
+            fecha: '',
+            iso: 1,
+            diaLabel: '',
+            jornadaId: null,
+            inicio: '06:00',
+            fin: '14:00',
+            etiqueta: 'Mañana',
+            plantillaId: null,
+            repetir: false,
+            alcance: 'dia',
+            dias: [1, 2, 3, 4, 5],
+            esFijo: false,
+            esExcepcion: false,
+            tieneFijo: false,
+            otraSede: false,
+            cancelable: true,
+            cancelarUrl: '',
+            diaInicio: '06:00',
+            diaFin: '14:00',
+            fijoInicio: '06:00',
+            fijoFin: '14:00',
+            fijoDias: [1, 2, 3, 4, 5],
+        },
+        get sinHorarioCount() {
+            return this.equipo.filter(p => Number(p.jornadas_mes || 0) === 0 && !p.horario_fijo).length;
+        },
+        get visibles() {
+            const termino = this.q.trim().toLowerCase();
+            return this.equipo.filter(p => {
+                if (this.filtro === 'sin_horario' && (Number(p.jornadas_mes || 0) > 0 || p.horario_fijo)) return false;
+                if (this.filtroRol && p.rol !== this.filtroRol) return false;
+                if (!termino) return true;
+                return String(p.nombre || '').toLowerCase().includes(termino) ||
+                    String(p.rol || '').toLowerCase().includes(termino) ||
+                    String(p.area || '').toLowerCase().includes(termino);
+            });
+        },
+        get esGuardadoFijo() {
+            return this.turno.tipoModal === 'fijo_persona'
+                || (this.turno.tipoModal === 'nuevo' && this.turno.repetir)
+                || (this.turno.tipoModal === 'editar' && this.turno.esFijo && this.turno.alcance === 'fijo');
+        },
+        get tituloTurnoModal() {
+            if (this.turno.tipoModal === 'fijo_persona') {
+                return this.turno.tieneFijo ? 'Editar horario fijo' : 'Configurar horario fijo';
+            }
+            if (this.turno.tipoModal === 'editar') {
+                return 'Editar turno';
+            }
+            return 'Nuevo turno';
+        },
+        get duracionTurno() {
+            return calcularDuracionMinutos(this.turno.inicio, this.turno.fin);
+        },
+        get duracionTurnoTexto() {
+            if (this.duracionTurno.invalido) return 'Elige horas distintas';
+            const h = Math.floor(this.duracionTurno.minutos / 60);
+            const m = this.duracionTurno.minutos % 60;
+            const base = m > 0 ? `${h} h ${m} min` : `${h} h`;
+            return this.duracionTurno.cruzaMedianoche ? `${base} · nocturno` : base;
+        },
+        diaEsPasadoEnSemana(iso) {
+            const encontrado = this.semanaDias.find(d => Number(d.iso) === Number(iso));
+            return Boolean(encontrado && encontrado.es_pasado);
+        },
+        diaDeshabilitado(iso) {
+            return !this.esGuardadoFijo && this.turno.tipoModal === 'nuevo' && this.diaEsPasadoEnSemana(iso);
+        },
+        get diasEfectivos() {
+            if (this.esGuardadoFijo) {
+                return normalizarDias(this.turno.dias);
+            }
+            if (this.turno.tipoModal === 'nuevo') {
+                return normalizarDias(this.turno.dias).filter(d => !this.diaEsPasadoEnSemana(d));
+            }
+            return [Number(this.turno.iso)];
+        },
+        get desdeEnvio() {
+            if (!this.esGuardadoFijo && this.turno.tipoModal === 'nuevo' && this.diasEfectivos.length > 1) {
+                return this.semanaInicio < this.hoy ? this.hoy : this.semanaInicio;
+            }
+            return this.turno.fecha;
+        },
+        get hastaEnvio() {
+            if (!this.esGuardadoFijo && this.turno.tipoModal === 'nuevo' && this.diasEfectivos.length > 1) {
+                return this.semanaFin;
+            }
+            return this.turno.fecha;
+        },
+        get resumenProgramacion() {
+            if (this.esGuardadoFijo) {
+                return `Horario fijo permanente · Todos los ${resumirDiasSemana(this.turno.dias)}`;
+            }
+            if (this.diasEfectivos.length <= 1) {
+                return `Solo el ${this.turno.diaLabel} (no se repite)`;
+            }
+            return `Solo esta semana · ${this.diasEfectivos.length} turnos (${resumirDiasSemana(this.diasEfectivos)})`;
+        },
+        get textoBotonGuardarTurno() {
+            if (this.esGuardadoFijo) return 'Guardar horario fijo';
+            if (this.turno.tipoModal === 'editar') return 'Guardar cambios';
+            if (this.diasEfectivos.length > 1) return `Guardar ${this.diasEfectivos.length} turnos`;
+            return 'Guardar turno';
+        },
+        get puedeGuardarTurno() {
+            return !this.duracionTurno.invalido && this.diasEfectivos.length > 0;
+        },
+        horasSemana(persona) {
+            const totalMin = this.minutosPersona(persona);
+            if (totalMin === 0) return '0 h';
+            const h = Math.floor(totalMin / 60);
+            const m = totalMin % 60;
+            return m > 0 ? `${h}h ${m}m` : `${h} h`;
+        },
+        turnosEnFecha(fecha) {
+            let count = 0;
+            for (const p of this.visibles) {
+                if (this.jornadaEnDia(p, fecha)) count++;
+            }
+            return count;
+        },
+        iniciales(nombre) {
+            const partes = String(nombre || '').trim().split(/\s+/).filter(Boolean);
+            if (!partes.length) return '?';
+            if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+            return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+        },
+        jornadaEnDia(persona, fecha) {
+            return (persona && persona.jornadas_semana && persona.jornadas_semana[fecha]) || null;
+        },
+        rangoCompacto(jornada) {
+            if (!jornada) return '';
+            const fmt = (h) => {
+                if (typeof h !== 'string') return '';
+                return h.endsWith(':00') ? String(Number(h.slice(0, 2))) : h.replace(/^0/, '');
+            };
+            return `${fmt(jornada.inicio)}–${fmt(jornada.fin)}h`;
+        },
+        rangoSuave(jornada) {
+            if (!jornada) return '';
+            const limpiar = (h) => typeof h === 'string' ? h.replace(/^0(\d:)/, '$1') : '';
+            return `${limpiar(jornada.inicio)} – ${limpiar(jornada.fin)}`;
+        },
+        claseTurno(jornada) {
+            if (!jornada) return 'bg-surface-container/75 text-default-font';
+            if (jornada.otra_sede) {
+                return 'bg-surface-container/55 text-subtext-color opacity-75';
+            }
+            if (jornada.tipo === 'manana') {
+                return 'bg-secondary-container/85 text-on-secondary-container dark:bg-secondary-container';
+            }
+            if (jornada.tipo === 'tarde') {
+                return 'bg-alert-bg text-alert-text';
+            }
+            if (jornada.tipo === 'full') {
+                return 'bg-success-bg text-success-text';
+            }
+            return 'bg-surface-container/75 text-default-font dark:bg-surface-container';
+        },
+        abrirNuevoTurno(persona, dia) {
+            if (!persona || !dia) return;
+            const iso = Number(dia.iso);
+            this.turno = {
+                tipoModal: 'nuevo',
+                personalId: persona.id,
+                nombre: persona.nombre,
+                fecha: dia.fecha,
+                iso,
+                diaLabel: `${dia.etiqueta} ${dia.dia}`,
+                jornadaId: null,
+                inicio: '06:00',
+                fin: '14:00',
+                etiqueta: 'Mañana',
+                plantillaId: null,
+                repetir: false,
+                alcance: 'dia',
+                dias: [iso],
+                esFijo: false,
+                esExcepcion: false,
+                tieneFijo: Boolean(persona.horario_fijo),
+                otraSede: false,
+                cancelable: true,
+                cancelarUrl: '',
+                diaInicio: '06:00',
+                diaFin: '14:00',
+                fijoInicio: '06:00',
+                fijoFin: '14:00',
+                fijoDias: [iso],
+            };
+            this.$dispatch('abrir-modal', 'turno-modal');
+        },
+        abrirFijoPersona(persona) {
+            if (!persona) return;
+            const fijo = persona.horario_fijo || null;
+            const inicio = fijo ? fijo.inicio : '06:00';
+            const fin = fijo ? fijo.fin : '14:00';
+            const dias = fijo && Array.isArray(fijo.dias) && fijo.dias.length ? [...fijo.dias] : [1, 2, 3, 4, 5];
+            this.turno = {
+                tipoModal: 'fijo_persona',
+                personalId: persona.id,
+                nombre: persona.nombre,
+                fecha: this.hoy,
+                iso: 1,
+                diaLabel: 'Horario fijo semanal',
+                jornadaId: null,
+                inicio,
+                fin,
+                etiqueta: fijo ? fijo.etiqueta : 'Mañana',
+                plantillaId: null,
+                repetir: true,
+                alcance: 'fijo',
+                dias,
+                esFijo: Boolean(fijo),
+                esExcepcion: false,
+                tieneFijo: Boolean(fijo),
+                otraSede: false,
+                cancelable: true,
+                cancelarUrl: '',
+                diaInicio: inicio,
+                diaFin: fin,
+                fijoInicio: inicio,
+                fijoFin: fin,
+                fijoDias: [...dias],
+            };
+            this.$dispatch('abrir-modal', 'turno-modal');
+        },
+        abrirEditarTurno(persona, dia, jornada) {
+            if (!persona || !dia || !jornada) return;
+            const fijo = persona.horario_fijo || null;
+            const diaInicio = jornada.inicio;
+            const diaFin = jornada.fin;
+            const fijoInicio = fijo ? fijo.inicio : jornada.inicio;
+            const fijoFin = fijo ? fijo.fin : jornada.fin;
+            const fijoDias = fijo && Array.isArray(fijo.dias) && fijo.dias.length ? [...fijo.dias] : [1, 2, 3, 4, 5];
+            this.turno = {
+                tipoModal: 'editar',
+                personalId: persona.id,
+                nombre: persona.nombre,
+                fecha: dia.fecha,
+                iso: Number(dia.iso),
+                diaLabel: `${dia.etiqueta} ${dia.dia}`,
+                jornadaId: jornada.id,
+                inicio: diaInicio,
+                fin: diaFin,
+                etiqueta: jornada.etiqueta || 'Turno',
+                plantillaId: null,
+                repetir: false,
+                alcance: 'dia',
+                dias: [...fijoDias],
+                esFijo: Boolean(jornada.es_fijo),
+                esExcepcion: Boolean(jornada.es_excepcion),
+                tieneFijo: Boolean(fijo),
+                otraSede: Boolean(jornada.otra_sede),
+                cancelable: Boolean(jornada.cancelable),
+                cancelarUrl: jornada.cancelar_url || '',
+                diaInicio,
+                diaFin,
+                fijoInicio,
+                fijoFin,
+                fijoDias: [...fijoDias],
+            };
+            this.$dispatch('abrir-modal', 'turno-modal');
+        },
+        cambiarAlcance(nuevo) {
+            if (this.turno.alcance === nuevo) return;
+            if (this.turno.alcance === 'dia') {
+                this.turno.diaInicio = this.turno.inicio;
+                this.turno.diaFin = this.turno.fin;
+            } else {
+                this.turno.fijoInicio = this.turno.inicio;
+                this.turno.fijoFin = this.turno.fin;
+                this.turno.fijoDias = [...this.turno.dias];
+            }
+            this.turno.alcance = nuevo;
+            this.turno.plantillaId = null;
+            if (nuevo === 'dia') {
+                this.turno.inicio = this.turno.diaInicio;
+                this.turno.fin = this.turno.diaFin;
+            } else {
+                this.turno.inicio = this.turno.fijoInicio;
+                this.turno.fin = this.turno.fijoFin;
+                this.turno.dias = [...this.turno.fijoDias];
+            }
+        },
+        elegirPresetTurno(inicio, fin, plantillaId = null) {
+            this.turno.inicio = inicio;
+            this.turno.fin = fin;
+            this.turno.plantillaId = plantillaId;
+        },
+        presetTurnoActivo(inicio, fin) {
+            return this.turno.inicio === inicio && this.turno.fin === fin;
+        },
+        toggleDiaTurno(num) {
+            const d = Number(num);
+            if (this.diaDeshabilitado(d)) return;
+            if (this.turno.dias.includes(d)) {
+                if (this.turno.dias.length === 1) return;
+                this.turno.dias = this.turno.dias.filter(x => x !== d);
+            } else {
+                this.turno.dias = [...this.turno.dias, d].sort((a, b) => a - b);
+            }
+        },
+        aplicarDiasTurno(lista) {
+            if (!this.esGuardadoFijo && this.turno.tipoModal === 'nuevo') {
+                const filtrados = normalizarDias(lista).filter(d => !this.diaEsPasadoEnSemana(d));
+                this.turno.dias = filtrados.length ? filtrados : [Number(this.turno.iso)];
+                return;
+            }
+            this.turno.dias = [...lista].sort((a, b) => a - b);
+        },
+        diasTurnoCoinciden(lista) {
+            const comparacion = (!this.esGuardadoFijo && this.turno.tipoModal === 'nuevo')
+                ? this.diasEfectivos
+                : this.turno.dias;
+            return comparacion.length === lista.length && lista.every(d => comparacion.includes(d));
         },
     };
 }

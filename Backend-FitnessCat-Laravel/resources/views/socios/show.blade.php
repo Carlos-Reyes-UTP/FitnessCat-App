@@ -112,7 +112,7 @@
         {{-- Pestaña 1: Superficie única de detalle + Credencial QR equilibrada --}}
         <div x-show="tab === 'resumen'" role="tabpanel" :id="$id('panel', 'resumen')" :aria-labelledby="$id('tab', 'resumen')" class="grid items-stretch gap-5 lg:grid-cols-12">
             {{-- Columna izquierda: 3 bandas separadas por divisores sutiles (sin tarjetas anidadas) --}}
-            <section class="flex flex-col justify-between divide-y divide-surface-high/60 rounded-card bg-surface-lowest dark:border dark:border-solid dark:border-surface-high lg:col-span-8">
+            <section class="flex flex-col justify-between rounded-card bg-surface-lowest lg:col-span-8">
                 {{-- Banda 1: Membresía vigente --}}
                 <div class="p-6">
                     <div class="flex flex-wrap items-start justify-between gap-4">
@@ -160,7 +160,7 @@
                 </div>
 
                 {{-- Banda 2: Métricas inline --}}
-                <div class="grid grid-cols-3 divide-x divide-surface-high/60 mobile:grid-cols-1 mobile:divide-x-0 mobile:divide-y">
+                <div class="grid grid-cols-3 gap-3 mobile:grid-cols-1">
                     <div class="px-6 py-4">
                         <p class="text-caption font-caption text-subtext-color">Asistencias</p>
                         <p class="mt-0.5 text-title-medium font-title-medium text-default-font tabular-nums">{{ $asistenciasPermitidas }}</p>
@@ -195,7 +195,7 @@
             </section>
 
             {{-- Columna derecha: Credencial QR sin doble caja intermedia --}}
-            <aside class="flex flex-col justify-between gap-5 rounded-card bg-surface-lowest p-6 dark:border dark:border-solid dark:border-surface-high lg:col-span-4"
+            <aside class="flex flex-col justify-between gap-5 rounded-card bg-surface-lowest p-6 lg:col-span-4"
                    x-data="{
                        async enviarWhatsApp() {
                            await window.enviarQrPorWhatsApp({
@@ -219,7 +219,7 @@
                 <div class="flex justify-center py-1">
                     <img src="{{ route('socios.qr', $socio->id) }}"
                          alt="Carnet QR {{ $socio->numero_socio }}"
-                         class="size-44 rounded-2xl border border-solid border-surface-high bg-white p-2.5">
+                         class="size-44 rounded-2xl bg-white p-2.5">
                 </div>
 
                 <div class="flex flex-col gap-2">
@@ -248,7 +248,7 @@
                     <x-ui.empty-state icono="card" titulo="Sin historial de membresías" descripcion="Aún no se le ha asignado ninguna membresía." />
                 </div>
             @else
-                <ul class="w-full overflow-hidden rounded-card bg-surface-lowest divide-y divide-surface-high/60 dark:border dark:border-solid dark:border-surface-high">
+                <ul class="w-full overflow-hidden rounded-card bg-surface-lowest">
                     @foreach ($socio->membresias as $m)
                         @php
                             $inicioStr = $m->fecha_inicio->toDateString();
@@ -301,7 +301,7 @@
                     <x-ui.empty-state icono="qr" titulo="Sin accesos registrados" descripcion="Los ingresos de este socio aparecerán aquí." />
                 </div>
             @else
-                <ul class="w-full overflow-hidden rounded-card bg-surface-lowest divide-y divide-surface-high/60 dark:border dark:border-solid dark:border-surface-high">
+                <ul class="w-full overflow-hidden rounded-card bg-surface-lowest">
                     @foreach ($socio->registrosAcceso as $a)
                         <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                             <div class="min-w-0">
@@ -332,7 +332,7 @@
             @if (! $socio->correo)
                 <p class="text-caption text-alert-text">Falta registrar el correo del socio.</p>
             @endif
-            <ul class="overflow-hidden rounded-card bg-surface-lowest divide-y divide-surface-high/60 dark:border dark:border-solid dark:border-surface-high">
+            <ul class="overflow-hidden rounded-card bg-surface-lowest">
                 @forelse ($avisos as $aviso)
                     <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                         <div>

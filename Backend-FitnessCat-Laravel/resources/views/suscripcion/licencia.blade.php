@@ -101,7 +101,7 @@
                     </div>
                 </dl>
 
-                <div class="mt-5 border-t border-solid border-surface-high pt-4">
+                <div class="mt-5 pt-4">
                     @if ($claveMostrar)
                         <div x-data="{ copiada: false }" class="space-y-3">
                             <label for="clave-firmada-local" class="block text-body-bold font-body-bold text-default-font">

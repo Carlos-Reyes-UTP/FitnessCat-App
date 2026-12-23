@@ -1,13 +1,9 @@
-<nav aria-label="Secciones de socios" class="flex w-full flex-wrap items-center gap-2">
+<nav aria-label="Secciones de socios" class="fc-subnav inline-flex max-w-full flex-wrap items-center gap-1 rounded-pill bg-surface-low p-1">
     @permiso('socios.registrar', 'socios.asignados')
         @funcion('socios')
             <a href="{{ route('socios.index') }}"
                @if (request()->routeIs('socios.*')) aria-current="page" @endif
-               @class([
-                   'rounded-pill px-4 py-2 text-caption font-caption transition',
-                   'bg-brand-primary text-on-brand-primary' => request()->routeIs('socios.*'),
-                   'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('socios.*'),
-               ])>
+               class="rounded-pill px-3 py-2 text-caption text-subtext-color hover:text-default-font active:scale-[0.98]">
                 Socios
             </a>
         @endfuncion
@@ -17,11 +13,7 @@
         @funcion('membresias')
             <a href="{{ route('membresias.index') }}"
                @if (request()->routeIs('membresias.*')) aria-current="page" @endif
-               @class([
-                   'rounded-pill px-4 py-2 text-caption font-caption transition',
-                   'bg-brand-primary text-on-brand-primary' => request()->routeIs('membresias.*'),
-                   'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('membresias.*'),
-               ])>
+               class="rounded-pill px-3 py-2 text-caption text-subtext-color hover:text-default-font active:scale-[0.98]">
                 Membresías
             </a>
         @endfuncion
@@ -31,11 +23,7 @@
         @funcion('membresias')
             <a href="{{ route('planes.index') }}"
                @if (request()->routeIs('planes.*')) aria-current="page" @endif
-               @class([
-                   'rounded-pill px-4 py-2 text-caption font-caption transition',
-                   'bg-brand-primary text-on-brand-primary' => request()->routeIs('planes.*'),
-                   'bg-surface-lowest text-subtext-color hover:bg-surface-container' => ! request()->routeIs('planes.*'),
-               ])>
+               class="rounded-pill px-3 py-2 text-caption text-subtext-color hover:text-default-font active:scale-[0.98]">
                 Planes y reglas
             </a>
         @endfuncion

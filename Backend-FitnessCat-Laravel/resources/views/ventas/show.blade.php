@@ -60,7 +60,7 @@
                 @endforeach
             </div>
 
-            <div class="mt-4 flex items-center justify-between border-t border-solid border-surface-high pt-4">
+            <div class="mt-4 flex items-center justify-between pt-4">
                 <span class="text-title-medium font-title-medium text-default-font">Total</span>
                 <x-ui.money :centimos="(int) $venta->total_centimos" class="text-headline-small font-headline-small text-default-font" />
             </div>

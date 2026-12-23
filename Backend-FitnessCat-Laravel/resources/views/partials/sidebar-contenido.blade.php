@@ -28,7 +28,7 @@
     @endforeach
 </nav>
 
-<div class="mt-auto flex w-full flex-col items-start gap-0.5 border-t border-solid border-surface-high pt-2">
+<div class="mt-auto flex w-full flex-col items-start gap-0.5 pt-2">
     @if (is_array($estadoLicencia) && ! empty($estadoLicencia['aviso_vencimiento_proximo']) && empty($estadoLicencia['modo_solo_lectura']) && ($estadoLicencia['estado'] ?? '') !== 'gracia')
         @permiso('suscripcion.gestionar')
             @if (Route::has($local ? 'licencia.index' : 'suscripcion.index'))
@@ -45,7 +45,7 @@
     @if (request()->routeIs('dashboard'))
         <button type="button"
                 @click="vistaDashboard = (vistaDashboard === 'admin' ? 'recepcion' : 'admin'); $dispatch('cambiar-vista-dashboard', vistaDashboard); @if ($enDrawer) $dispatch('cerrar-menu-movil'); @endif"
-                class="flex w-full items-center gap-2.5 rounded-pill px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container">
+                class="flex w-full cursor-pointer items-center gap-2.5 rounded-pill px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container active:scale-[0.98] motion-reduce:transition-none">
             <x-ui.icon name="user" class="text-[16px]" />
             <span x-text="vistaDashboard === 'admin' ? 'Vista Recepcionista' : 'Vista Administrador'">{{ ($vistaInicial ?? 'admin') === 'admin' ? 'Vista Recepcionista' : 'Vista Administrador' }}</span>
         </button>
@@ -53,7 +53,7 @@
 
     <button type="button" x-data @click="$store.tema.alternar()"
             :aria-pressed="$store.tema.esOscuroActual() ? 'true' : 'false'"
-            class="flex w-full items-center gap-2.5 rounded-pill px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container">
+            class="flex w-full cursor-pointer items-center gap-2.5 rounded-pill px-3 py-2 text-left text-body font-body text-subtext-color transition hover:bg-surface-container active:scale-[0.98] motion-reduce:transition-none">
         <span class="material-symbols-rounded text-[16px]" aria-hidden="true" x-text="$store.tema.esOscuroActual() ? 'light_mode' : 'dark_mode'">dark_mode</span>
         <span x-text="$store.tema.esOscuroActual() ? 'Tema claro' : 'Tema oscuro'">Cambiar tema</span>
     </button>

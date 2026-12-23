@@ -1,4 +1,4 @@
-<details class="rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-3">
+<details class="rounded-2xl bg-surface-low px-4 py-3">
     <summary class="cursor-pointer text-body-bold font-body-bold text-default-font">
         {{ $proveedor?->nombre ?? '+ Añadir proveedor' }}
         @if ($proveedor && ! $proveedor->activo)
@@ -14,7 +14,7 @@
         @foreach (['nombre' => 'Nombre', 'ruc' => 'RUC', 'telefono' => 'Teléfono', 'direccion' => 'Dirección'] as $campo => $etiqueta)
             <label class="block text-caption font-caption text-subtext-color">
                 {{ $etiqueta }}
-                <input class="mt-1 block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body text-default-font outline-none focus:border-brand-primary"
+                <input class="mt-1 block w-full rounded-control bg-surface-lowest px-3 py-2 text-body font-body text-default-font outline-none focus:border-brand-primary"
                        name="{{ $campo }}"
                        value="{{ $proveedor?->$campo }}"
                        @required($campo === 'nombre')>

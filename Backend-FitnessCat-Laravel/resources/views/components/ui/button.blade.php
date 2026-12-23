@@ -1,6 +1,6 @@
 @props(['variant' => 'primary', 'type' => 'button', 'href' => null])
 @php
-    $base = 'fc-btn inline-flex items-center justify-center gap-2 rounded-pill px-5 py-2.5 text-body-bold font-body-bold transition duration-150 ease-out cursor-pointer active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
+    $base = 'fc-btn inline-flex items-center justify-center gap-2 rounded-pill px-5 py-2.5 text-body-bold font-body-bold transition-[background-color,color,border-color,opacity,transform] duration-[160ms] ease-[var(--fc-spring)] cursor-pointer active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
     $variantes = [
         'primary' => 'bg-brand-primary text-on-brand-primary hover:opacity-90 hover:shadow-sm disabled:border disabled:border-solid disabled:border-outline-variant disabled:bg-surface-high disabled:text-subtext-color disabled:opacity-100',
         'tonal' => 'bg-secondary-container text-on-secondary-container hover:brightness-95 dark:hover:brightness-110',

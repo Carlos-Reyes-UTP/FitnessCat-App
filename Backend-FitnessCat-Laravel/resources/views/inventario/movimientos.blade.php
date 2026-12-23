@@ -63,7 +63,7 @@
                 <select name="tipo"
                         onchange="this.form.submit()"
                         aria-label="Filtrar por tipo de movimiento"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
                     <option value="">Todos los tipos</option>
                     @foreach ($tiposDisponibles as $valorTipo => $etiquetaTipo)
                         <option value="{{ $valorTipo }}" @selected($filtros['tipo'] === $valorTipo)>{{ $etiquetaTipo }}</option>
@@ -75,7 +75,7 @@
                 <select name="almacen_id"
                         onchange="this.form.submit()"
                         aria-label="Filtrar por almacén"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
                     <option value="">Todos los almacenes</option>
                     @foreach ($almacenes as $almacen)
                         <option value="{{ $almacen->id }}" @selected((int) $filtros['almacen_id'] === (int) $almacen->id)>
@@ -88,13 +88,13 @@
                        name="desde"
                        value="{{ $filtros['desde'] }}"
                        aria-label="Desde fecha"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                       class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
 
                 <input type="date"
                        name="hasta"
                        value="{{ $filtros['hasta'] }}"
                        aria-label="Hasta fecha"
-                       class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                       class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
 
                 <button type="submit"
                         class="rounded-pill bg-surface-container px-4 py-1.5 text-caption font-caption text-default-font cursor-pointer transition hover:bg-surface-high">

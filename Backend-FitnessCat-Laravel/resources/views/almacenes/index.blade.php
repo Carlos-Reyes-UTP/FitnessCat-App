@@ -74,12 +74,12 @@
                            value="{{ $busqueda }}"
                            aria-label="Buscar almacén por nombre"
                            placeholder="Buscar por nombre..."
-                           class="min-w-52 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
+                           class="min-w-52 flex-1 rounded-pill bg-surface-low px-4 py-2 text-caption font-caption text-default-font transition focus:border-brand-primary">
 
                     @if ($sedes->count() > 1)
                         <select name="sede_id"
                                 aria-label="Filtrar por sede"
-                                class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-2 text-caption font-caption text-default-font">
+                                class="rounded-pill bg-surface-low px-3.5 py-2 text-caption font-caption text-default-font">
                             <option value="">Todas las sedes</option>
                             @foreach ($sedes as $s)
                                 <option value="{{ $s->id }}" @selected((int) $sedeFiltro === (int) $s->id)>{{ $s->nombre }}</option>
@@ -102,7 +102,7 @@
             <div tabindex="0" role="region" aria-labelledby="tabla-almacenes-titulo" class="fc-table-responsive">
                 <table class="w-full text-left text-caption">
                     <caption id="tabla-almacenes-titulo" class="sr-only">Listado de almacenes</caption>
-                    <thead class="border-b border-solid border-surface-high bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
+                    <thead class="bg-surface-lowest text-label-medium font-label-medium uppercase text-subtext-color">
                         <tr>
                             <th scope="col" class="px-4 py-3">Almacén</th>
                             <th scope="col" class="px-4 py-3">Sede</th>
@@ -111,7 +111,7 @@
                             <th scope="col" class="px-4 py-3 text-right">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-surface-high/60">
+                    <tbody>
                         @forelse ($almacenes as $al)
                             @php $pvCount = (int) $al->puntos_venta_count; @endphp
                             <tr class="transition hover:bg-surface-low/60">

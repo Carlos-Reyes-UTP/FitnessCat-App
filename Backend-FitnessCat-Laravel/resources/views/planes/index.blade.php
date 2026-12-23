@@ -39,7 +39,7 @@
 
     <div class="grid w-full gap-4 md:grid-cols-2 lg:grid-cols-3">
         @forelse ($planes as $plan)
-            <div class="card-enter flex flex-col justify-between gap-4 rounded-card bg-surface-lowest p-6 dark:border dark:border-solid dark:border-surface-high">
+            <div class="card-enter flex flex-col justify-between gap-4 rounded-card bg-surface-lowest p-6">
                 <div>
                     <div class="flex items-start justify-between gap-2">
                         <h2 class="text-title-medium font-title-medium text-default-font">{{ $plan->nombre }}</h2>

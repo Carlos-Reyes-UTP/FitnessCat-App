@@ -34,13 +34,13 @@
         $estadosPills['todos'] = ['label' => 'Todos', 'count' => null];
     @endphp
 
-    <div class="flex w-full flex-col gap-3 rounded-card bg-surface-lowest px-4 py-3.5 dark:border dark:border-solid dark:border-surface-high">
+    <div class="flex w-full flex-col gap-3 rounded-card bg-surface-lowest px-4 py-3.5">
         <div class="flex flex-wrap items-center gap-2">
             @foreach ($estadosPills as $claveEstado => $metaEstado)
                 <a href="{{ route('productos.index', array_merge($filtros, ['estado' => $claveEstado])) }}"
                    @if ($filtros['estado'] === $claveEstado) aria-current="page" @endif
                    @class([
-                       'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-caption font-caption transition',
+                       'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-caption font-caption transition active:scale-[0.98] motion-reduce:transition-none',
                        'bg-brand-primary text-on-brand-primary' => $filtros['estado'] === $claveEstado,
                        'bg-surface-low text-subtext-color hover:bg-surface-container hover:text-default-font' => $filtros['estado'] !== $claveEstado,
                    ])>
@@ -60,10 +60,10 @@
             <input type="hidden" name="estado" value="{{ $filtros['estado'] }}">
             <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar por nombre o SKU..."
                    aria-label="Buscar por nombre o SKU"
-                   class="min-w-0 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                   class="min-w-0 flex-1 rounded-pill bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
 
             <select name="categoria_id" onchange="this.form.submit()" aria-label="Filtrar por categoría"
-                    class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                    class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
                 <option value="">Todas las categorías</option>
                 @foreach ($categorias as $c)
                     <option value="{{ $c->id }}" @selected((int) $filtros['categoria_id'] === (int) $c->id)>{{ $c->nombre }}</option>
@@ -80,7 +80,7 @@
     </div>
 
     @if ($productos->isEmpty())
-        <div class="w-full rounded-card bg-surface-lowest p-6 dark:border dark:border-solid dark:border-surface-high">
+        <div class="w-full rounded-card bg-surface-lowest p-6">
             <x-ui.empty-state icono="box" titulo="Sin productos en esta vista" descripcion="Cambia el filtro o agrega un producto para vender en el punto de venta." />
         </div>
     @else
@@ -144,7 +144,7 @@
                                             sku: @js($prod->sku),
                                             tipo: 'ingreso'
                                         }); $dispatch('abrir-modal', 'movimiento-rapido')"
-                                        class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-brand-primary px-3 py-1 text-caption font-body-bold text-on-brand-primary transition hover:opacity-90">
+                                        class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-brand-primary px-3 py-1 text-caption font-body-bold text-on-brand-primary transition hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none">
                                     + Stock
                                 </button>
                                 <button type="button"
@@ -154,7 +154,7 @@
                                             sku: @js($prod->sku),
                                             tipo: 'ajuste'
                                         }); $dispatch('abrir-modal', 'movimiento-rapido')"
-                                        class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-surface-container px-3 py-1 text-caption font-caption text-default-font transition hover:bg-surface-high">
+                                        class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-surface-container px-3 py-1 text-caption font-caption text-default-font transition hover:bg-surface-high active:scale-[0.98] motion-reduce:transition-none">
                                     Ajustar
                                 </button>
                             @endif
@@ -168,7 +168,7 @@
                                         precio: @js($precioInput),
                                         url: @js(route('productos.update', $prod->id))
                                     }); $dispatch('abrir-modal', 'editar-producto')"
-                                    class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-surface-low px-3 py-1 text-caption font-caption text-default-font transition hover:bg-surface-container">
+                                    class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-surface-low px-3 py-1 text-caption font-caption text-default-font transition hover:bg-surface-container active:scale-[0.98] motion-reduce:transition-none">
                                 Editar
                             </button>
 
@@ -176,7 +176,7 @@
                                 @csrf
                                 @method('PATCH')
                                 <button type="submit" data-submit-lock
-                                        class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-surface-low px-3 py-1 text-caption font-caption text-subtext-color transition hover:bg-surface-container hover:text-default-font">
+                                        class="inline-flex min-h-8 cursor-pointer items-center rounded-pill bg-surface-low px-3 py-1 text-caption font-caption text-subtext-color transition hover:bg-surface-container hover:text-default-font active:scale-[0.98] motion-reduce:transition-none">
                                     {{ $prod->retirado_en === null ? 'Retirar' : 'Activar' }}
                                 </button>
                             </form>
@@ -219,7 +219,7 @@
                  dlg.addEventListener('transitionend', (e) => {
                      if (e.target === dlg) finalizar();
                  }, { once: true });
-                 setTimeout(finalizar, 320);
+                 setTimeout(finalizar, 240);
              }
          }"
          @abrir-drawer-categorias.window="abrir()"
@@ -229,8 +229,8 @@
                 @click="if ($event.target === $refs.drawerCategorias) cerrar()"
                 @cancel.prevent="cerrar()"
                 @close="drawerAbierto = false"
-                class="fc-drawer w-full max-w-md flex-col overflow-hidden border-l border-solid border-surface-high bg-surface-lowest p-0 text-default-font shadow-[-16px_0_48px_-24px_rgba(0,0,0,0.35)]">
-            <div class="flex shrink-0 items-center justify-between gap-3 border-b border-solid border-surface-high px-6 py-4">
+                class="fc-drawer w-full max-w-md flex-col overflow-hidden bg-surface-lowest p-0 text-default-font shadow-[-16px_0_48px_-24px_rgba(0,0,0,0.35)]">
+            <div class="flex shrink-0 items-center justify-between gap-3 px-6 py-4">
                 <div>
                     <h2 id="drawer-categorias-titulo" class="text-title-large font-title-large text-default-font">
                         Categorías ({{ $categorias->count() }})
@@ -238,13 +238,13 @@
                     <p class="mt-0.5 text-caption font-caption text-subtext-color">Agrupa productos para filtrar en catálogo y POS.</p>
                 </div>
                 <button type="button" @click="cerrar()" autofocus aria-label="Cerrar"
-                        class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-subtext-color transition hover:bg-surface-low hover:text-default-font">
+                        class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-subtext-color transition hover:bg-surface-low hover:text-default-font active:scale-[0.96] motion-reduce:transition-none">
                     <x-ui.icon name="close" class="text-[20px]" />
                 </button>
             </div>
 
             <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
-                <form method="POST" action="{{ route('categorias.store') }}" class="flex items-end gap-2 rounded-2xl border border-solid border-surface-high bg-surface-low p-3.5">
+                <form method="POST" action="{{ route('categorias.store') }}" class="flex items-end gap-2 rounded-2xl bg-surface-low p-3.5">
                     @csrf
                     <div class="min-w-0 flex-1">
                         <label for="drawer-nueva-categoria" class="mb-1 block text-caption font-body-bold text-default-font">Nueva categoría</label>
@@ -254,7 +254,7 @@
                                maxlength="120"
                                required
                                placeholder="Ej. Suplementos, Bebidas..."
-                               class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body text-default-font outline-none focus:border-brand-primary">
+                               class="block w-full rounded-control bg-surface-lowest px-3 py-2 text-body font-body text-default-font outline-none focus:border-brand-primary">
                     </div>
                     <x-ui.button type="submit">Agregar</x-ui.button>
                 </form>
@@ -262,7 +262,7 @@
                 @if ($categorias->isEmpty())
                     <p class="text-caption font-caption text-subtext-color">Aún no hay categorías registradas.</p>
                 @else
-                    <ul class="divide-y divide-surface-high rounded-2xl border border-solid border-surface-high bg-surface-lowest">
+                    <ul class="rounded-2xl bg-surface-lowest">
                         @foreach ($categorias as $c)
                             <li class="p-3.5">
                                 <form method="POST" action="{{ route('categorias.update', $c->id) }}" class="flex items-center gap-2">
@@ -274,7 +274,7 @@
                                            maxlength="120"
                                            required
                                            aria-label="Nombre de categoría {{ $c->nombre }}"
-                                           class="min-w-0 flex-1 rounded-control border border-solid border-surface-high bg-surface-low px-3 py-1.5 text-caption font-body text-default-font outline-none focus:border-brand-primary">
+                                           class="min-w-0 flex-1 rounded-control bg-surface-low px-3 py-1.5 text-caption font-body text-default-font outline-none focus:border-brand-primary">
                                     <span class="shrink-0 rounded-pill bg-surface-container px-2 py-0.5 text-[11px] font-caption tabular-nums text-subtext-color">
                                         {{ $c->productos_count }}
                                     </span>
@@ -310,7 +310,7 @@
             </x-ui.select>
 
             @if ($puedeIngresarStock)
-                <div class="space-y-3 rounded-2xl border border-solid border-surface-high bg-surface-low p-3.5">
+                <div class="space-y-3 rounded-2xl bg-surface-low p-3.5">
                     <div>
                         <p class="text-body-bold font-body-bold text-default-font">Stock inicial (opcional)</p>
                         <p class="text-[11px] text-subtext-color">Registra unidades iniciales en el mismo paso sin ir a Movimientos.</p>
@@ -345,7 +345,7 @@
                                    min="0"
                                    value="{{ old('stock_inicial') }}"
                                    placeholder="0"
-                                   class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
+                                   class="block w-full rounded-control bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
                         </div>
                         <div>
                             <label for="nuevo-prod-costo" class="mb-1 block text-caption font-caption text-subtext-color">Costo unitario ({{ $moneda }})</label>
@@ -356,7 +356,7 @@
                                    min="0"
                                    value="{{ old('costo_unitario') }}"
                                    placeholder="0.00"
-                                   class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
+                                   class="block w-full rounded-control bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
                         </div>
                         <div>
                             <label for="nuevo-prod-minimo" class="mb-1 block text-caption font-caption text-subtext-color">Stock mínimo</label>
@@ -366,7 +366,7 @@
                                    min="0"
                                    value="{{ old('minimo') }}"
                                    placeholder="0"
-                                   class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
+                                   class="block w-full rounded-control bg-surface-lowest px-3 py-2 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
                         </div>
                     </div>
                 </div>
@@ -403,18 +403,18 @@
                 <div>
                     <label for="editar-prod-sku" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Código / SKU</label>
                     <input id="editar-prod-sku" name="sku" type="text" x-model="sku" required
-                           class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
+                           class="block w-full rounded-control bg-surface-lowest px-3.5 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
                 </div>
                 <div>
                     <label for="editar-prod-precio" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Precio ({{ $moneda }})</label>
                     <input id="editar-prod-precio" name="precio" type="number" step="0.01" min="0" x-model="precio" required
-                           class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-2.5 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
+                           class="block w-full rounded-control bg-surface-lowest px-3.5 py-2.5 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
                 </div>
             </div>
             <div>
                 <label for="editar-prod-nombre" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Nombre del producto</label>
                 <input id="editar-prod-nombre" name="nombre" type="text" x-model="nombre" required
-                       class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
+                       class="block w-full rounded-control bg-surface-lowest px-3.5 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
             </div>
             <div>
                 <label for="editar-prod-categoria" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Categoría</label>
@@ -471,7 +471,7 @@
                 <input type="hidden" name="producto_id" :value="productoId">
                 <input type="hidden" name="tipo" :value="tipo">
 
-                <div class="rounded-2xl border border-solid border-surface-high bg-surface-low px-4 py-2.5">
+                <div class="rounded-2xl bg-surface-low px-4 py-2.5">
                     <p class="text-body-bold font-body-bold text-default-font" x-text="nombre"></p>
                     <p class="font-mono text-[11px] text-subtext-color" x-text="sku"></p>
                 </div>
@@ -504,12 +504,12 @@
                     <div>
                         <label for="mov-rapido-cantidad" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Cantidad</label>
                         <input id="mov-rapido-cantidad" name="cantidad" type="number" min="1" x-model="cantidad" required
-                               class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-2.5 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
+                               class="block w-full rounded-control bg-surface-lowest px-3.5 py-2.5 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
                     </div>
                     <div>
                         <label for="mov-rapido-minimo" class="mb-1.5 block text-body-bold font-body-bold text-default-font">Stock mínimo (opcional)</label>
                         <input id="mov-rapido-minimo" name="minimo" type="number" min="0" x-model="minimo" placeholder="Mantener"
-                               class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-2.5 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
+                               class="block w-full rounded-control bg-surface-lowest px-3.5 py-2.5 text-body font-body tabular-nums text-default-font outline-none focus:border-brand-primary">
                     </div>
                 </div>
 
@@ -520,7 +520,7 @@
                     <input id="mov-rapido-nota" name="nota" type="text" maxlength="500" x-model="nota"
                            :required="tipo === 'ajuste'"
                            placeholder="Ej. Reposición proveedor o conteo físico"
-                           class="block w-full rounded-control border border-solid border-surface-high bg-surface-lowest px-3.5 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
+                           class="block w-full rounded-control bg-surface-lowest px-3.5 py-2.5 text-body font-body text-default-font outline-none focus:border-brand-primary">
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">

@@ -241,4 +241,49 @@ class Phase1NavigationShellTest extends TestCase
         $this->assertStringContainsString(route('dashboard'), $html);
         $this->assertStringNotContainsString(route('planes.saas'), $html);
     }
+
+    public function test_mobile_bottom_nav_resolves_role_slots_and_hides_when_fewer_than_two_destinations(): void
+    {
+        config(['fitnesscat.modalidad' => 'nube']);
+        $org = $this->registrarPropietario('p1-mob');
+
+        $dash = $this->get('/dashboard')->assertOk();
+        $dash->assertSee('id="nav-inferior-movil"', false)
+            ->assertSee('viewport-fit=cover', false)
+            ->assertSee('mobile:pb-24', false)
+            ->assertSee('aria-controls="sidebar-drawer"', false)
+            ->assertSee('Inicio')
+            ->assertSee('Acceso')
+            ->assertSee('Cobros')
+            ->assertDontSee('aria-label="Alternar menú"', false);
+
+        $pagosHtml = $this->get('/pagos')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<nav id="nav-inferior-movil".*?<\/nav>/s', $pagosHtml, $navPagos));
+        $this->assertStringContainsString('href="'.route('pagos.index').'"', $navPagos[0]);
+        $this->assertMatchesRegularExpression('/href="'.preg_quote(route('pagos.index'), '/').'"[^>]*aria-current="page"/', $navPagos[0]);
+
+        $rolSoloSocios = Rol::create([
+            'organizacion_id' => $org->id,
+            'nombre' => 'Solo Socios',
+        ]);
+        $permisoSociosId = \Illuminate\Support\Facades\DB::table('permisos')->where('codigo', 'socios.asignados')->value('id');
+        \Illuminate\Support\Facades\DB::table('rol_permisos')->insert([
+            'organizacion_id' => $org->id,
+            'rol_id' => $rolSoloSocios->id,
+            'permiso_id' => $permisoSociosId,
+        ]);
+
+        $this->crearStaffYEntrar($org, 'Solo Socios', 'ent.mob@fitnesscat.local');
+        $entHtml = $this->get('/dashboard')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<nav id="nav-inferior-movil".*?<\/nav>/s', $entHtml, $navEnt));
+        $this->assertStringContainsString(route('dashboard'), $navEnt[0]);
+        $this->assertStringContainsString(route('socios.index'), $navEnt[0]);
+        $this->assertStringNotContainsString(route('acceso.index'), $navEnt[0]);
+        $this->assertStringNotContainsString(route('pagos.index'), $navEnt[0]);
+
+        \Illuminate\Support\Facades\DB::table('contratos_servicio')->where('organizacion_id', $org->id)->delete();
+        $this->get('/dashboard')->assertOk()
+            ->assertDontSee('id="nav-inferior-movil"', false)
+            ->assertSee('aria-label="Alternar menú"', false);
+    }
 }

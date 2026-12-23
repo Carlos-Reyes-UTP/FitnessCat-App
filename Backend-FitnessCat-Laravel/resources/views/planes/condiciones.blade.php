@@ -8,7 +8,7 @@
         <input type="checkbox" switch x-model="activo" class="fc-switch">
     </label>
 
-    <fieldset x-show="activo" :disabled="!activo" x-cloak class="space-y-3 border-t border-solid border-surface-high pt-3">
+    <fieldset x-show="activo" :disabled="!activo" x-cloak class="space-y-3 pt-3">
         <legend class="sr-only">Condiciones de acceso</legend>
         <x-ui.input id="{{ $prefijoId }}-sesiones" name="sesiones" label="Sesiones por periodo" type="number" min="1" max="100000" :value="$tarifa?->sesiones" placeholder="Sin límite" />
         <div class="grid grid-cols-2 gap-3">

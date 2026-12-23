@@ -150,10 +150,16 @@
 
                         <div x-cloak
                              x-show="abierto && sugerencias.length > 0"
+                             x-transition:enter="transition-[opacity,transform] duration-150 ease-[var(--fc-spring)] motion-reduce:transition-none"
+                             x-transition:enter-start="opacity-0 -translate-y-1 scale-[0.98]"
+                             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave="transition-[opacity,transform] duration-150 ease-[var(--fc-spring)] motion-reduce:transition-none"
+                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave-end="opacity-0 -translate-y-1 scale-[0.98]"
                              id="acceso-sugerencias"
                              role="listbox"
                              aria-label="Socios coincidentes"
-                             class="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-solid border-surface-high bg-surface-lowest p-1.5 shadow-[var(--fc-popover-shadow)]">
+                             class="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-60 overflow-y-auto rounded-xl bg-surface-lowest p-1.5 shadow-[var(--fc-popover-shadow)]">
                             <template x-for="(item, idx) in sugerencias" :key="item.id">
                                 <button type="button"
                                         role="option"
@@ -169,7 +175,14 @@
                         </div>
                     </div>
 
-                    <div x-show="camaraActiva" x-cloak class="relative overflow-hidden rounded-2xl bg-black">
+                    <div x-show="camaraActiva"
+                         x-transition:enter="transition-[opacity,transform] duration-[180ms] ease-[var(--fc-spring)] motion-reduce:transition-none"
+                         x-transition:enter-start="opacity-0 translate-y-1"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition-[opacity,transform] duration-150 ease-[var(--fc-spring)] motion-reduce:transition-none"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 translate-y-1"
+                         x-cloak class="relative overflow-hidden rounded-2xl bg-black">
                         <video x-ref="video" autoplay playsinline muted class="aspect-video w-full object-cover"></video>
                         <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
                             <div class="size-36 rounded-2xl border-2 border-dashed border-white/80"></div>
@@ -179,12 +192,16 @@
                         </span>
                     </div>
 
-                    <p x-show="errorCamara" x-cloak x-text="errorCamara" class="rounded-2xl bg-alert-bg px-3.5 py-2 text-caption font-caption text-alert-text"></p>
+                    <p x-show="errorCamara"
+                       x-transition:enter="transition-[opacity,transform] duration-[180ms] ease-[var(--fc-spring)] motion-reduce:transition-none"
+                       x-transition:enter-start="opacity-0 translate-y-1"
+                       x-transition:enter-end="opacity-100 translate-y-0"
+                       x-cloak x-text="errorCamara" class="rounded-2xl bg-alert-bg px-3.5 py-2 text-caption font-caption text-alert-text"></p>
 
                     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
                         <button type="button"
                                 @click="toggleCamara()"
-                                class="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-surface-container px-4 py-3 text-body-bold font-body-bold text-default-font cursor-pointer hover:bg-surface-high">
+                                class="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-surface-container px-4 py-3 text-body-bold font-body-bold text-default-font cursor-pointer transition hover:bg-surface-high active:scale-[0.98] motion-reduce:transition-none">
                             <x-ui.icon name="qr" class="text-[18px]" />
                             <span x-text="camaraActiva ? 'Cerrar cámara' : 'Usar cámara'"></span>
                         </button>
@@ -233,7 +250,7 @@
                                         <button type="submit"
                                                 data-submit-lock
                                                 aria-label="Registrar salida de {{ $a->socio->nombre_completo }}"
-                                                class="cursor-pointer rounded-pill border border-solid border-surface-high bg-surface-lowest px-3 py-1.5 text-caption font-body-bold text-default-font transition hover:bg-surface-container active:scale-[0.98]">
+                                                class="cursor-pointer rounded-pill bg-surface-lowest px-3 py-1.5 text-caption font-body-bold text-default-font transition hover:bg-surface-container active:scale-[0.98]">
                                             Salida
                                         </button>
                                     </form>

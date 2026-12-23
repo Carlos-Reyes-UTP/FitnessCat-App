@@ -1,5 +1,5 @@
 @if ($editaPolitica)
-    <section class="w-full rounded-card bg-surface-lowest p-6 dark:border dark:border-solid dark:border-surface-high">
+    <section class="w-full rounded-card bg-surface-lowest p-6">
         <div class="mb-4">
             <h2 class="text-title-medium font-title-medium text-default-font">Reglas de renovación y acceso</h2>
             <p class="mt-0.5 text-caption font-caption text-subtext-color">Se aplican a las próximas contrataciones de todas las sedes. Las membresías ya vendidas conservan sus condiciones.</p>

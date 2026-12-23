@@ -7,8 +7,8 @@
     aria-labelledby="{{ $id }}-titulo"
     @if ($subtitulo) aria-describedby="{{ $id }}-desc" @endif
     closedby="any"
-    {{ $attributes->class(['fc-modal rounded-modal border border-solid border-surface-high bg-surface-lowest text-default-font shadow-[0_24px_56px_-32px_rgba(0,0,0,0.45)]', $maxWidth]) }}>
-    <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-solid border-surface-high bg-surface-lowest px-5 py-4 sm:px-6">
+    {{ $attributes->class(['fc-modal rounded-modal bg-surface-lowest text-default-font shadow-[0_24px_56px_-32px_rgba(0,0,0,0.45)]', $maxWidth]) }}>
+    <div class="sticky top-0 z-10 flex items-start justify-between gap-4 bg-surface-lowest px-5 py-4 sm:px-6">
         <div class="min-w-0">
             <h2 id="{{ $id }}-titulo" class="text-title-large font-title-large leading-tight">{{ $titulo ?? 'Formulario' }}</h2>
             @if ($subtitulo)

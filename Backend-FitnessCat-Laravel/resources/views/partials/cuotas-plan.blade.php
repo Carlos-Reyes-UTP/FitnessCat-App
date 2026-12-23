@@ -1,4 +1,4 @@
-<section class="my-3 space-y-2 rounded-2xl border border-surface-high p-4">
+<section class="my-3 space-y-2 rounded-2xl bg-surface-low p-4">
     <h3 class="text-body-bold font-body-bold">{{ $titulo }}</h3>
     <div class="grid gap-3 sm:grid-cols-3">
         @foreach (\App\Modules\Membresias\Services\CuotasService::RECURSOS as $clave => $nombre)

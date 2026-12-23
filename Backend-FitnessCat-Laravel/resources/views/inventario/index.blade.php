@@ -56,12 +56,12 @@
                        value="{{ $filtros['q'] }}"
                        placeholder="Buscar por producto o SKU..."
                        aria-label="Buscar por producto o SKU"
-                       class="min-w-52 flex-1 rounded-pill border border-solid border-surface-high bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                       class="min-w-52 flex-1 rounded-pill bg-surface-low px-4 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
 
                 <select name="almacen_id"
                         onchange="this.form.submit()"
                         aria-label="Filtrar por almacén"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
                     <option value="">Todos los almacenes</option>
                     @foreach ($almacenes as $almacen)
                         <option value="{{ $almacen->id }}" @selected((int) $filtros['almacen_id'] === (int) $almacen->id)>
@@ -73,7 +73,7 @@
                 <select name="categoria_id"
                         onchange="this.form.submit()"
                         aria-label="Filtrar por categoría"
-                        class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                        class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
                     <option value="">Todas las categorías</option>
                     @foreach ($categorias as $categoria)
                         <option value="{{ $categoria->id }}" @selected((int) $filtros['categoria_id'] === (int) $categoria->id)>
@@ -86,7 +86,7 @@
                     <select name="bajo_minimo"
                             onchange="this.form.submit()"
                             aria-label="Filtrar por nivel de stock"
-                            class="rounded-pill border border-solid border-surface-high bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
+                            class="rounded-pill bg-surface-low px-3.5 py-1.5 text-caption font-caption text-default-font outline-none focus:border-brand-primary">
                         <option value="" @selected(empty($filtros['bajo_minimo']))>Todo el stock</option>
                         <option value="1" @selected(! empty($filtros['bajo_minimo']))>Solo bajo stock</option>
                     </select>
